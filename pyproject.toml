@@ -1,0 +1,37 @@
+[project]
+name = "asistan"
+version = "0.1.0"
+description = "Lokal LLM PoC: RE asistanı (Faz 1)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+
+[dependency-groups]
+# T0 sandbox içinde kullanılan RE kütüphaneleri (sandbox bu venv'i salt okunur bağlar)
+sandbox = [
+  "unicorn>=2.1",
+  "capstone>=5",
+  "keystone-engine>=0.9",
+  "z3-solver>=4.13",
+  "speakeasy-emulator>=1.5",
+  "pefile>=2023",
+  "yara-python>=4.5",
+  "lief>=0.15",
+]
+dev = ["pytest>=8"]
+
+[project.scripts]
+asistan = "asistan.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["orchestrator/asistan"]
+
+[tool.uv]
+default-groups = ["sandbox", "dev"]

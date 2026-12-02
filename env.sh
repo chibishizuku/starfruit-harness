@@ -1,0 +1,6 @@
+# source /data/llm/repo/env.sh — her şey /data/llm altında kalsın
+export UV_PYTHON_INSTALL_DIR=/data/llm/python
+export UV_CACHE_DIR=/data/llm/.uv-cache
+export UV_PYTHON_PREFERENCE=only-managed
+export PATH=/opt/cuda/bin:$PATH
+export NVCC_CCBIN=/usr/bin/g++
