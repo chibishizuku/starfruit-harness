@@ -50,7 +50,7 @@ EXTRACT_SCHEMA = {
 EXTRACT_PROMPT = """Extract the testable factual claims from the ANSWER below (max 8, most important first). Each claim must be ONE specific, checkable statement with its concrete values (e.g. "the decoded string is 'abc'", "EAX is 0x10 after the snippet"). Skip filler and restatements of the question.
 
 kind:
-- "computable": can be decided by running code on the inputs in CONTEXT (byte values, arithmetic, XOR/decoding results, register values after instructions, disassembly of given bytes, array lengths, hashes).
+- "computable": can be decided by running code on the inputs present in CONTEXT (byte values, arithmetic, XOR/decoding results, register values after instructions, disassembly of given bytes, array lengths, hashes). The value of a NAMED Windows constant/flag/struct offset is never computable: it is "reference", even if the answer derived it with arithmetic.
 - "reference": a fact about an API signature, parameter, struct field/offset, constant/flag value, or ATT&CK/capa technique that a header or rule file would state. Set ref_query to the single best symbol or keywords (e.g. "NtCreateSection", "PAGE_EXECUTE_READWRITE").
 - "conceptual": intent, purpose, "this looks like X" interpretations.
 ref_query is "" unless kind is "reference".
@@ -70,7 +70,7 @@ CHECK_SCHEMA = {
 
 CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE claim, and nothing else.
 - Recompute the relevant value from the original inputs in CONTEXT. Respect every detail of the inputs (call arguments, lengths, types, widths, signedness).
-- Compare the recomputed value with the specific value stated in the CLAIM.
+- Compare the recomputed value with the specific value stated in the CLAIM. Compare numbers as integers (0x08 == 0x8 == 8), never as strings; compare strings exactly.
 - Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
 - Run at top level (no uncalled functions). Libraries: unicorn, capstone, keystone, z3.
 
@@ -121,14 +121,23 @@ def _looks_like_real_check(code: str) -> bool:
 
 
 def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
-    data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000], answer=answer)}],
-                    EXTRACT_SCHEMA, temperature=0.0, max_tokens=3000)
+    try:
+        data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000],
+                                                                           answer=answer)}],
+                        EXTRACT_SCHEMA, temperature=0.0, max_tokens=3000)
+    except ValueError as e:
+        return [Claim("(iddia çıkarılamadı)", "conceptual", "check_error", repr(e)[:200])]
     out: list[Claim] = []
     for c in data.get("claims", []):
         kind, text = c["kind"], c["text"].strip()
         if kind == "computable":
-            code = llm.json([{"role": "user", "content": CHECK_PROMPT.format(context=context[:12000], claim=text)}],
-                            CHECK_SCHEMA, temperature=0.0, max_tokens=2000)["check_code"]
+            try:
+                code = llm.json([{"role": "user", "content": CHECK_PROMPT.format(context=context[:12000],
+                                                                                 claim=text)}],
+                                CHECK_SCHEMA, temperature=0.0, max_tokens=3000)["check_code"]
+            except (ValueError, KeyError) as e:  # kesilmiş JSON vb.: bu iddia kontrol edilemedi, devam
+                out.append(Claim(text, kind, "check_error", f"kontrol kodu üretilemedi: {e!r}"[:200]))
+                continue
             if not _looks_like_real_check(code):
                 out.append(Claim(text, kind, "check_error", "kontrol kodu hesap yapmıyor"))
                 continue
@@ -151,8 +160,12 @@ def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
                 out.append(Claim(text, kind, "guess", f"referansta yok: {c['ref_query']}"))
                 continue
             srcs = "\n\n".join(f"[{i}] {h.cite()}\n{h.body[:1500]}" for i, h in enumerate(hits))
-            j = llm.json([{"role": "user", "content": JUDGE_PROMPT.format(claim=text, sources=srcs)}],
-                         JUDGE_SCHEMA, temperature=0.0, max_tokens=400)
+            try:
+                j = llm.json([{"role": "user", "content": JUDGE_PROMPT.format(claim=text, sources=srcs)}],
+                             JUDGE_SCHEMA, temperature=0.0, max_tokens=600)
+            except (ValueError, KeyError) as e:
+                out.append(Claim(text, kind, "check_error", f"kaynak yargısı üretilemedi: {e!r}"[:200]))
+                continue
             idx = j.get("source_index", -1)
             cite = hits[idx].cite() if 0 <= idx < len(hits) else ""
             if j["verdict"] == "supported":
