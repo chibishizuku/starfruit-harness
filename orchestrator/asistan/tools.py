@@ -102,8 +102,18 @@ def execute(name: str, args_json: str, ctx: ToolContext) -> str:
         ctx.log.append({"tool": name, "args": args, "exit": res.exit_code, "out": out})
         return out
     if name == "ref_search":
-        hits = refpack.search(args.get("query", ""), limit=4, sources=args.get("sources"))
+        q = args.get("query", "")
+        hits = refpack.search(q, limit=4, sources=args.get("sources"))
         out = refpack.format_hits(hits, max_body=1800)
+        if refpack.IDENT.fullmatch(q.strip()):
+            exact = [h for h in hits if q.strip().lower() in h.symbols.lower().split()]
+            if exact:
+                out = f"EXACT MATCH for {q}: found in " + ", ".join(h.cite() for h in exact) + "\n\n" + out
+            else:
+                out = (f"NO EXACT MATCH: the symbol {q} is NOT DEFINED anywhere in the reference pack "
+                       "(phnt, mingw-w64 Windows headers, capa, ATT&CK). The results below are only keyword "
+                       "matches for other symbols. Do not attribute their values to it; it may not exist.\n\n"
+                       + out)
         ctx.log.append({"tool": name, "query": args.get("query"), "hits": [h.cite() for h in hits]})
         return out
     return f"HATA: bilinmeyen araç {name}"

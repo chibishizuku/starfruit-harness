@@ -35,6 +35,10 @@ RUNS = Path("/data/llm/runs")
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
 
 
+FINAL = re.compile(r"(?:final|sonuç|son değer|cevap|result)[^0-9]{0,40}?(0x[0-9a-fA-F]+)", re.I)
+CITE = re.compile(r"[\w./-]+\.(?:h|yml|json):\d+|\[[^\]]*\]\([^)]*\)")
+
+
 def nums(text: str) -> list[int]:
     out = []
     for t in NUM.findall(text):
@@ -51,7 +55,7 @@ def nums(text: str) -> list[int]:
 
 
 def grade(q: dict, answer: str) -> dict:
-    a = answer or ""
+    a = CITE.sub(" ", answer or "")  # "winnt.h:5989" gibi atıflar cevap sayısı değil
     if "must_mention" in q:  # elle yazılan kavramsal sorular: kaba kontrol, asıl değerlendirme okuyarak
         ok = all(m.lower() in a.lower() for m in q["must_mention"]) and \
             not any(m.lower() in a.lower() for m in q.get("must_not_say", []))
@@ -69,8 +73,10 @@ def grade(q: dict, answer: str) -> dict:
         found = nums(a)
         rej = [int(r, 16) for r in q["reject"] if r.lower().startswith("0x")]
         loose = want in found
-        strict = bool(found) and found[-1] == want
-        if rej and found and found[-1] in rej:
+        fin = list(FINAL.finditer(a))
+        final_val = nums(fin[-1].group(1))[0] if fin else (found[-1] if found else None)
+        strict = final_val == want
+        if rej and final_val in rej:
             strict = False
         return {"loose": loose, "strict": strict}
     loose = any(e in a for e in q["expect"])

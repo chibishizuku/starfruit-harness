@@ -46,6 +46,7 @@ class REAgent:
                  reasoning_budget: int = 2048):
         self.llm = llm or LLM()
         self.reasoning_budget = reasoning_budget
+        self.session_pre: PreAnalysis | None = None
         self.think = think
         self.max_steps = max_steps
         self.messages: list[dict] = [{"role": "system", "content": RE_SYSTEM}]
@@ -83,8 +84,10 @@ class REAgent:
                 content = rep.content.strip()
                 if not content:
                     # Model cevabı düşünmenin içinde bırakıp içeriği boş geçebiliyor: düşünmesiz bir kez daha.
-                    rep = self.llm.chat(self.messages, tools=TOOL_SPECS, think=False, temperature=0.7,
-                                        top_p=0.8, top_k=20, max_tokens=2048)
+                    rep = self.llm.chat(self.messages + [{"role": "user", "content":
+                                        "Write your final answer now, based on the tool results above."}],
+                                        tools=None, think=False, temperature=0.7, top_p=0.8, top_k=20,
+                                        max_tokens=2048)
                     turn.steps += 1
                     content = rep.content.strip()
                     turn.notes.append("boş içerik: thinking kapalı yeniden istendi")
@@ -99,7 +102,15 @@ class REAgent:
                 if on_event:
                     on_event("result", fn["name"], out)
                 self.messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
-        return "(adım limiti doldu; cevap tamamlanmadı)"
+        # Adım limiti doldu: araçsız son cevap zorla (cevapsız kalmasın).
+        rep = self.llm.chat(self.messages + [{"role": "user", "content":
+                            "Step limit reached. Stop calling tools and write your final answer now from the "
+                            "tool results above."}], tools=None, think=False, temperature=0.7, top_p=0.8,
+                            top_k=20, max_tokens=2048)
+        turn.notes.append("adım limiti: araçsız son cevap istendi")
+        content = rep.content.strip() or "(adım limiti doldu; cevap tamamlanmadı)"
+        self.messages.append({"role": "assistant", "content": content})
+        return content
 
     def ask(self, question: str, paste: str | None = None, files: dict[str, bytes] | None = None,
             on_event=None) -> Turn:
@@ -108,6 +119,10 @@ class REAgent:
         pre = preanalyze(paste)
         self.messages.append({"role": "user",
                               "content": self.build_user_message(question, paste, ctx.files, pre)})
+        if pre:
+            self.session_pre = pre
+        else:
+            pre = self.session_pre  # takip sorusu (ör. itiraz): aynı kodun ön analizi hâlâ geçerli
         turn = Turn(question=question, answer="")
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)
         # Sert kural kodda: cevap deterministik ön analizle çelişiyorsa dış sinyalle bir düzeltme turu.

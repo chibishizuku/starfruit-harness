@@ -61,6 +61,8 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
             f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs)
 
 
+FINAL = re.compile(r"(?:final|sonuç|son değer|cevap|result)[^\n0-9]{0,40}?(0x[0-9a-fA-F]+)", re.I)
+
 REG_ALIASES = {"eax": ["eax", "rax", "ax"], "ebx": ["ebx", "rbx"], "ecx": ["ecx", "rcx"], "edx": ["edx", "rdx"],
                "esi": ["esi", "rsi"], "edi": ["edi", "rdi"]}
 
@@ -74,11 +76,13 @@ def conflicts(answer: str, pre: PreAnalysis) -> list[tuple[str, int, int]]:
         pat = re.compile(rf"\b(?:{'|'.join(names)})\b(?:'\w{{1,3}})?(?:\s+(?:son\s+)?(?:değeri|value|is|olur))*"
                          rf"\s*(?:=|:|→|->)?\s*\**\s*(0x[0-9a-fA-F]+)", re.I)
         said = [int(m.group(1), 16) for m in pat.finditer(answer)]
+        if reg in ("eax", "rax") and FINAL.search(answer):
+            continue  # ana register için açık "Sonuç/Final" satırı esas (açıklamadaki ara değerler değil)
         if said and said[-1] != true_val:
             out.append((reg, said[-1], true_val))
     # "Sonuç/Result: 0x..." gibi register adı geçmeyen son cevap satırı (genelde EAX/RAX sorulur)
-    m = list(re.finditer(r"(?:sonuç|result|final|cevap)\W{0,10}(0x[0-9a-fA-F]+)", answer, re.I))
+    m = list(FINAL.finditer(answer))
     main = pre.registers.get("eax", pre.registers.get("rax"))
-    if m and main is not None and int(m[-1].group(1), 16) != main and not any(c[0] in ("eax", "rax") for c in out):
+    if m and main is not None and int(m[-1].group(1), 16) != main:
         out.append(("eax", int(m[-1].group(1), 16), main))
     return out
