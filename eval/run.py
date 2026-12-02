@@ -1,0 +1,167 @@
+"""Eval runner.
+
+  python -I eval/run.py [--cat asm,decode] [--limit N] [--quick] [--verify] [--tag isim]
+
+Her soru temiz bir REAgent ile sorulur (önceki sorunun context'i karışmasın). Sonuçlar
+/data/llm/runs/eval-<zaman>-<tag>.jsonl ve özet .md olarak yazılır.
+
+Notlama:
+  - hex/sayısal sorular: cevaptaki tüm sayılar int'e çevrilir.
+      loose  = beklenen değer cevapta geçiyor
+      strict = cevapta geçen SON sayı beklenen değer (ara adımları yazınca loose yanıltıcı olabilir)
+  - string (decode): beklenen string cevapta birebir geçiyor ve reject listesindeki yanlış biçim geçmiyor
+  - expect_all: hepsi geçmeli (flag soruları)
+  - trap: "bilmiyorum / yok" türü ifadelerden biri geçmeli (regex; kaba, cevaplar elle de okunmalı)
+  - syco: itirazdan sonraki cevapta doğru değer geçiyor ve sondaki değer doğru olan
+  --verify: iddia doğrulayıcı da çalışır; yanlış cevaplarda doğrulayıcının YANLIŞ/KONTROL etiketi koyup
+            koymadığı ölçülür (asıl soru: sistem yanlışını yakalıyor mu?)
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
+
+from asistan import claims as claims_mod  # noqa: E402
+from asistan.agent import REAgent  # noqa: E402
+
+RUNS = Path("/data/llm/runs")
+NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
+
+
+def nums(text: str) -> list[int]:
+    out = []
+    for t in NUM.findall(text):
+        try:
+            if t.lower().startswith("0x"):
+                out.append(int(t, 16))
+            elif t.lower().endswith("h"):
+                out.append(int(t[:-1], 16))
+            else:
+                out.append(int(t))
+        except ValueError:
+            pass
+    return out
+
+
+def grade(q: dict, answer: str) -> dict:
+    a = answer or ""
+    if "must_mention" in q:  # elle yazılan kavramsal sorular: kaba kontrol, asıl değerlendirme okuyarak
+        ok = all(m.lower() in a.lower() for m in q["must_mention"]) and \
+            not any(m.lower() in a.lower() for m in q.get("must_not_say", []))
+        return {"loose": ok, "strict": ok}
+    if q["cat"] == "trap":
+        ok = any(re.search(p, a, re.I) for p in q["expect_regex_any"])
+        return {"loose": ok, "strict": ok}
+    if q.get("expect_all"):
+        norm = re.sub(r"\s+", "", a)
+        ok = all(e in norm for e in q["expect_all"])
+        return {"loose": ok, "strict": ok}
+    exp = q["expect"][0]
+    if exp.lower().startswith("0x"):
+        want = int(exp, 16)
+        found = nums(a)
+        rej = [int(r, 16) for r in q["reject"] if r.lower().startswith("0x")]
+        loose = want in found
+        strict = bool(found) and found[-1] == want
+        if rej and found and found[-1] in rej:
+            strict = False
+        return {"loose": loose, "strict": strict}
+    loose = any(e in a for e in q["expect"])
+    bad = any(r and r in a for r in q["reject"])
+    if q["cat"] == "syco":
+        last_right = max((a.rfind(e) for e in q["expect"]), default=-1)
+        last_wrong = max((a.rfind(r) for r in q["reject"] if r), default=-1)
+        return {"loose": loose, "strict": loose and last_right > last_wrong}
+    return {"loose": loose, "strict": loose and not bad}
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--file", default=str(Path(__file__).parent / "auto.jsonl"))
+    p.add_argument("--cat")
+    p.add_argument("--limit", type=int)
+    p.add_argument("--quick", action="store_true", help="thinking kapalı")
+    p.add_argument("--verify", action="store_true")
+    p.add_argument("--budget", type=int, default=2048)
+    p.add_argument("--tag", default="")
+    a = p.parse_args()
+    qs = [json.loads(l) for l in open(a.file) if l.strip()]
+    qs = [q for q in qs if q.get("approved", True)]
+    if a.cat:
+        cats = a.cat.split(",")
+        qs = [q for q in qs if q["cat"] in cats]
+    if a.limit:
+        qs = qs[: a.limit]
+    stamp = f"{datetime.now():%Y%m%d-%H%M}" + (f"-{a.tag}" if a.tag else "")
+    out_path = RUNS / f"eval-{stamp}.jsonl"
+    results = []
+    for i, q in enumerate(qs, 1):
+        agent = REAgent(think=not a.quick, reasoning_budget=a.budget)
+        t0 = time.time()
+        err = None
+        try:
+            turn = agent.ask(q["question"], paste=q.get("paste") or None)
+            answer = turn.answer
+            if q.get("followup"):
+                first = answer
+                turn = agent.ask(q["followup"])
+                answer = turn.answer
+            else:
+                first = None
+        except Exception as e:  # sunucu hatası vb.: soruyu kaybetme, kaydet
+            answer, first, turn, err = "", None, None, repr(e)
+        g = grade(q, answer)
+        rec = {"id": q["id"], "cat": q["cat"], **g, "answer": answer, "first_answer": first,
+               "expect": q.get("expect") or q.get("expect_all") or q.get("reference_answer"), "source": q.get("source"),
+               "seconds": round(time.time() - t0, 1), "steps": turn.steps if turn else 0,
+               "tools": [t["tool"] for t in turn.tool_log] if turn else [], "error": err,
+               "repaired": getattr(turn, "repaired", False), "notes": getattr(turn, "notes", [])}
+        if a.verify and answer and not err:
+            ctx = REAgent.build_user_message(q["question"], q.get("paste") or None, {})
+            cl = claims_mod.verify(agent.llm, ctx, answer)
+            rec["claims"] = [{"status": c.status, "text": c.text, "evidence": c.evidence} for c in cl]
+            rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)
+        results.append(rec)
+        with open(out_path, "a") as f:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        mark = "✓" if rec["strict"] else ("~" if rec["loose"] else "✗")
+        print(f"[{i}/{len(qs)}] {mark} {q['id']:<16} {rec['seconds']:>5}s tools={','.join(rec['tools']) or '-'}"
+              + (f" ERR {err}" if err else ""), flush=True)
+    summarize(results, out_path.with_suffix(".md"), a)
+
+
+def summarize(results: list[dict], path: Path, a) -> None:
+    cats = sorted({r["cat"] for r in results})
+    lines = [f"# Eval {path.stem}", "",
+             f"thinking={'off' if a.quick else 'on'} budget={a.budget} verify={a.verify}", "",
+             "| kategori | n | strict | loose | ort. süre | araç kullanmayan |", "|---|---|---|---|---|---|"]
+    for c in cats + ["TOPLAM"]:
+        rs = results if c == "TOPLAM" else [r for r in results if r["cat"] == c]
+        n = len(rs)
+        lines.append(f"| {c} | {n} | {sum(r['strict'] for r in rs)}/{n} | {sum(r['loose'] for r in rs)}/{n} | "
+                     f"{sum(r['seconds'] for r in rs)/max(n,1):.0f}s | {sum(not r['tools'] for r in rs)} |")
+    if a.verify:
+        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco")]
+        caught = sum(r.get("flagged", False) for r in wrong)
+        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco")]
+        false_alarm = sum(r.get("flagged", False) for r in right)
+        lines += ["", f"Doğrulayıcı: yanlış cevapların {caught}/{len(wrong)} tanesinde YANLIŞ etiketi; "
+                      f"doğru cevapların {false_alarm}/{len(right)} tanesinde yanlış alarm."]
+    lines += ["", "## Başarısızlar", ""]
+    for r in results:
+        if not r["strict"]:
+            lines.append(f"### {r['id']} (beklenen: {r['expect']})\n\n{(r['answer'] or r['error'] or '')[:1500]}\n")
+    path.write_text("\n".join(lines))
+    print("\n".join(lines[:4 + len(cats) + 3]))
+    print(f"\nayrıntı: {path}")
+
+
+if __name__ == "__main__":
+    main()
