@@ -1,0 +1,177 @@
+"""İddia çıkarıcı + doğrulayıcı.
+
+Notlardaki gibi: aynı modelin "hata ara" diye kendini eleştirmesi değil (dış sinyal olmadan işe yaramıyor,
+Huang vd. 2024). Cevaptaki test edilebilir iddialar çıkarılır ve DIŞ bir sinyale gönderilir:
+  - hesaplanabilir  -> her iddia için AYRI yazdırılan kontrol kodu, T0 sandbox'ta (PASS/FAIL).
+                       (Tek çağrıda yazdırınca model aynı kodu tüm iddialara kopyalıyordu.)
+  - referans        -> T1 referans paketinde arama + kaynağın iddiayı destekleyip desteklemediği
+  - kavramsal       -> doğrulanamaz: "tahmin"
+
+Bilinen zayıflık: kontrol kodunu da model yazıyor. Kodun gerçekten hesap yapıp yapmadığına dair basit bir
+kontrol var; asıl ölçüm eval setinde.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from . import refpack, sandbox
+from .llm import LLM
+
+LABELS = {
+    "verified": "DOĞRULANDI (çalıştırıldı)",
+    "refuted": "YANLIŞ (çalıştırma sonucu tutmuyor)",
+    "sourced": "KAYNAKLI",
+    "contradicted": "KAYNAKLA ÇELİŞİYOR",
+    "guess": "TAHMİN",
+    "check_error": "KONTROL EDİLEMEDİ",
+}
+
+EXTRACT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "claims": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["computable", "reference", "conceptual"]},
+                    "ref_query": {"type": "string"},
+                },
+                "required": ["text", "kind", "ref_query"],
+            },
+        }
+    },
+    "required": ["claims"],
+}
+
+EXTRACT_PROMPT = """Extract the testable factual claims from the ANSWER below (max 8, most important first). Each claim must be ONE specific, checkable statement with its concrete values (e.g. "the decoded string is 'abc'", "EAX is 0x10 after the snippet"). Skip filler and restatements of the question.
+
+kind:
+- "computable": can be decided by running code on the inputs in CONTEXT (byte values, arithmetic, XOR/decoding results, register values after instructions, disassembly of given bytes, array lengths, hashes).
+- "reference": a fact about an API signature, parameter, struct field/offset, constant/flag value, or ATT&CK/capa technique that a header or rule file would state. Set ref_query to the single best symbol or keywords (e.g. "NtCreateSection", "PAGE_EXECUTE_READWRITE").
+- "conceptual": intent, purpose, "this looks like X" interpretations.
+ref_query is "" unless kind is "reference".
+
+CONTEXT (the user's question and pasted data):
+{context}
+
+ANSWER:
+{answer}
+"""
+
+CHECK_SCHEMA = {
+    "type": "object",
+    "properties": {"check_code": {"type": "string"}},
+    "required": ["check_code"],
+}
+
+CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE claim, and nothing else.
+- Recompute the relevant value from the original inputs in CONTEXT. Respect every detail of the inputs (call arguments, lengths, types, widths, signedness).
+- Compare the recomputed value with the specific value stated in the CLAIM.
+- Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
+- Run at top level (no uncalled functions). Libraries: unicorn, capstone, keystone, z3.
+
+CONTEXT:
+{context}
+
+CLAIM: {claim}
+"""
+
+JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {"type": "string", "enum": ["supported", "contradicted", "not_found"]},
+        "source_index": {"type": "integer"},
+        "why": {"type": "string"},
+    },
+    "required": ["verdict", "source_index", "why"],
+}
+
+JUDGE_PROMPT = """Does the SOURCE text explicitly support or contradict the CLAIM? Judge only from the sources, not from your own knowledge. If the sources do not state it, answer not_found. source_index is the 0-based index of the deciding source, or -1.
+
+CLAIM: {claim}
+
+SOURCES:
+{sources}
+"""
+
+
+@dataclass
+class Claim:
+    text: str
+    kind: str
+    status: str
+    evidence: str
+
+    @property
+    def label(self) -> str:
+        return LABELS[self.status]
+
+
+def _looks_like_real_check(code: str) -> bool:
+    """`print("PASS")` gibi hesap yapmayan kontrol kodlarını ele."""
+    body = "\n".join(l for l in code.splitlines() if l.strip() and not l.strip().startswith("#"))
+    if "PASS" not in body:
+        return False
+    ops = re.findall(r"(==|!=|\^|<<|>>|&|\||\+|-|\*|%|\bint\(|\bhex\(|\bord\(|\bbytes|\bdecode|\.emu_start|disasm|\blen\(|\bsum\(|\bassert\b|\bstruct\.)", body)
+    return len(ops) >= 1 and len(body.splitlines()) >= 2
+
+
+def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
+    data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000], answer=answer)}],
+                    EXTRACT_SCHEMA, temperature=0.0, max_tokens=3000)
+    out: list[Claim] = []
+    for c in data.get("claims", []):
+        kind, text = c["kind"], c["text"].strip()
+        if kind == "computable":
+            code = llm.json([{"role": "user", "content": CHECK_PROMPT.format(context=context[:12000], claim=text)}],
+                            CHECK_SCHEMA, temperature=0.0, max_tokens=2000)["check_code"]
+            if not _looks_like_real_check(code):
+                out.append(Claim(text, kind, "check_error", "kontrol kodu hesap yapmıyor"))
+                continue
+            # Model kontrolü sık sık `def check():` içine yazıp çağırmayı unutuyor.
+            m = re.search(r"^def (\w+)\(\s*\):", code, re.M)
+            if m and not re.search(rf"^{m.group(1)}\(\)", code, re.M):
+                code += f"\n\n{m.group(1)}()\n"
+            res = sandbox.run_python(code, timeout=20)
+            verdicts = [l.strip() for l in res.stdout.splitlines() if l.strip().startswith(("PASS", "FAIL"))]
+            first = verdicts[-1] if verdicts else ""
+            if res.exit_code == 0 and first.startswith("PASS"):
+                out.append(Claim(text, kind, "verified", "sandbox: PASS"))
+            elif res.exit_code == 0 and first.startswith("FAIL"):
+                out.append(Claim(text, kind, "refuted", "sandbox: " + res.stdout.strip()[:300]))
+            else:
+                out.append(Claim(text, kind, "check_error", (res.stderr or res.stdout).strip()[-300:]))
+        elif kind == "reference" and c.get("ref_query"):
+            hits = refpack.search(c["ref_query"], limit=3)
+            if not hits:
+                out.append(Claim(text, kind, "guess", f"referansta yok: {c['ref_query']}"))
+                continue
+            srcs = "\n\n".join(f"[{i}] {h.cite()}\n{h.body[:1500]}" for i, h in enumerate(hits))
+            j = llm.json([{"role": "user", "content": JUDGE_PROMPT.format(claim=text, sources=srcs)}],
+                         JUDGE_SCHEMA, temperature=0.0, max_tokens=400)
+            idx = j.get("source_index", -1)
+            cite = hits[idx].cite() if 0 <= idx < len(hits) else ""
+            if j["verdict"] == "supported":
+                out.append(Claim(text, kind, "sourced", f"{cite}: {j['why']}"))
+            elif j["verdict"] == "contradicted":
+                out.append(Claim(text, kind, "contradicted", f"{cite}: {j['why']}"))
+            else:
+                out.append(Claim(text, kind, "guess", "kaynak bulunamadı/desteklemiyor"))
+        else:
+            out.append(Claim(text, "conceptual", "guess", "kavramsal; doğrulanamaz"))
+    return out
+
+
+def render(claims: list[Claim]) -> str:
+    if not claims:
+        return "_(test edilebilir iddia çıkarılmadı)_"
+    lines = ["| # | Etiket | İddia | Kanıt |", "|---|---|---|---|"]
+    for i, c in enumerate(claims, 1):
+        ev = c.evidence.replace("|", "\\|").replace("\n", " ")[:160]
+        tx = c.text.replace("|", "\\|").replace("\n", " ")
+        lines.append(f"| {i} | {c.label} | {tx} | {ev} |")
+    return "\n".join(lines)
