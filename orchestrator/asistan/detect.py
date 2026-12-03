@@ -86,3 +86,29 @@ def conflicts(answer: str, pre: PreAnalysis) -> list[tuple[str, int, int]]:
     if m and main is not None and int(m[-1].group(1), 16) != main:
         out.append(("eax", int(m[-1].group(1), 16), main))
     return out
+
+
+# ---------------------------------------------------------------- bilinmeyen sembol kontrolü
+
+SYMBOL = re.compile(r"\b(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|(?:Nt|Zw|Rtl|Ldr|Ki|Ke|Ex|Mm|Ps|Ob|Io)[A-Z][A-Za-z0-9]+)\b")
+NOT_FOUND_TALK = re.compile(r"\byok\b|bulunam|tanımlı değil|mevcut değil|bulunmuyor|does not exist|doesn't exist|"
+                            r"not (?:defined|found|exist)|no such|bilmiyorum|emin değilim|uydur|gerçek bir .{0,20} değil",
+                            re.I)
+
+
+def missing_symbols(text: str) -> list[str]:
+    """Metindeki Windows sabiti/API'ye benzeyen ve referans paketinde TAM eşleşmesi olmayan semboller."""
+    from . import refpack
+    out = []
+    for sym in dict.fromkeys(SYMBOL.findall(text)):
+        hits = refpack.search(sym, limit=1, sources=["phnt", "mingw"])
+        if not hits or sym.lower() not in hits[0].symbols.lower().split():
+            out.append(sym)
+    return out
+
+
+def symbol_conflicts(answer: str, missing: list[str]) -> list[str]:
+    """Bulunamayan bir sembol cevapta geçiyor ve cevap 'yok/bulunamadı' demiyorsa: muhtemelen uydurma."""
+    if not missing or NOT_FOUND_TALK.search(answer):
+        return []
+    return [m for m in missing if m in answer]

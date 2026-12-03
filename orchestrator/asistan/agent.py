@@ -10,7 +10,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from .detect import PreAnalysis, conflicts, preanalyze
+from .detect import PreAnalysis, conflicts, missing_symbols, preanalyze, symbol_conflicts
 from .llm import LLM, Reply
 from .tools import TOOL_SPECS, ToolContext, execute
 
@@ -63,6 +63,12 @@ class REAgent:
             pre = pre if pre is not None else preanalyze(paste)
             if pre:
                 parts.append(pre.text)
+        miss = missing_symbols(question)
+        if miss:
+            parts.append("<preanalysis tool=\"ref_search\">The harness looked these up: " + ", ".join(miss) +
+                         " — NOT DEFINED in the reference pack (phnt + mingw-w64 Windows headers). They may not "
+                         "exist. Do not give values, signatures or usage for them unless you can cite a source."
+                         "</preanalysis>")
         parts.append(question)
         return "\n\n".join(parts)
 
@@ -140,6 +146,18 @@ class REAgent:
             turn.repaired = True
             if conflicts(turn.answer, pre):
                 turn.notes.append("düzeltme turundan sonra da çelişki var")
+        miss = missing_symbols(question)
+        if (sc := symbol_conflicts(turn.answer, miss)):
+            turn.notes.append(f"bulunamayan sembol cevapta kullanıldı: {sc}")
+            if on_event:
+                on_event("harness", "unknown-symbol", str(sc))
+            self.messages.append({"role": "user", "content": (
+                f"<harness_check>{', '.join(sc)} is not defined in phnt or the mingw-w64 Windows headers, but "
+                "your answer describes it as if it exists. Unless you can cite a source, say clearly that it "
+                "was not found and may not exist, and name the real, similar constants or APIs if helpful."
+                "</harness_check>")})
+            turn.answer = self._loop(turn, ctx, on_event, 3)
+            turn.repaired = True
         turn.tool_log = ctx.log
         turn.seconds = time.time() - t0
         return turn

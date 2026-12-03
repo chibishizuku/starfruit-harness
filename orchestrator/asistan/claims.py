@@ -72,7 +72,9 @@ CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE 
 - Recompute the relevant value from the original inputs in CONTEXT. Respect every detail of the inputs (call arguments, lengths, types, widths, signedness).
 - Compare the recomputed value with the specific value stated in the CLAIM. Compare numbers as integers (0x08 == 0x8 == 8), never as strings; compare strings exactly.
 - Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
-- Run at top level (no uncalled functions). Libraries: unicorn, capstone, keystone, z3.
+- Run at top level (no uncalled functions). Libraries: capstone, keystone, z3.
+- For any claim about assembly results, use the helper instead of the Unicorn API:
+  `from re_helpers import emulate; regs = emulate(asm_text, bits=32)` -> dict like {"eax": int, ..., "eflags": int}.
 
 CONTEXT:
 {context}
@@ -83,11 +85,11 @@ CLAIM: {claim}
 JUDGE_SCHEMA = {
     "type": "object",
     "properties": {
-        "verdict": {"type": "string", "enum": ["supported", "contradicted", "not_found"]},
-        "source_index": {"type": "integer"},
         "why": {"type": "string"},
+        "source_index": {"type": "integer"},
+        "verdict": {"type": "string", "enum": ["supported", "contradicted", "not_found"]},
     },
-    "required": ["verdict", "source_index", "why"],
+    "required": ["why", "source_index", "verdict"],  # sıra önemli: önce gerekçe, sonra karar
 }
 
 JUDGE_PROMPT = """Does the SOURCE text explicitly support or contradict the CLAIM? Judge only from the sources, not from your own knowledge. If the sources do not state it, answer not_found. source_index is the 0-based index of the deciding source, or -1.

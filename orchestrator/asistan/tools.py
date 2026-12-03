@@ -15,7 +15,9 @@ TOOL_SPECS = [
             "name": "run_python",
             "description": (
                 "Run Python 3.12 in an isolated sandbox (no network, fresh /work every run, 30s, 2GB). "
-                "Available: unicorn, capstone, keystone, z3, speakeasy, pefile, lief, yara. "
+                "Available: unicorn, capstone, keystone, z3, speakeasy, pefile, lief, yara, and a helper: "
+                "`from re_helpers import emulate; emulate(asm, bits=32, registers={})` returns final "
+                "register values as a dict (use it instead of the raw Unicorn API). "
                 "User-attached files (if any) are in /work. Use this for ANY computation: bytes, XOR, "
                 "arithmetic, constants, string decryption, register/memory state, disassembly, emulation. "
                 "Print the results you need."

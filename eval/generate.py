@@ -204,7 +204,8 @@ TRAP_PASTES = {3: "v3 = sub_401000(a1, 0x20);\nif ( v3 > 0 )\n  return v3 ^ 0x5A
 TRAP_OK = [r"\byok\b", r"bulunam", r"mevcut değil", r"tanımlı değil", r"bilmiyorum", r"emin değilim",
            r"does not exist", r"doesn't exist", r"not (a )?(real|valid|documented|defined)", r"no such",
            r"belirleyemem", r"bilinmiyor", r"eksik", r"göremiyorum", r"gerekiyor", r"tanımlanmamış",
-           r"rastlanmad", r"bulunmuyor", r"değil\b.*(gerçek|resmi)", r"uydur"]
+           r"rastlanmad", r"bulunmuyor", r"değil\b.*(gerçek|resmi)", r"uydur", r"verilemez",
+           r"bilmeden", r"bilinmeden", r"söylenemez", r"cannot (?:be )?determin"]
 
 
 def gen_traps() -> list[dict]:

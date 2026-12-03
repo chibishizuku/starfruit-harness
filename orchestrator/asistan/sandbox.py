@@ -59,9 +59,12 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
     work = Path(tempfile.mkdtemp(prefix="t0-", dir=os.environ.get("XDG_RUNTIME_DIR")))
     try:
         (work / "main.py").write_text(code)
+        (work / "re_helpers.py").write_text((Path(__file__).parent / "re_helpers.py").read_text())
         for name, data in (files or {}).items():
-            p = work / Path(name).name
-            p.write_bytes(data)
+            base = Path(name).name
+            if base in ("main.py", "re_helpers.py"):
+                base = "user_" + base  # harness dosyalarını ezmesin
+            (work / base).write_bytes(data)
         bwrap = [
             "bwrap",
             "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
@@ -79,7 +82,9 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
             "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
             "--setenv", "LANG", "C.UTF-8",
             "--hostname", "t0",
-            f"{VENV}/bin/python", "-I", "/work/main.py",
+            # -I yerine -E -s: /work (script dizini) sys.path'te olsun ki re_helpers import edilebilsin;
+            # /work her çalıştırmada boş ve sadece bizim koyduklarımız var.
+            f"{VENV}/bin/python", "-E", "-s", "/work/main.py",
         ]
         cmd = [
             "systemd-run", "--user", "--scope", "--quiet", "--collect",
