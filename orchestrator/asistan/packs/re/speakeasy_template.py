@@ -48,6 +48,13 @@ for run in rep.get("runs", []):
               + (f" api={err.get('api_name')}" if err.get("api_name") else ""))
 for e in rep.get("errors", [])[:5]:
     print(f"emulator error: {json.dumps(e)[:300]}")
+stopped = [r.get("error") for r in rep.get("runs", []) if r.get("error")]
+if stopped or rep.get("errors"):
+    print("coverage: PARTIAL: emulation stopped early (see 'stopped' above); code after that point and APIs it "
+          "would have called were never seen. An API missing from this list is not evidence the code does not call it.")
+else:
+    print("coverage: the executed path only. Emulation ended normally, but branches not taken (other inputs, "
+          "anti-emulation checks, missing files or network) were not run.")
 st = rep.get("strings", {}).get("static", {})
 s = (st.get("ansi") or []) + (st.get("unicode") or [])
 if s:

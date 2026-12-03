@@ -107,15 +107,24 @@ def scan(tool: str, name: str, data: bytes, timeout: int) -> str:
     if doc is None:
         hint = (" The file is probably too large for interactive analysis; the user can run "
                 f"`asistan scan {Path(name).name}` in the background and ask again.") if "TIMEOUT" in status else ""
-        return f"{tool} did not finish: {status}.{hint}"
+        return (f"{tool} did not finish: {status}.{hint}\ncoverage: NONE: nothing was analysed, so 'no capability' "
+                "or 'no hidden strings' cannot be concluded from this")
     text = summarize_capa(doc) if tool == "capa" else summarize_floss(doc)
-    return text + ("\n  (cached result)" if status == "cached" else "")
+    return text + ("\n  (cached result)" if status == "cached" else "") + "\n" + COVERAGE[tool]
+
+
+COVERAGE = {
+    "capa": "coverage: run finished over every function vivisect found. A missing capability only means no capa rule "
+            "matched: rules do not cover everything, and packed or runtime-decrypted code is not seen.",
+    "floss": "coverage: run finished (stack, tight and emulated-decoder strings). FLOSS finds decoders by heuristics; "
+             "strings decoded by code it did not emulate are missed.",
+}
 
 
 def cached_summaries(data: bytes) -> list[str]:
     out = []
     if (c := cached(data, "capa")) is not None:
-        out.append(summarize_capa(c))
+        out.append(summarize_capa(c) + "\n" + COVERAGE["capa"])
     if (f := cached(data, "floss")) is not None:
-        out.append(summarize_floss(f))
+        out.append(summarize_floss(f) + "\n" + COVERAGE["floss"])
     return out

@@ -23,7 +23,7 @@ from .. import config
 from .llm import LLM, Reply
 from .memory import Memory
 from .pack import Pack, load as load_pack
-from .tools import WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, run_python_tool
+from .tools import SHELL, WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, run_python_tool
 
 
 @dataclass
@@ -71,7 +71,7 @@ class Agent:
         tools: list[Tool] = [run_python_tool(extra_doc)]
         for p in self.packs:
             tools += p.tools()
-        tools += [WEB_SEARCH, WEB_FETCH]
+        tools += [WEB_SEARCH, WEB_FETCH, SHELL]
         self.tools = {t.name: t for t in tools}
         self.helpers = {k: v for p in self.packs for k, v in p.sandbox_helpers().items()}
 

@@ -37,10 +37,10 @@ orchestrator/asistan/
   core/
     agent.py                  Agent: mesaj kurma, araç döngüsü, paket kontrollerini çalıştırma
     pack.py                   Pack arayüzü + Repair (kontrolün modele geri beslediği düzeltme)
-    tools.py                  Tool, ToolContext, run_python, web_search, web_fetch (+ örnek adresi engeli)
+    tools.py                  Tool, ToolContext, run_python, web_search, web_fetch (+ örnek adresi engeli), shell
     llm.py                    llama-server istemcisi (/v1/chat/completions)
     memory.py                 bellek v0: not / ham kayıt, kapsam, getirme, unut
-    sandbox.py                T0: bwrap + cgroup, ağsız, her çalıştırmada boş /work
+    sandbox.py                T0: bwrap + cgroup, ağsız, her çalıştırmada boş /work; run_shell: modelin kalıcı home'u
     web.py                    SearXNG araması, sayfa getirme (sadece GET, yerel ağ reddi)
   packs/re/
     __init__.py               REPack: kurallar, context, checks, verify
@@ -49,12 +49,35 @@ orchestrator/asistan/
     claims.py                 iddia çıkarıcı + doğrulayıcı
     refpack.py                T1 referans paketi (SQLite FTS5)
     scans.py                  capa / FLOSS (yavaş, önbellekli)
+    ghidra/                   Ghidra headless: fonksiyon listesi + decompile (analiz sha256 ile önbellekli)
+    dotnet_triage.py          .NET metadata (dnfile; sandbox içinde)
     box.py                    paketin sandbox çağrısı (yardımcı modüllerle)
     pe_triage.py re_helpers.py emu_template.py speakeasy_template.py   sandbox İÇİNDE çalışan kod
 eval/                         generate.py, run.py, auto.jsonl (dev), heldout.jsonl, manual.jsonl
 tests/                        modelsiz testler (sahte LLM; sandbox, refpack ve SQLite gerçek)
 tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
 ```
+
+## Araçlar ve kapsam (coverage)
+
+| araç | nerede | ne |
+|---|---|---|
+| run_python | çekirdek, T0 | hesap, sandbox'ta hazır RE kütüphaneleri |
+| web_search, web_fetch | çekirdek, salt okunur | SearXNG; örnekte geçen adreslere gidilmez |
+| shell | çekirdek, kalıcı ama ağsız | modelin kendi home'u `state/agent-home` -> `/home/asistan`; host görünmez |
+| ref_search | RE, T1 | refpack |
+| emulate_x86, emulate_windows | RE, T0 | Unicorn (girdi takibiyle), speakeasy |
+| capa_scan, floss_scan | RE, T0 | yetenek tespiti, gizlenmiş string'ler (önbellekli) |
+| ghidra | RE, T0 | fonksiyon listesi, decompile (analiz önbellekli; `asistan scan` önceden yapar) |
+| radare2 | RE, T0 | hızlı disasm, xref, string/section/import sorguları |
+| dotnet_inspect | RE, T0 | .NET: referanslar, P/Invoke, tipler/metotlar, #US string'ler, kaynaklar |
+
+Her analiz aracının çıktısı `coverage:` satırıyla biter (REA'dan): tam / kısmi / hiç ve neyin görülmediği.
+Amaç: "bulunamadı" ile "bakılmadı" karışmasın (capa zaman aşımı = "yetenek yok" değil; speakeasy sadece çalışan
+yolu görür).
+
+Ghidra notu: sandbox'ta çalışması için `/opt/ghidra` ve `/etc/java-openjdk` (Arch'ta JDK ayarları) salt okunur
+bağlanır; proje önbelleği tek yazılabilir dizin.
 
 ## Modlar
 

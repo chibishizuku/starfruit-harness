@@ -67,7 +67,7 @@ def test_modes_tools_and_prompts():
     assert {"run_python", "ref_search", "emulate_x86", "web_search", "web_fetch"} <= set(lock.tools)
     assert "Sonuç: <value>" in lock.messages[0]["content"]  # final_line_rule
     comp = Agent("companion", comp=SMALL, llm=FakeLLM())
-    assert set(comp.tools) == {"run_python", "web_search", "web_fetch"}  # web iki modda da var
+    assert set(comp.tools) == {"run_python", "web_search", "web_fetch", "shell"}  # web ve shell iki modda da var
     assert comp.mode.think.temperature > lock.mode.think.temperature
     large = Agent("lockin", comp=LARGE, llm=FakeLLM())
     assert "Sonuç: <value>" not in large.messages[0]["content"]
@@ -219,3 +219,22 @@ def test_instruction_claims_go_to_sdm_page():
     assert _sdm_mnemonic("lock cmpxchg compares [esi] with EAX") == "CMPXCHG"
     assert _sdm_mnemonic("`test eax, eax` sets ZF") == "TEST"
     assert _sdm_mnemonic("NtCreateSection takes a handle and a size") is None  # "and" komut sayılmaz
+
+
+# ---------------------------------------------------------------- shell: modelin kendi home'u
+
+def test_shell_home_persists_and_is_isolated(tmp_path, monkeypatch):
+    import asistan.core.memory as memory
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    a = Agent("companion", comp=LARGE, llm=FakeLLM())
+    assert "shell" in a.tools and "shell" in Agent("lockin", comp=LARGE, llm=FakeLLM()).tools
+    ctx = ToolContext(files={"x.bin": b"abc"})
+    out = execute(a.tools, "shell", json.dumps({"command": "echo merhaba > not.txt; cat /work/x.bin; pwd"}), ctx)
+    assert "abc" in out and "/home/asistan" in out
+    out = execute(a.tools, "shell", json.dumps({"command": "cat not.txt"}), ToolContext())
+    assert "merhaba" in out  # kalıcı
+    assert (tmp_path / "agent-home" / "not.txt").exists()
+    out = execute(a.tools, "shell", json.dumps({"command": f"ls {Path.home()} 2>&1; ls /home"}), ToolContext())
+    assert "Documents" not in out  # kullanıcının home'u görünmez
+    out = execute(a.tools, "shell", json.dumps({"command": "python -c \"import socket; socket.create_connection(('1.1.1.1', 53), 3)\" 2>&1 | tail -1"}), ToolContext())
+    assert "Network is unreachable" in out or "Errno" in out  # ağ yok

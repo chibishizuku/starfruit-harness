@@ -34,14 +34,14 @@
    "x": 840,
    "y": 120,
    "width": 400,
-   "height": 860
+   "height": 908
   },
   {
    "id": "now-g-mem",
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 420,
-   "y": 1468,
+   "y": 1624,
    "width": 400,
    "height": 920
   },
@@ -52,7 +52,7 @@
    "x": 420,
    "y": 704,
    "width": 400,
-   "height": 680
+   "height": 836
   },
   {
    "id": "now-g-cfg",
@@ -174,11 +174,20 @@
    "height": 132
   },
   {
+   "id": "now-shell",
+   "type": "text",
+   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık",
+   "x": 450,
+   "y": 1378,
+   "width": 340,
+   "height": 132
+  },
+  {
    "id": "now-l1",
    "type": "text",
    "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
    "x": 450,
-   "y": 1518,
+   "y": 1674,
    "width": 340,
    "height": 228,
    "color": "2"
@@ -188,7 +197,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 450,
-   "y": 1770,
+   "y": 1926,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -198,7 +207,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 450,
-   "y": 1974,
+   "y": 2130,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -208,7 +217,7 @@
    "type": "text",
    "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 450,
-   "y": 2178,
+   "y": 2334,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -216,18 +225,18 @@
   {
    "id": "now-re",
    "type": "text",
-   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları",
+   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan, ghidra (decompile),\nradare2, dotnet_inspect\nher çıktı `coverage:` satırıyla biter",
    "x": 870,
    "y": 170,
    "width": 340,
-   "height": 156
+   "height": 204
   },
   {
    "id": "now-recontext",
    "type": "text",
    "text": "**RE context: ön analiz**\nasm (döngü/atlama dahil) -> emülatör,\nbyte -> speakeasy, PE -> triyaj\nkapalı mı? bilinmeyen girdi varsa\nsonuç örnek, kontrol dayatılmaz",
    "x": 870,
-   "y": 350,
+   "y": 398,
    "width": 340,
    "height": 156
   },
@@ -236,7 +245,7 @@
    "type": "text",
    "text": "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol",
    "x": 870,
-   "y": 530,
+   "y": 578,
    "width": 340,
    "height": 108
   },
@@ -245,7 +254,7 @@
    "type": "text",
    "text": "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)",
    "x": 870,
-   "y": 662,
+   "y": 710,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -255,7 +264,7 @@
    "type": "text",
    "text": "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok",
    "x": 870,
-   "y": 842,
+   "y": 890,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -385,7 +394,7 @@
    "type": "group",
    "label": "Paket yazım hattı",
    "x": 2920,
-   "y": 1832,
+   "y": 1880,
    "width": 400,
    "height": 416,
    "color": "1"
@@ -397,14 +406,14 @@
    "x": 2920,
    "y": 120,
    "width": 400,
-   "height": 1628
+   "height": 1676
   },
   {
    "id": "fin-g-mem",
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 2500,
-   "y": 2020,
+   "y": 2176,
    "width": 400,
    "height": 1028
   },
@@ -415,7 +424,7 @@
    "x": 2500,
    "y": 860,
    "width": 400,
-   "height": 1076
+   "height": 1232
   },
   {
    "id": "fin-g-cfg",
@@ -677,11 +686,20 @@
    "height": 132
   },
   {
-   "id": "fin-t2t3",
+   "id": "fin-shell",
    "type": "text",
-   "text": "**T2 container + ağ, T3 host shell**\nT3 her komut onaylı + snapshot\nsadece senin başlattığın oturumlarda",
+   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık",
    "x": 2530,
    "y": 1534,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "fin-t2t3",
+   "type": "text",
+   "text": "**T2 ağlı container, T3 host shell**\nT3 her komut onaylı + snapshot\nkarar Yuzuru'da",
+   "x": 2530,
+   "y": 1690,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -691,7 +709,7 @@
    "type": "text",
    "text": "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır",
    "x": 2530,
-   "y": 1666,
+   "y": 1822,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -701,7 +719,7 @@
    "type": "text",
    "text": "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur",
    "x": 2530,
-   "y": 1798,
+   "y": 1954,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -711,7 +729,7 @@
    "type": "text",
    "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
    "x": 2530,
-   "y": 2070,
+   "y": 2226,
    "width": 340,
    "height": 228,
    "color": "2"
@@ -721,7 +739,7 @@
    "type": "text",
    "text": "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**",
    "x": 2530,
-   "y": 2322,
+   "y": 2478,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -731,7 +749,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 2530,
-   "y": 2430,
+   "y": 2586,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -741,7 +759,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 2530,
-   "y": 2634,
+   "y": 2790,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -751,7 +769,7 @@
    "type": "text",
    "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 2530,
-   "y": 2838,
+   "y": 2994,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -759,18 +777,18 @@
   {
    "id": "fin-re",
    "type": "text",
-   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları",
+   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan, ghidra (decompile),\nradare2, dotnet_inspect\nher çıktı `coverage:` satırıyla biter",
    "x": 2950,
    "y": 170,
    "width": 340,
-   "height": 156
+   "height": 204
   },
   {
    "id": "fin-recontext",
    "type": "text",
    "text": "**RE context: ön analiz**\nasm (döngü/atlama dahil) -> emülatör,\nbyte -> speakeasy, PE -> triyaj\nkapalı mı? bilinmeyen girdi varsa\nsonuç örnek, kontrol dayatılmaz",
    "x": 2950,
-   "y": 350,
+   "y": 398,
    "width": 340,
    "height": 156
   },
@@ -779,7 +797,7 @@
    "type": "text",
    "text": "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol",
    "x": 2950,
-   "y": 530,
+   "y": 578,
    "width": 340,
    "height": 108
   },
@@ -788,7 +806,7 @@
    "type": "text",
    "text": "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)",
    "x": 2950,
-   "y": 662,
+   "y": 710,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -798,7 +816,7 @@
    "type": "text",
    "text": "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok",
    "x": 2950,
-   "y": 842,
+   "y": 890,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -808,7 +826,7 @@
    "type": "text",
    "text": "**Pseudocode sert kontrol**\nHex-Rays + defs.h -> gcc -> T0'da çalıştır",
    "x": 2950,
-   "y": 974,
+   "y": 1022,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -818,7 +836,7 @@
    "type": "text",
    "text": "**Gerçek Windows SDK** (xwin)\nmingw yeniden yazımının önüne",
    "x": 2950,
-   "y": 1106,
+   "y": 1154,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -828,7 +846,7 @@
    "type": "text",
    "text": "**VM köprüsü**\ngerçek Windows'ta küçük test (kaynak tier 1)",
    "x": 2950,
-   "y": 1214,
+   "y": 1262,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -838,7 +856,7 @@
    "type": "text",
    "text": "**dev paketi** (örnek, ara sıra)\nderleyici, testler; doğrulayıcı = testler",
    "x": 2950,
-   "y": 1346,
+   "y": 1394,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -848,7 +866,7 @@
    "type": "text",
    "text": "**3D paketi** (sadece örnek)\nheadless Blender; mesh geçerli mi, ölçüler",
    "x": 2950,
-   "y": 1478,
+   "y": 1526,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -858,7 +876,7 @@
    "type": "text",
    "text": "**Skill'ler** (paket içi talimat dokümanları)\nyumuşak; kontroller sert kalır",
    "x": 2950,
-   "y": 1610,
+   "y": 1658,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -868,7 +886,7 @@
    "type": "text",
    "text": "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)",
    "x": 2950,
-   "y": 1882,
+   "y": 1930,
    "width": 340,
    "height": 156,
    "color": "1"
@@ -878,7 +896,7 @@
    "type": "text",
    "text": "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz",
    "x": 2950,
-   "y": 2062,
+   "y": 2110,
    "width": 340,
    "height": 156,
    "color": "1"
@@ -1113,53 +1131,60 @@
    "id": "now-e16",
    "fromNode": "now-ctools",
    "fromSide": "bottom",
-   "toNode": "now-sandbox",
+   "toNode": "now-shell",
    "toSide": "top"
   },
   {
    "id": "now-e17",
+   "fromNode": "now-ctools",
+   "fromSide": "bottom",
+   "toNode": "now-sandbox",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e18",
    "fromNode": "now-agent",
    "fromSide": "bottom",
    "toNode": "now-packapi",
    "toSide": "top"
   },
   {
-   "id": "now-e21",
+   "id": "now-e22",
    "fromNode": "now-packapi",
    "fromSide": "right",
    "toNode": "now-re",
    "toSide": "left"
   },
   {
-   "id": "now-e22",
+   "id": "now-e23",
    "fromNode": "now-re",
    "fromSide": "bottom",
    "toNode": "now-recontext",
    "toSide": "top"
   },
   {
-   "id": "now-e23",
+   "id": "now-e24",
    "fromNode": "now-re",
    "fromSide": "bottom",
    "toNode": "now-rechecks",
    "toSide": "top"
   },
   {
-   "id": "now-e24",
+   "id": "now-e25",
    "fromNode": "now-re",
    "fromSide": "bottom",
    "toNode": "now-reverify",
    "toSide": "top"
   },
   {
-   "id": "now-e25",
+   "id": "now-e26",
    "fromNode": "now-re",
    "fromSide": "bottom",
    "toNode": "now-refpack",
    "toSide": "top"
   },
   {
-   "id": "now-e35",
+   "id": "now-e36",
    "fromNode": "now-agent",
    "fromSide": "bottom",
    "toNode": "now-l1",
@@ -1167,35 +1192,35 @@
    "label": "getir / yaz"
   },
   {
-   "id": "now-e37",
+   "id": "now-e38",
    "fromNode": "now-scope",
    "fromSide": "bottom",
    "toNode": "now-retr",
    "toSide": "top"
   },
   {
-   "id": "now-e38",
+   "id": "now-e39",
    "fromNode": "now-retr",
    "fromSide": "top",
    "toNode": "now-agent",
    "toSide": "bottom"
   },
   {
-   "id": "now-e39",
+   "id": "now-e40",
    "fromNode": "now-forget",
    "fromSide": "top",
    "toNode": "now-l1",
    "toSide": "bottom"
   },
   {
-   "id": "now-e44",
+   "id": "now-e45",
    "fromNode": "now-agent",
    "fromSide": "right",
    "toNode": "now-traj",
    "toSide": "left"
   },
   {
-   "id": "now-e52",
+   "id": "now-e53",
    "fromNode": "now-evrun",
    "fromSide": "left",
    "toNode": "now-agent",
@@ -1203,42 +1228,42 @@
    "label": "ölçer"
   },
   {
-   "id": "now-e53",
+   "id": "now-e54",
    "fromNode": "now-evdev",
    "fromSide": "bottom",
    "toNode": "now-evrun",
    "toSide": "top"
   },
   {
-   "id": "now-e54",
+   "id": "now-e55",
    "fromNode": "now-evheld",
    "fromSide": "bottom",
    "toNode": "now-evrun",
    "toSide": "top"
   },
   {
-   "id": "now-e55",
+   "id": "now-e56",
    "fromNode": "now-evman",
    "fromSide": "bottom",
    "toNode": "now-evrun",
    "toSide": "top"
   },
   {
-   "id": "now-e58",
+   "id": "now-e59",
    "fromNode": "now-tests",
    "fromSide": "left",
    "toNode": "now-agent",
    "toSide": "right"
   },
   {
-   "id": "now-e59",
+   "id": "now-e60",
    "fromNode": "now-gpuw",
    "fromSide": "left",
    "toNode": "now-llama",
    "toSide": "right"
   },
   {
-   "id": "now-e60",
+   "id": "now-e61",
    "fromNode": "now-searx",
    "fromSide": "left",
    "toNode": "now-ctools",
@@ -1373,18 +1398,25 @@
    "id": "fin-e16",
    "fromNode": "fin-ctools",
    "fromSide": "bottom",
-   "toNode": "fin-sandbox",
+   "toNode": "fin-shell",
    "toSide": "top"
   },
   {
    "id": "fin-e17",
+   "fromNode": "fin-ctools",
+   "fromSide": "bottom",
+   "toNode": "fin-sandbox",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e18",
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-packapi",
    "toSide": "top"
   },
   {
-   "id": "fin-e18",
+   "id": "fin-e19",
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-t2t3",
@@ -1392,7 +1424,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e19",
+   "id": "fin-e20",
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-queue",
@@ -1400,7 +1432,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e20",
+   "id": "fin-e21",
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-compress",
@@ -1408,42 +1440,42 @@
    "color": "1"
   },
   {
-   "id": "fin-e21",
+   "id": "fin-e22",
    "fromNode": "fin-packapi",
    "fromSide": "right",
    "toNode": "fin-re",
    "toSide": "left"
   },
   {
-   "id": "fin-e22",
+   "id": "fin-e23",
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-recontext",
    "toSide": "top"
   },
   {
-   "id": "fin-e23",
+   "id": "fin-e24",
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-rechecks",
    "toSide": "top"
   },
   {
-   "id": "fin-e24",
+   "id": "fin-e25",
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-reverify",
    "toSide": "top"
   },
   {
-   "id": "fin-e25",
+   "id": "fin-e26",
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-refpack",
    "toSide": "top"
   },
   {
-   "id": "fin-e26",
+   "id": "fin-e27",
    "fromNode": "fin-rechecks",
    "fromSide": "bottom",
    "toNode": "fin-pseudo",
@@ -1451,7 +1483,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e27",
+   "id": "fin-e28",
    "fromNode": "fin-refpack",
    "fromSide": "bottom",
    "toNode": "fin-sdk",
@@ -1459,7 +1491,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e28",
+   "id": "fin-e29",
    "fromNode": "fin-reverify",
    "fromSide": "bottom",
    "toNode": "fin-vmbridge",
@@ -1467,7 +1499,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e29",
+   "id": "fin-e30",
    "fromNode": "fin-vmbridge",
    "fromSide": "right",
    "toNode": "fin-vm",
@@ -1475,7 +1507,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e30",
+   "id": "fin-e31",
    "fromNode": "fin-packapi",
    "fromSide": "right",
    "toNode": "fin-dev",
@@ -1483,7 +1515,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e31",
+   "id": "fin-e32",
    "fromNode": "fin-packapi",
    "fromSide": "right",
    "toNode": "fin-p3d",
@@ -1491,7 +1523,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e32",
+   "id": "fin-e33",
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-skills",
@@ -1499,7 +1531,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e33",
+   "id": "fin-e34",
    "fromNode": "fin-authors",
    "fromSide": "bottom",
    "toNode": "fin-gate",
@@ -1507,7 +1539,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e34",
+   "id": "fin-e35",
    "fromNode": "fin-gate",
    "fromSide": "left",
    "toNode": "fin-packapi",
@@ -1516,7 +1548,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e35",
+   "id": "fin-e36",
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-l1",
@@ -1524,7 +1556,7 @@
    "label": "getir / yaz"
   },
   {
-   "id": "fin-e36",
+   "id": "fin-e37",
    "fromNode": "fin-l1",
    "fromSide": "bottom",
    "toNode": "fin-l3",
@@ -1532,28 +1564,28 @@
    "color": "1"
   },
   {
-   "id": "fin-e37",
+   "id": "fin-e38",
    "fromNode": "fin-scope",
    "fromSide": "bottom",
    "toNode": "fin-retr",
    "toSide": "top"
   },
   {
-   "id": "fin-e38",
+   "id": "fin-e39",
    "fromNode": "fin-retr",
    "fromSide": "top",
    "toNode": "fin-agent",
    "toSide": "bottom"
   },
   {
-   "id": "fin-e39",
+   "id": "fin-e40",
    "fromNode": "fin-forget",
    "fromSide": "top",
    "toNode": "fin-l1",
    "toSide": "bottom"
   },
   {
-   "id": "fin-e40",
+   "id": "fin-e41",
    "fromNode": "fin-loop",
    "fromSide": "right",
    "toNode": "fin-agent",
@@ -1562,7 +1594,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e41",
+   "id": "fin-e42",
    "fromNode": "fin-feed",
    "fromSide": "top",
    "toNode": "fin-loop",
@@ -1570,7 +1602,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e42",
+   "id": "fin-e43",
    "fromNode": "fin-limits",
    "fromSide": "top",
    "toNode": "fin-loop",
@@ -1578,7 +1610,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e43",
+   "id": "fin-e44",
    "fromNode": "fin-dream",
    "fromSide": "right",
    "toNode": "fin-l1",
@@ -1587,14 +1619,14 @@
    "color": "1"
   },
   {
-   "id": "fin-e44",
+   "id": "fin-e45",
    "fromNode": "fin-agent",
    "fromSide": "right",
    "toNode": "fin-traj",
    "toSide": "left"
   },
   {
-   "id": "fin-e45",
+   "id": "fin-e46",
    "fromNode": "fin-traj",
    "fromSide": "bottom",
    "toNode": "fin-sanit",
@@ -1602,7 +1634,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e46",
+   "id": "fin-e47",
    "fromNode": "fin-sanit",
    "fromSide": "bottom",
    "toNode": "fin-star",
@@ -1610,7 +1642,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e47",
+   "id": "fin-e48",
    "fromNode": "fin-traj",
    "fromSide": "bottom",
    "toNode": "fin-dpo",
@@ -1618,7 +1650,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e48",
+   "id": "fin-e49",
    "fromNode": "fin-star",
    "fromSide": "bottom",
    "toNode": "fin-train",
@@ -1626,7 +1658,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e49",
+   "id": "fin-e50",
    "fromNode": "fin-dpo",
    "fromSide": "bottom",
    "toNode": "fin-train",
@@ -1634,7 +1666,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e50",
+   "id": "fin-e51",
    "fromNode": "fin-golden",
    "fromSide": "bottom",
    "toNode": "fin-train",
@@ -1642,7 +1674,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e51",
+   "id": "fin-e52",
    "fromNode": "fin-train",
    "fromSide": "left",
    "toNode": "fin-llama",
@@ -1651,7 +1683,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e52",
+   "id": "fin-e53",
    "fromNode": "fin-evrun",
    "fromSide": "left",
    "toNode": "fin-agent",
@@ -1659,28 +1691,28 @@
    "label": "ölçer"
   },
   {
-   "id": "fin-e53",
+   "id": "fin-e54",
    "fromNode": "fin-evdev",
    "fromSide": "bottom",
    "toNode": "fin-evrun",
    "toSide": "top"
   },
   {
-   "id": "fin-e54",
+   "id": "fin-e55",
    "fromNode": "fin-evheld",
    "fromSide": "bottom",
    "toNode": "fin-evrun",
    "toSide": "top"
   },
   {
-   "id": "fin-e55",
+   "id": "fin-e56",
    "fromNode": "fin-evman",
    "fromSide": "bottom",
    "toNode": "fin-evrun",
    "toSide": "top"
   },
   {
-   "id": "fin-e56",
+   "id": "fin-e57",
    "fromNode": "fin-evmore",
    "fromSide": "top",
    "toNode": "fin-evrun",
@@ -1688,7 +1720,7 @@
    "color": "1"
   },
   {
-   "id": "fin-e57",
+   "id": "fin-e58",
    "fromNode": "fin-golden",
    "fromSide": "bottom",
    "toNode": "fin-evheld",
@@ -1696,21 +1728,21 @@
    "color": "1"
   },
   {
-   "id": "fin-e58",
+   "id": "fin-e59",
    "fromNode": "fin-tests",
    "fromSide": "left",
    "toNode": "fin-agent",
    "toSide": "right"
   },
   {
-   "id": "fin-e59",
+   "id": "fin-e60",
    "fromNode": "fin-gpuw",
    "fromSide": "left",
    "toNode": "fin-llama",
    "toSide": "right"
   },
   {
-   "id": "fin-e60",
+   "id": "fin-e61",
    "fromNode": "fin-searx",
    "fromSide": "left",
    "toNode": "fin-ctools",

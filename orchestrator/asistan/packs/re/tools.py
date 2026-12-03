@@ -1,4 +1,6 @@
 """RE paketinin araçları. Hepsi T0 (ağsız sandbox) ya da T1 (salt okunur refpack).
+Her analiz aracının çıktısı bir `coverage:` satırıyla biter (REA'dan): tam mı, kısmi mi, hiç mi; "bulunamadı"
+ile "bakılmadı" karışmasın.
 
 run_python çekirdekte; bu paket ona sadece sandbox'ta hazır olan kütüphaneleri ve yardımcıları ekler
 (RUN_PYTHON_DOC). Web de çekirdekte; örnekte geçen adreslere gitmeme kuralını bu paket ayarlar (__init__.py).
@@ -157,4 +159,89 @@ EMULATE_WINDOWS = Tool(function_spec(
      "arch": {"type": "string", "enum": ["x86", "amd64"]}},
     []), _emulate_windows)
 
-TOOLS = [REF_SEARCH, EMULATE_X86, CAPA_SCAN, FLOSS_SCAN, EMULATE_WINDOWS]
+# ---------------------------------------------------------------- Ghidra (decompiler, T0, önbellekli)
+
+def _ghidra(args: dict, ctx: ToolContext) -> str:
+    from . import ghidra
+    fname, data = _file(ctx, args.get("file", ""))
+    if data is None:
+        out = f"no attached file named {fname!r}; attached: {[Path(n).name for n in ctx.files]}"
+    else:
+        targets = [str(t) for t in (args.get("functions") or [])][:8]
+        mode = "decompile" if targets else "list"
+        out = ghidra.run(fname, data, mode, targets, timeout=300)
+    ctx.log.append({"tool": "ghidra", "args": args, "out": out[:2000]})
+    return out
+
+
+GHIDRA = Tool(function_spec(
+    "ghidra",
+    "Ghidra headless on an attached native PE/ELF file. Without `functions`: list the functions Ghidra discovered "
+    "(address, name, size, callers). With `functions` (addresses like 0x401000 or names, max 8): decompile them to "
+    "C pseudocode and list what they call. The first call analyses the whole file (seconds for small files, "
+    "minutes for large ones; limit 300s); later calls reuse the cached analysis. Pseudocode is Ghidra's "
+    "reconstruction: types, names and some control flow are guesses. Not for .NET (use dotnet_inspect).",
+    {**FILE_ARG, "functions": {"type": "array", "items": {"type": "string"},
+                               "description": "addresses or function names to decompile; omit to list functions"}},
+    ["file"]), _ghidra)
+
+
+# ---------------------------------------------------------------- radare2 (T0)
+
+R2_RUNNER = """
+import subprocess, sys
+try:
+    p = subprocess.run(["r2", "-q", "-2", "-e", "scr.color=0", "-e", "scr.interactive=false", "-e", "bin.cache=true",
+                        "-c", {cmds!r}, "/work/" + {name!r}], capture_output=True, text=True, timeout={t})
+    sys.stdout.write(p.stdout)
+    print("coverage: " + ("complete for these commands" if p.returncode == 0 else "PARTIAL: r2 exit %d" % p.returncode))
+except subprocess.TimeoutExpired:
+    print("coverage: NONE: radare2 timed out ({t}s); full analysis (aaa) on large files is slow, try aa or a narrower command")
+"""
+
+
+def _radare2(args: dict, ctx: ToolContext) -> str:
+    fname, data = _file(ctx, args.get("file", ""))
+    cmds = str(args.get("commands", "")).strip()
+    if data is None:
+        out = f"no attached file named {fname!r}; attached: {[Path(n).name for n in ctx.files]}"
+    elif not cmds:
+        out = "give commands, e.g. 'aa; afl' or 'pd 30 @ 0x401000' or 'axt @ sym.imp.KERNEL32.dll_VirtualAlloc'"
+    else:
+        out = box.run(R2_RUNNER.format(cmds=cmds, name=fname, t=110), files={fname: data}, timeout=120,
+                      memory="3G").for_model()
+    ctx.log.append({"tool": "radare2", "args": args, "out": out[:2000]})
+    return out
+
+
+RADARE2 = Tool(function_spec(
+    "radare2",
+    "Run radare2 commands (`;`-separated) on an attached file, in the sandbox: fast disassembly and navigation. "
+    "Examples: `aa; afl` (analyse, list functions), `pd 40 @ 0x401000` (disassemble), `pdf @ fcn.00401000` "
+    "(function), `axt @ sym.imp.KERNEL32.dll_VirtualAlloc` (who calls an import), `iz~http` (strings matching), "
+    "`iS` (sections), `ii` (imports). `aaa` (full analysis) can be slow on large files (limit 110s). "
+    "Use ghidra for pseudocode.",
+    {**FILE_ARG, "commands": {"type": "string"}}, ["file", "commands"]), _radare2)
+
+
+# ---------------------------------------------------------------- .NET (dnfile, T0)
+
+def _dotnet(args: dict, ctx: ToolContext) -> str:
+    fname, data = _file(ctx, args.get("file", ""))
+    if data is None:
+        out = f"no attached file named {fname!r}; attached: {[Path(n).name for n in ctx.files]}"
+    else:
+        out = box.run(f"from dotnet_triage import inspect\nprint(inspect({'/work/' + fname!r}))",
+                      files={fname: data}, timeout=60).for_model()
+    ctx.log.append({"tool": "dotnet_inspect", "file": fname, "out": out[:2000]})
+    return out
+
+
+DOTNET = Tool(function_spec(
+    "dotnet_inspect",
+    "Static .NET metadata of an attached assembly (dnfile; nothing is executed): assembly identity, references, "
+    "P/Invoke native API declarations, types and methods, user strings (#US), embedded resources. Obfuscated "
+    "assemblies have meaningless names and encrypted strings.", FILE_ARG, ["file"]), _dotnet)
+
+
+TOOLS = [REF_SEARCH, EMULATE_X86, CAPA_SCAN, FLOSS_SCAN, EMULATE_WINDOWS, GHIDRA, RADARE2, DOTNET]

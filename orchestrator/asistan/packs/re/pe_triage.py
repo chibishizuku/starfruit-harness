@@ -88,6 +88,9 @@ def triage(path: str, max_strings: int = 70) -> str:
     dotnet = oh.DATA_DIRECTORY[14].VirtualAddress != 0
     L.append(f"type: PE{'32+' if oh.Magic == 0x20B else '32'} {kind} {MACHINES.get(fh.Machine, hex(fh.Machine))} "
              f"subsystem={SUBSYS.get(oh.Subsystem, oh.Subsystem)}" + ("  .NET (CLR header present)" if dotnet else ""))
+    if dotnet:
+        L.append("  note: .NET assembly: the native imports and x86 code below say little; use dotnet_inspect for "
+                 "types, methods, P/Invoke and user strings (Ghidra/radare2 do not decompile CIL)")
     L.append(f"compile timestamp (header, can be forged): {ts}  linker={oh.MajorLinkerVersion}.{oh.MinorLinkerVersion}"
              f" (~{LINKERS.get(oh.MajorLinkerVersion, '?')})")
     rich = pe.parse_rich_header()

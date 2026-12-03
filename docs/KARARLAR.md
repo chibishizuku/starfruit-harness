@@ -116,3 +116,18 @@ speakeasy aracı → genel mod + web.
 - İddia doğrulayıcı: komut adı geçen referans iddialarında SDM sayfası deterministik olarak başa konur.
   Sonuç: CAS denemesinde cmpxchg iddialarının ikisi KAYNAKLI oldu (önce hepsi TAHMİN). Yanlış iddia ("EDX ile
   karşılaştırır") yine de çelişki olarak yakalanmadı: 9B yargıç sınırı.
+
+## 2026-12-03 gece: yeni RE araçları, coverage, shell (Yuzuru: "farklı toollar varsa ekleyebiliriz", "shell
+## access iki modda", "GPU'yu kullanabilirsin")
+
+- REA'nın araç listesinden, Nyx'te kurulu ve başsız çalışanlar seçildi: **Ghidra headless** (decompile; /opt/ghidra
+  12.2), **radare2**, **.NET statik okuma** (dnfile). Hepsi T0 sandbox'ta. Ghidra analizi sha256 ile önbellekli.
+  Eklenmeyenler: YARA (kural seti yok), binwalk/7z (installer/arşiv açma: sonra), jadx (Android: kapsam dışı).
+- **coverage satırı** (REA): capa, FLOSS, speakeasy, ghidra, radare2, dotnet_inspect çıktısı tam/kısmi/hiç der.
+- **shell:** modelin kendi kalıcı home'u (`state/agent-home`), bwrap, ağsız, kullanıcının dosyaları görünmez,
+  iki modda. Kullanıcının gerçek home'una erişim (T3) KURULMADI: SSH anahtarları, KeePassXC kasası, tarayıcı
+  profilleri + uncensored model + örneklerden prompt injection. Notlardaki gibi T3 = her komut onaylı + snapshot;
+  karar Yuzuru'da. Açık: home içeriği `mem forget` kapsamında değil; home'daki dosyalar context'e kendiliğinden
+  girmez (kalıcı injection'a karşı).
+- Baseline (dev seti, verify açık) `baseline-wt` worktree'sinden (commit 04d8247) koşuldu; kod değişiklikleri
+  koşuyu etkilemesin diye.

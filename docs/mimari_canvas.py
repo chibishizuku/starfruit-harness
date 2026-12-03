@@ -60,7 +60,8 @@ NODES = [
     ("packapi", "core", OK, "**pack.py** paket arayüzü\nrules / tools / context / checks / verify"),
     ("ctools", "core", OK, "**Çekirdek araçlar** `tools.py`\nrun_python (T0)\nweb_search, web_fetch (salt okunur)\nörnekteki adreslere gitmez"),
     ("sandbox", "core", OK, "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok"),
-    ("t2t3", "core", FUTURE, "**T2 container + ağ, T3 host shell**\nT3 her komut onaylı + snapshot\nsadece senin başlattığın oturumlarda"),
+    ("shell", "core", OK, "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık"),
+    ("t2t3", "core", FUTURE, "**T2 ağlı container, T3 host shell**\nT3 her komut onaylı + snapshot\nkarar Yuzuru'da"),
     ("queue", "core", FUTURE, "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır"),
     ("compress", "core", FUTURE, "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur"),
     # ---- bellek
@@ -70,7 +71,7 @@ NODES = [
     ("retr", "mem", PARTIAL, "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği"),
     ("forget", "mem", PARTIAL, "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot"),
     # ---- paketler
-    ("re", "pk", OK, "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları"),
+    ("re", "pk", OK, "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan, ghidra (decompile),\nradare2, dotnet_inspect\nher çıktı `coverage:` satırıyla biter"),
     ("recontext", "pk", OK, "**RE context: ön analiz**\nasm (döngü/atlama dahil) -> emülatör,\nbyte -> speakeasy, PE -> triyaj\nkapalı mı? bilinmeyen girdi varsa\nsonuç örnek, kontrol dayatılmaz"),
     ("rechecks", "pk", OK, "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol"),
     ("reverify", "pk", PARTIAL, "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)"),
@@ -111,7 +112,7 @@ EDGES = [
     ("modes", "agent", ""), ("persona", "agent", "prefix"), ("profiles", "agent", ""), ("router", "agent", ""),
     ("agent", "llama", "chat API"), ("llama", "testsrv", "model seçimi"), ("testsrv", "mac", ""),
     ("abl", "testsrv", ""), ("kvsnap", "llama", ""),
-    ("agent", "ctools", ""), ("ctools", "sandbox", ""), ("agent", "packapi", ""), ("agent", "t2t3", ""),
+    ("agent", "ctools", ""), ("ctools", "shell", ""), ("ctools", "sandbox", ""), ("agent", "packapi", ""), ("agent", "t2t3", ""),
     ("agent", "queue", ""), ("agent", "compress", ""),
     ("packapi", "re", ""), ("re", "recontext", ""), ("re", "rechecks", ""), ("re", "reverify", ""),
     ("re", "refpack", ""), ("rechecks", "pseudo", ""), ("refpack", "sdk", ""), ("reverify", "vmbridge", ""),

@@ -53,58 +53,89 @@ def _clip(s: str) -> str:
     return s[: MAX_OUTPUT // 2] + f"\n...[{len(s) - MAX_OUTPUT} karakter kesildi]...\n" + s[-MAX_OUTPUT // 2:]
 
 
+def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int, cpu_quota: str,
+          ro_binds: tuple[str, ...], rw_binds: tuple[str, ...], home: Path | None, clip: bool) -> RunResult:
+    """Ortak bwrap + cgroup kurulumu. `home` verilirse /home/asistan olarak yazılabilir bağlanır (kalıcı)."""
+    home_args = (["--bind", str(home), "/home/asistan", "--chdir", "/home/asistan", "--setenv", "HOME", "/home/asistan"]
+                 if home else ["--chdir", "/work", "--setenv", "HOME", "/work"])
+    bwrap = [
+        "bwrap",
+        "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
+        "--ro-bind", "/usr", "/usr",
+        "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
+        "--symlink", "usr/bin", "/bin", "--symlink", "usr/bin", "/sbin",
+        "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
+        "--ro-bind", str(PY_HOME), str(PY_HOME),
+        "--ro-bind", str(VENV), str(VENV),
+        *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
+        *[a for p in rw_binds for a in ("--bind", p, p)],     # harness önbelleği (yazılabilir)
+        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+        "--bind", str(work), "/work",
+        "--clearenv",
+        *home_args,
+        "--setenv", "USER", "t0", "--setenv", "LOGNAME", "t0",  # /etc/passwd yok; getpass.getuser() için
+        "--setenv", "PATH", f"{VENV}/bin:/usr/bin",
+        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+        "--setenv", "LANG", "C.UTF-8",
+        "--hostname", "t0",
+        *argv,
+    ]
+    cmd = [
+        "systemd-run", "--user", "--scope", "--quiet", "--collect",
+        "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0",
+        "-p", f"TasksMax={tasks}", "-p", f"CPUQuota={cpu_quota}",
+        "timeout", "-s", "KILL", str(timeout),
+        *bwrap,
+    ]
+    p = subprocess.run(cmd, capture_output=True, timeout=timeout + 15)
+    timed_out = p.returncode in (124, 137, -9)
+    out, err = p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
+    # clip=False: harness'ın kendisi parse edecek (ör. capa JSON'u); modele giden çıktı her zaman kırpılır
+    return RunResult(p.returncode, _clip(out) if clip else out, _clip(err), timed_out)
+
+
+def _work_dir(files: dict[str, bytes] | None, reserved: set[str]) -> Path:
+    work = Path(tempfile.mkdtemp(prefix="t0-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+    for name, data in (files or {}).items():
+        base = Path(name).name
+        if base in reserved:
+            base = "user_" + base  # harness dosyalarını ezmesin
+        (work / base).write_bytes(data)
+    return work
+
+
 def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 30,
                memory: str = "2G", tasks: int = 64, cpu_quota: str = "200%",
                ro_binds: tuple[str, ...] = (), clip: bool = True,
-               helpers: dict[str, Path] | None = None) -> RunResult:
+               helpers: dict[str, Path] | None = None, rw_binds: tuple[str, ...] = ()) -> RunResult:
     """Python kodunu sandbox'ta çalıştırır. `files` /work içine yazılır (ör. analiz edilecek byte'lar).
-    `helpers`: paketlerin verdiği sabit yardımcı modüller (ad -> dosya), /work'e konur, import edilebilir."""
+    `helpers`: paketlerin verdiği sabit yardımcı modüller (ad -> dosya), /work'e konur, import edilebilir.
+    `rw_binds`: yazılabilir bağlanan dizinler. Sadece harness'ın kendi önbellekleri için (ör. Ghidra projesi);
+    modelin isteğiyle asla genişletilmez."""
     helpers = helpers or {}
-    work = Path(tempfile.mkdtemp(prefix="t0-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+    work = _work_dir(files, {"main.py", *helpers})
     try:
         (work / "main.py").write_text(code)
         for name, path in helpers.items():  # modelin ve harness'ın import edebildiği sabit yardımcılar
             (work / name).write_text(Path(path).read_text())
-        for name, data in (files or {}).items():
-            base = Path(name).name
-            if base == "main.py" or base in helpers:
-                base = "user_" + base  # harness dosyalarını ezmesin
-            (work / base).write_bytes(data)
-        bwrap = [
-            "bwrap",
-            "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
-            "--ro-bind", "/usr", "/usr",
-            "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
-            "--symlink", "usr/bin", "/bin", "--symlink", "usr/bin", "/sbin",
-            "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
-            "--ro-bind", str(PY_HOME), str(PY_HOME),
-            "--ro-bind", str(VENV), str(VENV),
-            *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
-            "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-            "--bind", str(work), "/work", "--chdir", "/work",
-            "--clearenv",
-            "--setenv", "HOME", "/work",
-            "--setenv", "USER", "t0", "--setenv", "LOGNAME", "t0",  # /etc/passwd yok; getpass.getuser() için
-            "--setenv", "PATH", f"{VENV}/bin:/usr/bin",
-            "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
-            "--setenv", "LANG", "C.UTF-8",
-            "--hostname", "t0",
-            # -I yerine -E -s: /work (script dizini) sys.path'te olsun ki re_helpers import edilebilsin;
-            # /work her çalıştırmada boş ve sadece bizim koyduklarımız var.
-            f"{VENV}/bin/python", "-E", "-s", "/work/main.py",
-        ]
-        cmd = [
-            "systemd-run", "--user", "--scope", "--quiet", "--collect",
-            "-p", f"MemoryMax={memory}", "-p", "MemorySwapMax=0",
-            "-p", f"TasksMax={tasks}", "-p", f"CPUQuota={cpu_quota}",
-            "timeout", "-s", "KILL", str(timeout),
-            *bwrap,
-        ]
-        p = subprocess.run(cmd, capture_output=True, timeout=timeout + 15)
-        timed_out = p.returncode in (124, 137, -9)
-        out, err = p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
-        # clip=False: harness'ın kendisi parse edecek (ör. capa JSON'u); modele giden çıktı her zaman kırpılır
-        return RunResult(p.returncode, _clip(out) if clip else out, _clip(err), timed_out)
+        # -I yerine -E -s: /work (script dizini) sys.path'te olsun ki yardımcılar import edilebilsin;
+        # /work her çalıştırmada boş ve sadece bizim koyduklarımız var.
+        return _exec([f"{VENV}/bin/python", "-E", "-s", "/work/main.py"], work, timeout=timeout, memory=memory,
+                     tasks=tasks, cpu_quota=cpu_quota, ro_binds=ro_binds, rw_binds=rw_binds, home=None, clip=clip)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, helpers: dict[str, Path] | None = None,
+              timeout: int = 60, memory: str = "2G") -> RunResult:
+    """Modelin kendi kalıcı home'unda bash. Ağ yok, host görünmez (sadece salt okunur /usr ve venv).
+    `home` -> /home/asistan (kalıcı, yazılabilir); ekli dosyalar ve paket yardımcıları /work'te (geçici)."""
+    work = _work_dir(files, set(helpers or {}))
+    try:
+        for name, path in (helpers or {}).items():
+            (work / name).write_text(Path(path).read_text())
+        return _exec(["/usr/bin/bash", "--noprofile", "--norc", "-c", command], work, timeout=timeout,
+                     memory=memory, tasks=128, cpu_quota="200%", ro_binds=(), rw_binds=(), home=home, clip=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

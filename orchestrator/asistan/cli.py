@@ -134,7 +134,7 @@ def cmd_mem(a) -> int:
 
 
 def cmd_scan(a) -> int:
-    """capa + FLOSS'u zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; sonra `ask -f` triyajda kullanır."""
+    """capa + FLOSS + Ghidra analizini zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; `ask -f` bunları kullanır."""
     from .packs.re import scans
     for path in a.files:
         data = Path(path).read_bytes()
@@ -142,6 +142,12 @@ def cmd_scan(a) -> int:
             t0 = time.time()
             print(f"{Path(path).name}: {tool} ...", file=sys.stderr, flush=True)
             print(scans.scan(tool, path, data, timeout=1800))
+            print(f"  ({time.time() - t0:.0f}s)", file=sys.stderr)
+        if data.startswith(b"MZ") or data.startswith(b"\x7fELF"):
+            from .packs.re import ghidra
+            t0 = time.time()
+            print(f"{Path(path).name}: ghidra analizi ...", file=sys.stderr, flush=True)
+            print(ghidra.run(path, data, "list", timeout=1800)[:1500])
             print(f"  ({time.time() - t0:.0f}s)", file=sys.stderr)
     return 0
 
