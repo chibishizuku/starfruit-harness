@@ -20,6 +20,9 @@ class PreAnalysis:
     registers: dict[str, int] = field(default_factory=dict)  # emülasyon sonrası değişen register'lar
     steps: list[tuple[str, dict[str, int]]] = field(default_factory=list)  # (komut, değiştirdiği register'lar)
     flags: dict[str, int] = field(default_factory=dict)  # son durumdaki CF/ZF/SF/OF/PF
+    # Sonuç bilinmeyen başlangıç değerlerine bağlı değil mi (emülatörün "inputs: closed" satırı). Değilse değerler
+    # sadece varsayılan girdiler için geçerli: sert kontroller ve iz karşılaştırması bunlara dayanmaz.
+    closed: bool = False
 
     def locate(self, reg: str, value: int) -> str | None:
         """Yanlış son değer izde bir ara değerse: o değeri hangi komuttan sonra aldığını ve sonra ne olduğunu söyle."""
@@ -41,25 +44,50 @@ class PreAnalysis:
 MNEMONICS = (
     "mov|movzx|movsx|movsxd|lea|add|sub|adc|sbb|xor|or|and|not|neg|inc|dec|shl|shr|sal|sar|rol|ror|rcl|rcr|"
     "imul|mul|div|idiv|cmp|test|push|pop|bswap|xchg|cwde|cdq|cdqe|cbw|cwd|cqo|nop|setz|setnz|sete|setne|"
-    "cmovz|cmovnz|cmove|cmovne|bt|bts|btr|btc|bsf|bsr|popcnt|lzcnt|tzcnt|stc|clc|cmc"
+    "cmovz|cmovnz|cmove|cmovne|bt|bts|btr|btc|bsf|bsr|popcnt|lzcnt|tzcnt|stc|clc|cmc|"
+    "cmpxchg|cmpxchg8b|xadd|lock|movs[bwdq]?|stos[bwdq]?|lods[bwdq]?|scas[bwdq]?|cmps[bwdq]?|rep|repe|repz|repne|"
+    "repnz|cld|std|sete|setb|seta|setl|setg|cmovl|cmovg|cmovb|cmova|shld|shrd|cbw|cwd|cdq|movsb|movsw|movsd"
 )
 ASM_LINE = re.compile(rf"^\s*(?:0x[0-9a-f]+:?\s+|[0-9a-f]{{6,16}}\s+)?(?:{MNEMONICS})\b[^;{{}}=]*$", re.I)
-CONTROL = re.compile(r"^\s*(?:j\w+|call|ret|loop\w*|rep\w*|int|syscall|sysenter|\w+:)\b", re.I)
+# Snippet içi kontrol akışı (2026-12-03'ten beri emüle edilir): koşullu/koşulsuz atlama, loop, etiket.
+BRANCH = re.compile(r"^\s*(?:0x[0-9a-f]+:?\s+|[0-9a-f]{6,16}\s+)?(j[a-z]{1,4}|loop\w*)\s+(?:short\s+|near\s+)?"
+                    r"(?:ptr\s+)?([A-Za-z_.$@?][\w.$@?]*)\s*$", re.I)
+LABEL = re.compile(r"^\s*([A-Za-z_.$@?][\w.$@?]*):\s*(.*)$")
+# Snippet dışına gerçekten çıkan (dış fonksiyon, sistem) ya da dolaylı akış: ön analize girmez.
+CONTROL = re.compile(r"^\s*(?:call|ret\w*|int\w*|syscall|sysenter|iret\w*|j\w+\s+(?:dword|qword)?\s*(?:ptr\s*)?"
+                     r"(?:\[|[er]?(?:ax|bx|cx|dx|si|di|bp|sp)\b|r(?:[89]|1[0-5])[dwb]?\b))", re.I)
 REG64 = re.compile(r"\b(r[a-ds][xip]|r[sd]i|r(?:8|9|1[0-5])[dwb]?)\b", re.I)
 
 
 def asm_lines(paste: str) -> list[str] | None:
+    """Emüle edilebilir asm ise temizlenmiş satırlar (etiketler ve snippet içi atlamalar dahil)."""
     lines = [l.split(";")[0].rstrip() for l in paste.splitlines()]
     lines = [l for l in lines if l.strip() and not l.strip().startswith(("//", "#"))]
     if len(lines) < 2:
         return None
-    straight = sum(bool(ASM_LINE.match(l)) for l in lines)
-    control = sum(bool(CONTROL.match(l)) for l in lines)
-    if straight / len(lines) < 0.8 or control:
-        return None  # kontrol akışı olan kod ön analizde emüle edilmez; model emulate_x86'yı kendi çağırır
-    # adres/opcode önekini at
-    clean = [re.sub(r"^\s*(?:0x[0-9a-f]+:?\s+|[0-9a-f]{6,16}\s+)", "", l, flags=re.I).strip() for l in lines]
+    clean = []
+    for l in lines:
+        l = re.sub(r"^\s*(?:0x[0-9a-f]+:?\s+|[0-9a-f]{6,16}\s+)", "", l, flags=re.I).strip()  # adres/opcode öneki
+        if (m := LABEL.match(l)) and not re.match(r"^(?:\w+\s+)?ptr\b", m.group(2)):
+            clean.append(m.group(1) + ":")
+            l = m.group(2).strip()
+            if not l:
+                continue
+        clean.append(re.sub(r"\b(?:short|near)\s+", "", l, flags=re.I) if BRANCH.match(l) else l)
+    body = [l for l in clean if not l.endswith(":")]
+    if not body or any(CONTROL.match(l) for l in body):
+        return None  # dışarı çıkan / dolaylı akış: model emulate_x86'yı kendisi çağırır
+    ok = sum(bool(ASM_LINE.match(l) or BRANCH.match(l)) for l in body)
+    if ok / len(body) < 0.8:
+        return None
     return clean
+
+
+def exit_targets(lines: list[str]) -> list[str]:
+    """Atlanan ama yapıştırmada tanımlı olmayan etiketler (snippet'ten çıkış)."""
+    defined = {l[:-1] for l in lines if l.endswith(":")}
+    targets = [m.group(2) for l in lines if (m := BRANCH.match(l))]
+    return [t for t in dict.fromkeys(targets) if t not in defined]
 
 
 HEX_TOKEN = re.compile(r"(?:0x|\\x)?([0-9a-fA-F]{2})(?![0-9a-fA-F])")
@@ -102,7 +130,9 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
         return preanalyze_bytes(code) if code else None
     bits = 64 if REG64.search(paste) else 32
     tpl = (Path(__file__).parent / "emu_template.py").read_text()
-    args = {"bits": bits, "asm": "\n".join(lines)}
+    exits = exit_targets(lines)
+    asm = "\n".join(lines) + ("".join(f"\n{x}: nop" for x in ["__natural_end", *exits]) if exits else "")
+    args = {"bits": bits, "asm": asm, "exits": exits}
     res = box.run(tpl, files={"emu_input.json": json.dumps(args).encode()}, timeout=20)
     if res.exit_code != 0:
         return None
@@ -111,8 +141,13 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
     steps = []
     for m in re.finditer(r"^\s+0x[0-9a-f]+: ([^;\n]*?)\s*(?:; (.*))?$", res.stdout, re.M):
         steps.append((m.group(1), {k: int(v, 16) for k, v in re.findall(r"(\w+)=(0x[0-9a-f]+)", m.group(2) or "")}))
-    return PreAnalysis(text=(f"<preanalysis tool=\"emulate_x86\" bits={bits} note=\"run by the harness on the pasted code; "
-            f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs, steps=steps,
+    closed = "inputs: closed" in res.stdout
+    note = ("run by the harness on the pasted code; registers start at 0 unless set by the code" if closed else
+            "run by the harness on the pasted code with ASSUMED inputs (registers 0, unknown memory zero bytes). The "
+            "code depends on values that are not in the paste, so these numbers are one example run, not the answer; "
+            "use them to explain the instruction semantics and say what the real result depends on")
+    return PreAnalysis(text=(f"<preanalysis tool=\"emulate_x86\" bits={bits} note=\"{note}\">\n{res.stdout.strip()}\n"
+                             "</preanalysis>"), registers=regs, steps=steps, closed=closed,
                        flags={k: int(v) for k, v in re.findall(r"\b([CPZSO]F)=([01])", res.stdout)})
 
 

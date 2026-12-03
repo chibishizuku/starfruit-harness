@@ -71,7 +71,7 @@ NODES = [
     ("forget", "mem", PARTIAL, "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot"),
     # ---- paketler
     ("re", "pk", OK, "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları"),
-    ("recontext", "pk", OK, "**RE context: ön analiz**\nasm -> emülatör, byte -> speakeasy,\nPE -> triyaj (her zaman; gösterim telafi)"),
+    ("recontext", "pk", OK, "**RE context: ön analiz**\nasm (döngü/atlama dahil) -> emülatör,\nbyte -> speakeasy, PE -> triyaj\nkapalı mı? bilinmeyen girdi varsa\nsonuç örnek, kontrol dayatılmaz"),
     ("rechecks", "pk", OK, "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol"),
     ("reverify", "pk", PARTIAL, "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)"),
     ("refpack", "pk", PARTIAL, "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok"),

@@ -104,3 +104,15 @@ speakeasy aracı → genel mod + web.
   Bilinen açık: kontrol akışlı asm ön analize girmiyor.
 - Notlara eklendi: REA (github.com/morluto/rea) incelemesi; kanıt ID'si ve "kapsam tam mı" fikirleri RE paketi
   için aday.
+
+## 2026-12-03 gece: kontrol akışlı asm + "kapalı mı" (Yuzuru: "patron sensin")
+
+- Seçim gerekçesi: en somut doğruluk açığı (gerçek bir yanlış cmpxchg açıklamasında görüldü); XOR decode
+  döngüleri gibi en sık kalıplar ön analize girmiyordu. 1.5 saatlik baseline VRAM yüzünden koşulmadı.
+- Snippet içi atlama/loop/etiket emüle edilir; tanımsız hedef = çıkış; call/ret/int/dolaylı atlama girmez.
+- Yeni ilke: emülatör sonucu sadece "kapalı" ise ground truth. Okunan ama kodun yazmadığı register (bayt
+  maskesiyle) ya da verilmemiş bellek -> açık; o zaman çelişki kontrolü ve iz karşılaştırması çalışmaz.
+  Bu düz koddaki eski bir açığı da kapattı (başlatılmamış register okuyan kod da kesin sayılıyordu).
+- İddia doğrulayıcı: komut adı geçen referans iddialarında SDM sayfası deterministik olarak başa konur.
+  Sonuç: CAS denemesinde cmpxchg iddialarının ikisi KAYNAKLI oldu (önce hepsi TAHMİN). Yanlış iddia ("EDX ile
+  karşılaştırır") yine de çelişki olarak yakalanmadı: 9B yargıç sınırı.

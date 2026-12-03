@@ -170,3 +170,52 @@ def test_eval_format_and_grade():
     assert not run.grade(q, "Sonuç: 0x8")["strict"]
     pe = {"id": "pe-x", "cat": "pe", "question": "kaç?", "expect": [], "reject": [], "expect_int": 42}
     assert "Sonuç" in run.with_format(pe) and run.grade(pe, "Sonuç: 42")["strict"]
+
+
+# ---------------------------------------------------------------- kontrol akışlı asm (ön analiz)
+
+def test_control_flow_closed_loop_is_checked():
+    from asistan.packs.re import detect
+    loop = "mov ecx, 3\nxor eax, eax\nnext:\nadd eax, 5\ndec ecx\njnz short next"  # eax = 15
+    pre = detect.preanalyze(loop)
+    assert pre.closed and pre.registers["eax"] == 15
+    turn = Agent("lockin", comp=LARGE, llm=FakeLLM("Sonuç: 0xa", "Sonuç: 0xf")).ask("EAX?", paste=loop)
+    assert turn.repaired and turn.answer.endswith("0xf")
+
+
+def test_open_inputs_are_not_ground_truth():
+    from asistan.packs.re import detect
+    cas = "lock cmpxchg [esi], ecx\njnz retry"
+    pre = detect.preanalyze(cas)
+    assert pre is not None and not pre.closed
+    assert "eax" in pre.text and "NOT closed" in pre.text
+    a = Agent("lockin", comp=SMALL, llm=FakeLLM("EAX [esi]'deki değere bağlı.\n\nSonuç: 0x1234"))
+    turn = a.ask("EAX ne olur?", paste=cas)
+    assert not turn.repaired  # kapalı değil: emülatörün örnek değeri cevabı düzeltmeye zorlamaz
+    assert "ASSUMED inputs" in user_msg(a)
+
+
+def test_partial_register_and_stack_reads_are_inputs():
+    from asistan.packs.re import detect
+    assert not detect.preanalyze("mov al, 5\ncwde").closed           # AH hiç yazılmadı
+    assert not detect.preanalyze("mov eax, [esp+4]\nadd eax, 1").closed  # stack argümanı
+    assert detect.preanalyze("mov eax, 5\ncwde").closed
+
+
+def test_external_or_indirect_flow_not_emulated():
+    from asistan.packs.re import detect
+    for paste in ("push 0\ncall ExitProcess", "mov eax, 1\njmp eax", "mov eax, 1\njmp dword ptr [ebx+4]", "mov eax, 1\nret"):
+        assert detect.preanalyze(paste) is None, paste
+
+
+def test_jump_out_of_paste_is_reported():
+    from asistan.packs.re import detect
+    pre = detect.preanalyze("mov eax, 1\ncmp eax, 1\nje outside\nmov eax, 2")
+    assert pre.closed and pre.registers["eax"] == 1 and "jumping to `outside`" in pre.text
+
+
+def test_instruction_claims_go_to_sdm_page():
+    from asistan.packs.re.claims import _sdm_mnemonic
+    assert _sdm_mnemonic("lock cmpxchg compares [esi] with EAX") == "CMPXCHG"
+    assert _sdm_mnemonic("`test eax, eax` sets ZF") == "TEST"
+    assert _sdm_mnemonic("NtCreateSection takes a handle and a size") is None  # "and" komut sayılmaz

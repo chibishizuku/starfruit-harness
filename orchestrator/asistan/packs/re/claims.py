@@ -176,11 +176,32 @@ def _reg_value(state: dict[str, int], reg: str) -> int | None:
 FLAG_CLAIM = re.compile(r"\b([CZSOP]F)\b[^.\n]{0,25}?(?:=\s*|\bis\s+|\bflag(?:\s+value)?\s+is\s+|:\s*)(?:([01])\b|(set|clear|cleared))", re.I)
 
 
+PREFIXES = {"LOCK", "REP", "REPE", "REPZ", "REPNE", "REPNZ"}
+
+
+# Aynı zamanda x86 komutu olan sıradan İngilizce kelimeler: sadece backtick içindeyse komut sayılır.
+ENGLISH = {"AND", "OR", "NOT", "TEST", "CALL", "PUSH", "POP", "OUT", "IN", "INT", "LOOP", "BOUND", "ENTER", "LEAVE",
+           "WAIT", "STD", "SET", "LEA", "ADD", "SUB", "MUL", "DIV", "NEG", "INC", "DEC", "RET", "HLT", "STR", "CMP"}
+
+
+def _sdm_mnemonic(text: str) -> str | None:
+    """Metinde geçen ve Intel SDM'de TAM sembol olan ilk x86 komutu (önekler hariç). Önce `backtick` içindekiler."""
+    quoted = [w for q in re.findall(r"`([^`]+)`", text) for w in re.findall(r"[a-zA-Z][a-zA-Z0-9]{1,10}", q)]
+    plain = [w for w in re.findall(r"\b[a-zA-Z][a-zA-Z0-9]{1,10}\b", text) if w.upper() not in ENGLISH]
+    for tok in dict.fromkeys(quoted + plain):
+        if tok.upper() in PREFIXES:
+            continue
+        for h in refpack.search(tok, limit=1, sources=["sdm"]):
+            if tok.upper() in h.symbols.upper().split():
+                return tok.upper()
+    return None
+
+
 def _trace_check(text: str, pre) -> "Claim | None":
     """Asm ara adım iddiası ("`shl eax, 4` sonrası EAX = 0x..") -> ön analiz iziyle LLM'siz karşılaştır.
     Model yazdığı kontrol kodlarında ara adım iddiasını kodun tamamını çalıştırıp son değerle kıyaslıyordu."""
     from .detect import MNEMONICS
-    if not pre or not getattr(pre, "steps", None):
+    if not pre or not getattr(pre, "steps", None) or not getattr(pre, "closed", False):
         return None
     fm = FLAG_CLAIM.search(text)
     if fm and pre.flags and not re.search(r"\b(?:after|sonra)\b.{0,40}`", text, re.I):
@@ -261,6 +282,11 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 out.append(Claim(text, kind, "check_error", (res.stderr or res.stdout).strip()[-300:]))
         elif kind == "reference" and c.get("ref_query"):
             hits = refpack.search(c["ref_query"], limit=3)
+            if (mn := _sdm_mnemonic(c["ref_query"] + " " + text)):
+                # Komut semantiği iddiası: modelin sorgusu ("lock cmpxchg") önek yüzünden alakasız header'lara
+                # gidiyordu; komutun SDM sayfası deterministik olarak başa konur.
+                sdm = refpack.search(mn, limit=1, sources=["sdm"])
+                hits = (sdm + [h for h in hits if h.cite() not in {x.cite() for x in sdm}])[:3]
             if not hits:
                 out.append(Claim(text, kind, "guess", f"referansta yok: {c['ref_query']}"))
                 continue

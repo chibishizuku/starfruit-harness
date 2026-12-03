@@ -76,8 +76,15 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
    araç şemaları; her istekte aynı olduğu için prefix cache'ten gelir. Değişenler sonda: saat, ekli dosyalar,
    `<paste>`, paketlerin ön analiz blokları, soru, (telafi) cevap dili ipucu.
 2. **Paket context'i** (`REPack.context`).
-   - Yapıştırılan şey düz asm ise emülatör, ham byte ise disasm + speakeasy, PE dosyası eklendiyse triyaj
-     (`detect.py`). Ön analiz **her zaman** yapılır (çelişki kontrolü ona dayanıyor); modele gösterilmesi
+   - Yapıştırılan şey asm ise emülatör, ham byte ise disasm + speakeasy, PE dosyası eklendiyse triyaj
+     (`detect.py`). Asm'de snippet içi kontrol akışı da emüle edilir (koşullu/koşulsuz atlama, `loop`, etiketler,
+     IDA'nın `short` biçimi). Yapıştırmada tanımı olmayan hedefe atlama "snippet'ten çıkış" olarak raporlanır;
+     `call`/`ret`/`int`/dolaylı atlama ön analize girmez. 10000 komut sınırı.
+   - **Kapalı mı:** emülatör her komutun okuduğu register'ları (Capstone, bayt maskesiyle: `mov al,5 / cwde`
+     AH'yi okur) ve verilmemiş bellek okumalarını izler. Kod kendi yazmadığı bir değere bağlıysa sonuç "NOT
+     closed": modele "varsayılan girdilerle örnek koşu" diye gösterilir, emülatör çelişki kontrolü ve iz
+     karşılaştırması devreye GİRMEZ (bilinmeyen girdide emülatörün değeri cevap değil; dayatmak yanlış öğretir).
+     Dev + held-out'taki 34 asm sorusunun hepsi kapalı ve beklenen değerle aynı (kontrol edildi). Ön analiz **her zaman** yapılır (çelişki kontrolü ona dayanıyor); modele gösterilmesi
      telafidir (`preanalysis_in_prompt`). İlk eval'de 9B asm'yi Python'a elle çevirip yanlış yapmıştı.
    - Sorudaki Windows sembolleri refpack'te aranır; bulunamayanlar not olarak eklenir (telafi
      `unknown_symbol_notice`).
@@ -94,7 +101,9 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
 5. **İddia doğrulama** (`claims.py`, lock-in modunda). Cevap iddialara bölünür:
    - hesaplanabilir: her iddiaya **ayrı** kontrol kodu yazdırılır, sandbox'ta çalışır (tek çağrıda model aynı
      kodu kopyalıyordu). Asm ara adım iddiaları modelsiz, emülatör iziyle karşılaştırılır.
-   - referans: refpack'te aranır; sabit değerleri kodda karşılaştırılır, diğerlerinde yargıç model.
+   - referans: refpack'te aranır; sabit değerleri kodda karşılaştırılır, diğerlerinde yargıç model. İddiada
+     SDM'de tanımlı bir komut geçiyorsa (önekler hariç; önce `backtick` içi) o komutun SDM sayfası başa konur:
+     modelin sorgusu "lock cmpxchg" önek yüzünden alakasız mingw header'larına gidiyordu.
    - kavramsal: TAHMİN.
 6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`: eğitime girmeden önce
    IOC temizliği şart. `asistan fb <id> good|bad "not"` açık geri bildirim.
@@ -146,6 +155,9 @@ modelde, sert sınır kodda".
 - **Korelasyonlu hata.** İddia doğrulayıcının kontrol kodunu cevabı yazan model yazıyor. Asm için deterministik
   çelişki kontrolü bunu aşıyor; pseudocode için henüz değil.
 - **9B'nin önbilgisi araç çıktısını ezebiliyor.** Notlardaki "bu açığı asıl kapatan modelin büyüklüğü".
+  Örnek (2026-12-03): CAS döngüsünde 9B "`cmpxchg` `[esi]`'yi EDX ile karşılaştırır" dedi (EAX olmalı). SDM sayfası
+  yargıca gösterildiği hâlde 9B yargıç bunu çelişki değil TAHMİN olarak etiketledi. Komut semantiği iddiası açık
+  girdili kodda emülatörle deterministik yakalanamıyor; kontrol kodunu yine aynı model yazar.
 - **Hibrit model (Qwen3.5) + prefix cache.** Çalışıyor, ama recurrent durum yüzünden ortadan kısmi geri kullanım
   saf transformer kadar esnek değil.
 - **Seccomp yok.** Sandbox model kodu için, malware için değil.
