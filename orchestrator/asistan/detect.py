@@ -133,7 +133,8 @@ def triage_files(files: dict[str, bytes]) -> str | None:
                                      files={base: data}, timeout=60)
             _TRIAGE_CACHE[key] = res.stdout.strip() if res.exit_code == 0 else f"triage failed: {res.stderr[-300:]}"
         from . import scans
-        extra = scans.cached_summaries(data)
+        base = Path(name).name
+        extra = [f"[{base}] " + x for x in scans.cached_summaries(data)]  # hangi dosyanın sonucu olduğu açık olsun
         out.append(_TRIAGE_CACHE[key] + "\n" + ("\n".join(extra) if extra else
                    "capa / FLOSS: not run yet for this file (tools: capa_scan, floss_scan)"))
     if not out:
