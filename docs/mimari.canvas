@@ -50,9 +50,9 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 420,
-   "y": 1624,
+   "y": 1780,
    "width": 400,
-   "height": 920
+   "height": 896
   },
   {
    "id": "now-g-core",
@@ -61,7 +61,7 @@
    "x": 420,
    "y": 704,
    "width": 400,
-   "height": 836
+   "height": 992
   },
   {
    "id": "now-g-cfg",
@@ -249,13 +249,22 @@
    "height": 132
   },
   {
+   "id": "now-compress",
+   "type": "text",
+   "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
+   "x": 450,
+   "y": 1534,
+   "width": 340,
+   "height": 132
+  },
+  {
    "id": "now-l1",
    "type": "text",
-   "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
+   "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 450,
-   "y": 1674,
+   "y": 1830,
    "width": 340,
-   "height": 228,
+   "height": 204,
    "color": "2"
   },
   {
@@ -263,7 +272,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 450,
-   "y": 1926,
+   "y": 2058,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -273,7 +282,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 450,
-   "y": 2130,
+   "y": 2262,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -283,7 +292,7 @@
    "type": "text",
    "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 450,
-   "y": 2334,
+   "y": 2466,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -515,9 +524,9 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 2500,
-   "y": 2176,
+   "y": 2200,
    "width": 400,
-   "height": 1028
+   "height": 1004
   },
   {
    "id": "fin-g-core",
@@ -526,7 +535,7 @@
    "x": 2500,
    "y": 860,
    "width": 400,
-   "height": 1232
+   "height": 1256
   },
   {
    "id": "fin-g-cfg",
@@ -816,21 +825,20 @@
   {
    "id": "fin-compress",
    "type": "text",
-   "text": "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur",
+   "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
    "x": 2530,
    "y": 1954,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 132
   },
   {
    "id": "fin-l1",
    "type": "text",
-   "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
+   "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 2530,
-   "y": 2226,
+   "y": 2250,
    "width": 340,
-   "height": 228,
+   "height": 204,
    "color": "2"
   },
   {
@@ -1252,6 +1260,13 @@
    "toSide": "top"
   },
   {
+   "id": "now-e21",
+   "fromNode": "now-agent",
+   "fromSide": "bottom",
+   "toNode": "now-compress",
+   "toSide": "top"
+  },
+  {
    "id": "now-e22",
    "fromNode": "now-packapi",
    "fromSide": "right",
@@ -1589,8 +1604,7 @@
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-compress",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e22",

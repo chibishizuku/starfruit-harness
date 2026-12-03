@@ -115,3 +115,56 @@ def test_paste_keywords_find_old_note(tmp_path):
     a = Agent("lockin", comp=LARGE, llm=FakeLLM("x"), memory=mem)
     a.ask("bu döngü ne?", paste="lock cmpxchg [edi], edx\njnz again")
     assert a.last_keywords and "<memory note" in a.last_user_message
+
+
+# ---------------------------------------------------------------- birleştirme (consolidate)
+
+from datetime import datetime, timedelta  # noqa: E402
+
+
+def _age(mem, i, days):
+    mem.db.execute("UPDATE entries SET created = ? WHERE id = ?",
+                   ((datetime.now() - timedelta(days=days)).isoformat(timespec="seconds"), i))
+    mem.db.commit()
+
+
+def test_raw_becomes_daily_summary(tmp_path):
+    mem = Memory(tmp_path / "m.sqlite")
+    a = mem.add("Soru: Frieren 2. sezon ne zaman?\nCevap: ...", "personal", "L1", ttl_days=14)
+    b = mem.add("Soru: VRAM ısısı neden yüksek?\nCevap: ...", "personal", "L1", ttl_days=14, untrusted=True)
+    fresh = mem.add("Soru: bugünkü soru", "personal", "L1", ttl_days=14)
+    _age(mem, a, 5); _age(mem, b, 5)
+    llm = FakeLLM(json.dumps({"summary": "Frieren'in ikinci sezonunu ve laptopun VRAM ısınmasını sordu.", "importance": 3}))
+    rep = mem.consolidate(llm)
+    assert rep["summarized_days"] == 1 and rep["raw_deleted"] == 2
+    texts = {e.text: e for e in mem.list()}
+    s = next(e for t, e in texts.items() if "Frieren" in t)
+    assert s.layer == "L2" and s.scope == "personal" and s.untrusted  # untrusted ham kayıttan geçer
+    assert any(e.id == fresh for e in mem.list())  # yeni ham kayıt dokunulmadı
+
+
+def test_without_model_raw_waits_then_drops(tmp_path):
+    mem = Memory(tmp_path / "m.sqlite")
+    a = mem.add("Soru: eski", "personal", "L1", ttl_days=14)
+    _age(mem, a, 5)
+    assert mem.consolidate(None)["raw_dropped_unsummarized"] == 0 and mem.list()  # bekler
+    mem.db.execute("UPDATE entries SET expires = ?", ((datetime.now() - timedelta(days=15)).isoformat(),))
+    mem.db.commit()
+    assert mem.consolidate(None)["raw_dropped_unsummarized"] == 1 and not mem.list()  # 2x süre: özetsiz silinir
+
+
+def test_merge_decay_and_recall_tracking(tmp_path):
+    mem = Memory(tmp_path / "m.sqlite")
+    old = mem.add("InterlockedCompareExchange lock-free CAS döngüsü bakıldı [cmpxchg]", "re", importance=2)
+    new = mem.add("InterlockedCompareExchange lock-free CAS döngüsü yine bakıldı [CAS]", "re", importance=4)
+    other = mem.add("TLS callback'ler entry point'ten önce çalışır", "re", importance=3)
+    rep = mem.consolidate(None)
+    ids = {e.id: e for e in mem.list()}
+    assert rep["merged"] == 1 and old not in ids and ids[new].importance == 4 and other in ids
+    _age(mem, other, 90)
+    assert mem.consolidate(None)["decayed"] == 1 and mem.list(scope="re")[-1].importance in (2, 4)
+    assert mem.consolidate(None)["decayed"] == 0  # 60 günde bir
+    recalled = mem.add("PEB BeingDebugged kontrolü", "re", importance=3)
+    _age(mem, recalled, 90)
+    mem.recall("lockin", "BeingDebugged nedir")
+    assert mem.consolidate(None)["decayed"] == 0  # yakın zamanda getirildi: düşmez

@@ -30,6 +30,7 @@ def life(tmp_path, monkeypatch):
     monkeypatch.setattr(memory, "STATE", tmp_path)
     st = autonomy.load_state()
     st["enabled"] = True
+    st["consolidated"] = DAY.strftime("%Y-%m-%d")  # bellek bakımı bugün yapıldı (ayrı test)
     autonomy.save_state(st)
     sent = []
     ok = dict(server=lambda: True, gpu=lambda: True, send=sent.append, feeds=lambda urls: [])
@@ -118,3 +119,12 @@ def test_quiet_hours_parsing():
     assert autonomy.in_quiet_hours(datetime(2026, 1, 1, 8, 59), "23:00-09:00")
     assert not autonomy.in_quiet_hours(datetime(2026, 1, 1, 9, 0), "23:00-09:00")
     assert autonomy.in_quiet_hours(datetime(2026, 1, 1, 13, 0), "12:00-14:00")
+
+
+def test_daily_memory_maintenance_runs_once(life):
+    tmp, sent, ok = life
+    st = autonomy.load_state(); st.pop("consolidated"); autonomy.save_state(st)
+    out = autonomy.tick(DAY, FakeLLM(), **ok)  # özetlenecek ham kayıt yok: model çağrılmaz
+    assert "bellek bakımı" in out and autonomy.load_state()["consolidated"] == "2026-12-04"
+    st = autonomy.load_state(); st.pop("next_wake"); autonomy.save_state(st)
+    assert "dream" in autonomy.tick(DAY + timedelta(hours=1), FakeLLM(decision()), **ok)  # bugün tekrar yok

@@ -67,7 +67,7 @@ def test_modes_tools_and_prompts():
     assert {"run_python", "ref_search", "emulate_x86", "web_search", "web_fetch"} <= set(lock.tools)
     assert "Sonuç: <value>" in lock.messages[0]["content"]  # final_line_rule
     comp = Agent("companion", comp=SMALL, llm=FakeLLM())
-    assert set(comp.tools) == {"run_python", "web_search", "web_fetch", "shell"}  # web ve shell iki modda da var
+    assert set(comp.tools) == {"run_python", "web_search", "web_fetch", "shell", "notes"}  # web, shell, notes iki modda
     assert comp.mode.think.temperature > lock.mode.think.temperature
     large = Agent("lockin", comp=LARGE, llm=FakeLLM())
     assert "Sonuç: <value>" not in large.messages[0]["content"]
@@ -347,8 +347,10 @@ def test_skills_index_and_tool(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- context sıkıştırma
 
 def test_context_compression_keeps_goal_and_recent(monkeypatch):
+    """Katman 2 tek başına yeterliyse özet yok: eski araç çıktıları kısalır, gerisi aynen."""
     from asistan import config as cfg
-    monkeypatch.setattr(cfg, "CTX_TOKENS", 8000)
+    monkeypatch.setattr(cfg, "CTX_TOKENS", 20000)  # sandbox çıktısı 16K karaktere kırpılı; 4 tur ~21K token
+    monkeypatch.setattr(Agent, "KEEP_RECENT", 2)
     big = "print('A' * 30000)"
     calls = [{"name": "run_python", "args": {"code": big}} for _ in range(4)]
     llm = FakeLLM(*calls, "bitti")
@@ -363,3 +365,34 @@ def test_context_compression_keeps_goal_and_recent(monkeypatch):
     for i, r in enumerate(roles):  # her araç cevabından önce araç çağıran bir assistant mesajı
         if r == "tool":
             assert roles[i - 1] in ("assistant", "tool")
+
+
+class SummarizingFakeLLM(FakeLLM):
+    """Özetleme isteğine (system: 'You are summarizing...') özet döner; diğerlerine sıradaki cevabı."""
+
+    def chat(self, messages, tools=None, **kw):
+        if tools is None and messages and str(messages[0].get("content", "")).startswith("You are summarizing"):
+            self.summary_inputs = getattr(self, "summary_inputs", []) + [messages]
+            return Reply(content="Durum: 0x41 doğrulandı (emülatör). Açık soru: ikinci döngü.", reasoning="", tool_calls=[])
+        return super().chat(messages, tools=tools, **kw)
+
+
+def test_summary_compaction_keeps_goal_notes_and_tail(monkeypatch):
+    from asistan import config as cfg
+    monkeypatch.setattr(cfg, "CTX_TOKENS", 1500)
+    rounds = [{"name": "run_python", "args": {"code": f"print('{i}' * 3000)"}} for i in range(8)]
+    llm = SummarizingFakeLLM({"name": "notes", "args": {"action": "write", "text": "Hipotez: XOR anahtarı 0x41"}},
+                             *rounds, "bitti")
+    a = Agent("companion", comp=LARGE, llm=llm)
+    turn = a.ask("Hedef: bu örnekteki ikinci string'i çöz.")
+    assert any("özetlendi" in n for n in turn.notes) and turn.answer == "bitti"
+    block = a.messages[1]["content"]
+    assert block.startswith("<compacted_history") and "Hedef: bu örnekteki ikinci string'i çöz." in block
+    assert "Hipotez: XOR anahtarı 0x41" in block and "0x41 doğrulandı" in block
+    assert a.messages[2]["role"] in ("assistant", "user")  # kuyruk araç cevabıyla başlamıyor
+    for i, m in enumerate(a.messages):  # her araç cevabının önünde onu çağıran assistant var
+        if m["role"] == "tool":
+            j = i
+            while a.messages[j]["role"] == "tool":
+                j -= 1
+            assert a.messages[j]["role"] == "assistant" and a.messages[j].get("tool_calls")

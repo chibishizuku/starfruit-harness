@@ -152,6 +152,28 @@ kontroller belirler.
   gösterip onay ister. Onaysız taslak yüklenmez (örnekten gelen injection kalıcı talimat olamaz).
 - Notlardaki "araç öğrenme: dene (shell) -> beceri notu yaz (taslak) -> doğrula -> kütüphaneye ekle (onay)".
 
+## Context yönetimi (uzun görevler; büyük model için de geçerli tasarım)
+
+Notlar: "context uzun görev ortasında doluyor -> sıkıştırma; görevin hedefi ve son adımlar korunur". Anthropic'in
+yaklaşımıyla aynı yön: büyük context daha iyi değil, kalite uzadıkça düşüyor (Claude Code 1M modellerde ~400K'da
+sıkıştırıyor). Katmanlar, ucuzdan pahalıya:
+
+1. **Context'e sokmamak:** büyük araç çıktısı kırpılı (sandbox 16K karakter), coverage satırıyla; Ghidra/capa
+   sonuçları önbellekte, tekrar istenebilir. (Nihai: REA gibi özet + sayfalı görünüm + kanıt ID'si.)
+2. **Eski araç çıktısını kısaltmak** (`Agent._compress`): tahmini prompt `CTX_TOKENS`'in %60'ını geçince son 6
+   mesaj dışındaki araç çıktıları baş + son kısmına iner. Deterministik, modelsiz.
+3. **Görev not defteri** (`notes` aracı, iki mod): hipotezler, doğrulanmış bulgular (hangi araçla), açık sorular,
+   sıradaki adım. Sıkıştırmadan aynen çıkar.
+4. **Özet compaction** (`Agent._summarize_history`): 2 yetmezse eski geçmiş model tarafından özetlenir; yerine
+   tek mesaj: ilk istek AYNEN + özet + not defteri AYNEN. Son turlar aynen; kesim araç turunun ortasına düşmez.
+   Paket özetin neyi koruması gerektiğini söyler (`Pack.compaction_hints`; RE: doğrulanmış/tahmin ayrımı,
+   bakılan fonksiyonlar, kesin değerler, açık sorular).
+5. **Oturum sonu -> bellek:** lock-in tek satırlık not; companion ham kayıt -> günlük özet (aşağıda).
+
+Her sıkıştırma prefix cache'i o noktadan sıfırlar; bu yüzden eşikle ve tur sınırında. Eşik ve pencere hedef
+modelde eval'le seçilir (çalışma bütçesi efektif context'in %40-60'ı; RE için 64-128K, companion için 32-64K
++ bellek muhtemel). Modelin ilan ettiği context ile gerçekten kullanabildiği farklı olabilir: ölç.
+
 ## Bellek v0 (`core/memory.py`, `state/memory.sqlite`)
 
 Çekirdekte, iki mod ortak. CLI'de açık (`--no-memory` ile kapanır), eval'de kapalı (her soru temiz başlar).
@@ -167,7 +189,11 @@ kontroller belirler.
   PoC'de 9B, hiç not getirilmemişken "geçen seferki analizlerin özeti" diye bir oturum uydurmuştu; bir de
   hiç yaşanmamış bir konuşma hakkındaki soru sahte bir "TLS callback'ler" notu üretmişti.
 - **Unut:** `asistan mem forget ID` kaydı, FTS indeksini ve kaynak trajectory + geri bildirim satırlarını siler.
-- **Yok:** L1 -> L2 özetleme, gece birleştirme / çelişki işaretleme, L3/L4 yazımı, embedding'ler, sensitive'i
+- **Birleştirme** (`Memory.consolidate`, `asistan mem consolidate`; otonomi günde bir kez boştayken yapar,
+  sessiz saatte değil): 3 günden eski ham kayıt gün gün özetlenir ("detayı unut, ana fikri hatırla"), ham silinir
+  (model yoksa bekler; 2x süre dolunca özetsiz silinir); aynı kapsamda benzer notlar birleşir (yeni kalır, önem
+  büyüğü); 60 gün getirilmeyen notun önemi 60 günde bir 1 düşer; kapsam başına 2000 not sınırı.
+- **Yok:** çelişki işaretleme ("tercih değişti, eski kayıt çelişiyor"), L3/L4 yazımı, embedding'ler, sensitive'i
   "sen açınca" getirme, KV snapshot geçersiz kılma (snapshot henüz yok).
 
 ## Otonom döngü v0 (companion, `autonomy.py`)

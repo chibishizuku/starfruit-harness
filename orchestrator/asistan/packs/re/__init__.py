@@ -163,6 +163,12 @@ class REPack(Pack):
             recheck=lambda a: ("düzeltmeden sonra da pseudocode çelişkisi" if (f := detect.final_text(a))
                                and not detect.value_in_output(f, out) else None))
 
+    def compaction_hints(self) -> str:
+        return ("Reverse engineering: keep verified findings separate from guesses and say which tool verified each "
+                "(emulator, compiled pseudocode, reference pack); every function / address / section already examined "
+                "and what it does; decoded strings and computed values exactly; attached file names; open questions "
+                "and what would decide them. Drop raw tool output; it can be regenerated.")
+
     # ------------------------------------------------------------ bellek
 
     def memory_keywords(self, question: str, paste: str | None) -> list[str]:

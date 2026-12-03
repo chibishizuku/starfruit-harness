@@ -66,6 +66,10 @@ class Pack:
         araç sonuçlarını (ctx.log) görmek için."""
         return []
 
+    def compaction_hints(self) -> str:
+        """Geçmiş özetlenirken bu alanda özetin MUTLAKA koruması gerekenler (özetleyici talimatına eklenir)."""
+        return ""
+
     def memory_keywords(self, question: str, paste: str | None) -> list[str]:
         """Bellek için deterministik anahtar terimler (getirme sorgusuna ve yazılan nota eklenir). Sadece alanın
         bilinen terimleri: örneğe özgü adlar (IOC) buradan belleğe sızmamalı."""

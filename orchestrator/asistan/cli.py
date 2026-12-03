@@ -9,6 +9,7 @@
   asistan fb <id> good|bad ["düzeltilmiş cevap / not"]   (Seviye 2 geri bildirim kaydı)
   asistan mem list [--scope re]      bellekteki kayıtlar
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
+  asistan mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
   asistan life on|off|status|tick     otonom döngü (companion); asistan sus 3h; asistan journal [--inbox]
   asistan skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
@@ -125,6 +126,16 @@ def cmd_fb(a) -> int:
 
 def cmd_mem(a) -> int:
     mem = Memory()
+    if a.action == "consolidate":
+        from . import autonomy
+        llm = None
+        if autonomy.server_ok():
+            from .core.llm import LLM
+            llm = LLM()
+        else:
+            print("model sunucusu kapalı: ham -> özet adımı bekleyecek, diğerleri çalışıyor", file=sys.stderr)
+        print(json.dumps(mem.consolidate(llm), ensure_ascii=False))
+        return 0
     if a.action == "list":
         for e in mem.list(scope=a.scope):
             print(f"#{e.id:<4} {e.layer} {e.created[:16]} {e.scope:<8} imp={e.importance}"
@@ -282,7 +293,7 @@ def main() -> None:
     s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
     s.set_defaults(fn=cmd_sanitize)
     s = sub.add_parser("mem", help="bellek: list / forget")
-    s.add_argument("action", choices=["list", "forget"])
+    s.add_argument("action", choices=["list", "forget", "consolidate"])
     s.add_argument("ids", nargs="*")
     s.add_argument("--scope")
     s.set_defaults(fn=cmd_mem)

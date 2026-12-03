@@ -175,3 +175,11 @@ speakeasy aracı → genel mod + web.
 - Claude'un skill yaklaşımı + notlardaki beceri kütüphanesi: dizin prompt'ta, içerik araçla. Paket skill'leri
   repo'da; modelin taslakları (`agent-home/skills-draft`) Yuzuru `asistan skill approve` demeden yüklenmez.
 - İlk üç RE skill'ini Claude yazdı (prosedür, olgu değil): bilinmeyen PE triyajı, API hash çözümü, decode rutini.
+
+## 2026-12-04: context yönetimi katmanları + bellek birleştirme
+
+- Yuzuru'nun sorusu (büyük model, 7/24, iki mod): Claude Code 2.1.334'te 1M modellerde otomatik compaction ~400K'a
+  çekildi; Anthropic belgesi "kalite konuşma uzadıkça düşer" diyor. Tasarım 5 katman (MIMARI: Context yönetimi);
+  PoC'de 2-4 kuruldu. Eşik ve pencere hedef modelde eval'le.
+- Bellek birleştirme gece değil, gündüz boştayken (otonomi günde bir): gece çalışmasın diye.
+- Bulunan hata: aynı saniyede yazılan iki notta birleştirme eskisini tutuyordu (sıralamaya id eklendi).

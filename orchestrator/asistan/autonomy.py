@@ -194,9 +194,18 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
     if not gpu():
         return postpone(30, why="GPU sıcak (watchdog durdurdu)")
 
-    # ---- yumuşak karar
+    # ---- bellek bakımı (notlar: sleep-time compute): günde bir kez, boştayken; bu uyanmanın işi bu
     from .core.llm import LLM
     llm = llm or LLM()
+    today = f"{now:%Y-%m-%d}"
+    if st.get("consolidated") != today:
+        rep = Memory().consolidate(llm, now)
+        st["consolidated"] = today
+        journal("bellek bakımı", json.dumps(rep, ensure_ascii=False), now)
+        st["last"] = {"time": now.isoformat(timespec="seconds"), "action": "consolidate", "result": rep}
+        return postpone(lim["min_wake_minutes"], why=f"bellek bakımı: {rep}")
+
+    # ---- yumuşak karar
     recent = st.get("recent", [])
     mem = Memory()
     notes = [e.text.splitlines()[0][:150] for e in mem.list(limit=12) if e.scope in ("re", "general", "personal")][:6]

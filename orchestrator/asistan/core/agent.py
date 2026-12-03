@@ -24,7 +24,7 @@ from .llm import LLM, Reply
 from .memory import Memory
 from .pack import Pack, load as load_pack
 from . import skills as skills_mod
-from .tools import SHELL, WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, run_python_tool
+from .tools import SHELL, WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, function_spec, run_python_tool
 
 
 @dataclass
@@ -82,7 +82,7 @@ class Agent:
         tools: list[Tool] = [run_python_tool(extra_doc)]
         for p in self.packs:
             tools += p.tools()
-        tools += [WEB_SEARCH, WEB_FETCH, SHELL]
+        tools += [WEB_SEARCH, WEB_FETCH, SHELL, self._notes_tool()]
         self.skills = skills_mod.load([d for p in self.packs if (d := p.skills_dir())])
         if self.skills:
             tools.append(skills_mod.tool(self.skills))
@@ -94,6 +94,7 @@ class Agent:
         self.messages: list[dict] = [{"role": "system", "content": system}]
         self.last_user_message = ""
         self.last_paste = ""  # takip sorusunda (ör. itiraz) araçlar önceki yapıştırmayı görsün
+        self.notes = ""       # görev not defteri (`notes` aracı): sıkıştırmadan sağ çıkar
         self.last_keywords: list[str] = []  # paketlerin deterministik bellek anahtarları (son soru)
         tool_names = "|".join(map(re.escape, self.tools))
         self._raw_tool_call = re.compile(
@@ -178,6 +179,69 @@ class Agent:
             if self._estimate_tokens() <= limit:
                 break
         turn.notes.append(f"context sıkıştırıldı (~{self._estimate_tokens()} token)")
+        if self._estimate_tokens() > limit:
+            self._summarize_history(turn)
+
+    # ------------------------------------------------------------ katman 3: görev not defteri
+
+    def _notes_tool(self) -> Tool:
+        def run(args: dict, ctx: ToolContext) -> str:
+            act, text = args.get("action", "read"), str(args.get("text", ""))
+            if act == "write":
+                self.notes = text[:8000]
+            elif act == "append":
+                self.notes = (self.notes + "\n" + text).strip()[-8000:]
+            ctx.log.append({"tool": "notes", "action": act})
+            return self.notes or "(no notes yet)"
+        return Tool(function_spec(
+            "notes",
+            "Your task notes for this conversation: hypotheses, verified findings (and which tool verified them), "
+            "open questions, next step. Keep them current during long tasks: when the context gets long, old tool "
+            "outputs are shortened and old turns are summarized, but these notes are kept word for word. "
+            "action: read | write (replace) | append.",
+            {"action": {"type": "string", "enum": ["read", "write", "append"]}, "text": {"type": "string"}},
+            ["action"]), run)
+
+    # ------------------------------------------------------------ katman 4: özet compaction
+
+    SUMMARY_PROMPT = """You are summarizing the earlier part of a working session so that the work can continue in a fresh context where the raw history below is no longer available. Write down everything needed to continue: the task and the user's exact constraints, the current state, what was tried and what came out of it, decisions made, open questions, and the next steps. Keep exact values (numbers, names, decoded strings) exactly. Do not invent anything that is not in the history. {hints}
+Write the summary only; do not continue the task and do not call tools."""
+
+    def _summarize_history(self, turn: Turn) -> None:
+        """Araç çıktısı kısaltmak yetmediyse: eski geçmişi model özetler. Son turlar aynen kalır; kesim noktası bir
+        araç turunun ortasına düşmez (kuyruk bir user ya da assistant mesajıyla başlar, araç cevabıyla değil)."""
+        cut = len(self.messages) - self.KEEP_RECENT
+        while cut > 2 and self.messages[cut]["role"] == "tool":
+            cut -= 1
+        if cut <= 2:
+            return  # özetlenecek kadar eski geçmiş yok
+        history = self.messages[1:cut]
+        goal = next((m["content"] for m in history if m["role"] == "user"), "")
+        lines = []
+        for m in history:
+            body = (m.get("content") or "")[:4000]
+            if m.get("tool_calls"):
+                body += " [tool calls: " + ", ".join(
+                    f"{c['function']['name']}({c['function'].get('arguments', '')[:300]})" for c in m["tool_calls"]) + "]"
+            lines.append(f"[{m['role']}] {body}")
+        hints = " ".join(h for p in self.packs if (h := p.compaction_hints()))
+        try:
+            rep = self.llm.chat([{"role": "system", "content": self.SUMMARY_PROMPT.format(hints=hints)},
+                                 {"role": "user", "content": "\n\n".join(lines)[-60000:]}],
+                                tools=None, think=False, temperature=0.3, max_tokens=2000)
+            summary = rep.content.strip()
+        except Exception as e:
+            turn.notes.append(f"geçmiş özetlenemedi ({e.__class__.__name__}); sadece kısaltma yapıldı")
+            return
+        if not summary:
+            turn.notes.append("özet boş geldi; sadece kısaltma yapıldı")
+            return
+        block = ("<compacted_history note=\"the earlier messages of this session were replaced by this summary\">\n"
+                 f"Original request (verbatim):\n{goal}\n\nSummary of the work so far:\n{summary}\n"
+                 + (f"\nYour task notes (verbatim):\n{self.notes}\n" if self.notes else "")
+                 + "</compacted_history>")
+        self.messages = [self.messages[0], {"role": "user", "content": block}, *self.messages[cut:]]
+        turn.notes.append(f"geçmiş özetlendi ({cut - 1} mesaj -> 1; ~{self._estimate_tokens()} token)")
 
     def _harness_check(self, text: str) -> None:
         self.messages.append({"role": "user", "content": f"<harness_check>{text}</harness_check>"})

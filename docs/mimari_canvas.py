@@ -63,9 +63,9 @@ NODES = [
     ("shell", "core", OK, "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık"),
     ("t2t3", "core", FUTURE, "**T2 ağlı container, T3 host shell**\nT3 her komut onaylı + snapshot\nkarar Yuzuru'da"),
     ("queue", "core", FUTURE, "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır"),
-    ("compress", "core", FUTURE, "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur"),
+    ("compress", "core", OK, "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le"),
     # ---- bellek
-    ("l1", "mem", PARTIAL, "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme"),
+    ("l1", "mem", PARTIAL, "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme"),
     ("l3", "mem", FUTURE, "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**"),
     ("scope", "mem", PARTIAL, "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez"),
     ("retr", "mem", PARTIAL, "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği"),
