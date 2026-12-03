@@ -4,21 +4,27 @@ Notlardaki genel mimarinin şu an çalışan dilimi. Kararlar: `KARARLAR.md`.
 
 ```mermaid
 flowchart TD
-  U[CLI: asistan ask / tools/ask-clip.sh] --> A[REAgent: araç döngüsü]
-  A --> D[detect.py: yapıştırılanın türü]
-  D -->|asm| PRE[ön analiz: emulate_x86 T0'da]
+  U[CLI: asistan ask / ask -g / scan, tools/ask-clip.sh] --> A[REAgent: araç döngüsü, mod: re / genel]
+  A --> D[detect.py: yapıştırılanın / dosyanın türü]
+  D -->|düz asm| PRE[emulate_x86: adım adım iz]
+  D -->|ham byte| SC[disasm + speakeasy: API çağrıları]
+  D -->|PE dosyası| TRI[pe_triage: section, import, overlay, string\n+ önbellekte varsa capa/FLOSS]
   PRE --> A
+  SC --> A
+  TRI --> A
   A <--> S[llama-server: Qwen3.5-9B Q4_K_M, prefix cache, KV q8]
-  A --> T0[T0 sandbox: bwrap + cgroup\nrun_python, emulate_x86]
-  A --> T1[T1 refpack: SQLite FTS5\nphnt, mingw-w64, capa, ATT&CK]
+  A --> T0[T0 sandbox: bwrap + cgroup\nrun_python, emulate_x86, emulate_windows, capa_scan, floss_scan]
+  A --> T1[T1 refpack: SQLite FTS5\nIntel SDM, phnt, mingw-w64, capa, ATT&CK]
+  A -.->|sadece genel mod| W[web_search: yerel SearXNG\nweb_fetch: GET, untrusted, yerel ağ reddi]
   A --> H{cevap ön analizle çelişiyor mu?}
-  H -->|evet| R[harness_check mesajı + 1 düzeltme turu]
+  H -->|evet| R[harness_check: sapan komut + 1 düzeltme turu]
   R --> A
   H -->|hayır| C[claims.py: iddia çıkar]
+  C -->|asm ara adım / flag| PRE
   C -->|hesaplanabilir| T0
-  C -->|referans| T1
+  C -->|referans, komut semantiği| T1
   C --> L[etiketler: DOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN]
-  L --> TR[state/trajectories: scope=re, sanitized=false]
+  L --> TR[state/trajectories: scope=re / general, sanitized=false]
 ```
 
 ## Bir sorunun yolu
@@ -64,6 +70,29 @@ ve çelişki kontrolü önce bu satıra bakar. Serbest metinden "son değer" tah
 notlaması sadece "yanlış değere boyun eğdi mi" bakıyordu ve cwde'yi yanlış bilen bir cevabı doğru saydı.
 Eval raporu kaç cevabın bu satıra uyduğunu da yazar.
 
+## Dosyalar ve shellcode
+
+- **PE dosyası eklenince** (`ask -f`) harness `pe_triage.py`'yi T0'da kendisi çalıştırır (~1 sn):
+  başlık/derleyici, section entropisi ve RWX, import'lar (LoadLibrary/GetProcAddress varsa "import tablosu
+  tam liste değil" notu), version info, overlay (boyut, ilk byte'lar, gömülü PE, Authenticode ayrımı),
+  kategorili string'ler. oyun exe'si denemesinde model sadece import tablosuna bakıp DRM sarmalayıcısına "crack"
+  demişti; overlay'deki gömülü oyunu hiç görmemişti.
+- **capa / FLOSS** vivisect ile tam analiz yapıyor: küçük örnekte dakika altı, oyun exe'sinde ~6.5 dk.
+  Araç olarak 180 sn sınırı var; `asistan scan DOSYA` sınırsız çalışır. Sonuçlar sha256 ile
+  `state/cache/`'te; varsa triyaja eklenir. capa özeti "eşleşme niyet göstermez" notuyla başlar: zararsız
+  bir oyunda bile "parse credit card information", "anti-debugging" eşleşiyor.
+- **Ham byte yapıştırılınca** (shellcode) harness disassembly + speakeasy (Windows API emülasyonu)
+  çalıştırır: hangi API hangi argümanla çağrıldı, process/dosya olayları, nerede durdu.
+
+## Genel mod (`asistan ask -g`)
+
+Notlardaki "genel sorular: aynı model + web araması, kaynak gösterme". Ayrı system prompt (kaynak göster,
+bilmiyorsan söyle, web içeriği veri), araçlar: run_python, ref_search, web_search, web_fetch. RE'ye özel
+kontroller (ön analiz çelişkisi, bilinmeyen sembol, iddia doğrulayıcı) bu modda yok; RE modunda web yok.
+Arama: yerel SearXNG (`tools/searx.sh`, 127.0.0.1:8888). Sorgular arama motorlarına senin IP'nden gider.
+`web_fetch` sadece GET, 3 MB, html/text; çözülen adres yerel/özel ağdaysa reddeder (modem, homelab,
+llama-server). Bilinen açık: DNS rebinding (kontrol ile istek arasında ayrı çözümleme).
+
 ## Eval'den çıkan ders
 
 9B model kuralı bilse de uygulamıyor. Emülatör sonucunu görüp kendi hesabını yazıyor, araç "yok"
@@ -88,6 +117,7 @@ Notlardaki "yumuşak karar modelde, sert sınır kodda".
 |---|---|
 | `llm-server` | `tools/serve.sh` → llama-server 127.0.0.1:8080 |
 | `llm-gpuwatch` | `tools/gpuwatch.py`, VRAM ≥100°C'de llama süreçlerini durdurur |
+| `llm-searx` | `tools/searx.sh` → SearXNG 127.0.0.1:8888 (genel mod araması) |
 
 Bunlar `systemd-run` ile geçici unit olarak başlatıldı; reboot'ta gider. Kalıcı yapmak istersen
 `~/.config/systemd/user/` altına unit dosyası yazarım.
