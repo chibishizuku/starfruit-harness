@@ -10,18 +10,20 @@
   asistan mem list [--scope re]      bellekteki kayıtlar
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
+  asistan life on|off|status|tick     otonom döngü (companion); asistan sus 3h; asistan journal [--inbox]
   asistan sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
 """
 from __future__ import annotations
 
 import argparse
+import re
 import hashlib
 import json
 import subprocess
 import sys
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import config
@@ -57,6 +59,8 @@ def _save_trajectory(rec: dict) -> None:
 
 
 def cmd_ask(a) -> int:
+    from . import autonomy
+    autonomy.touch_user_active()  # sen yazarken otonom döngü bekler
     question, think, companion = _parse_overrides(" ".join(a.question))
     a.companion = a.companion or companion
     paste = None
@@ -134,6 +138,58 @@ def cmd_mem(a) -> int:
     return 0
 
 
+def cmd_life(a) -> int:
+    from . import autonomy
+    st = autonomy.load_state()
+    if a.action in ("on", "off"):
+        st["enabled"] = a.action == "on"
+        st.pop("next_wake", None)
+        autonomy.save_state(st)
+        print("otonom döngü " + ("açık (zamanlayıcı `asistan life tick` çağırmalı; bkz. docs/MIMARI.md)" if st["enabled"] else "kapalı"))
+    elif a.action == "tick":
+        print(autonomy.tick())
+    else:
+        cfg = autonomy.load_cfg()
+        print(json.dumps({"enabled": st.get("enabled", cfg.get("enabled", False)), "next_wake": st.get("next_wake"),
+                          "muted_until": st.get("muted_until"), "last": st.get("last"),
+                          "messages": st.get("messages"), "curiosities": st.get("curiosities", []),
+                          "limits": cfg["limits"]}, ensure_ascii=False, indent=1))
+    return 0
+
+
+def cmd_sus(a) -> int:
+    from . import autonomy
+    st = autonomy.load_state()
+    if a.duration == "off":
+        st.pop("muted_until", None)
+        print("susturma kaldırıldı")
+    else:
+        m = re.fullmatch(r"(\d+)\s*([mhd])", a.duration)
+        if not m:
+            print("ör. asistan sus 3h | 45m | 1d | off", file=sys.stderr)
+            return 2
+        unit = {"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]
+        until = datetime.now() + timedelta(**{unit: int(m.group(1))})
+        st["muted_until"] = until.isoformat(timespec="seconds")
+        print(f"{until:%Y-%m-%d %H:%M}'e kadar sessiz")
+    autonomy.save_state(st)
+    return 0
+
+
+def cmd_journal(a) -> int:
+    from . import autonomy
+    d = autonomy._dir() / "journal"
+    for p in sorted(d.glob("*.md"))[-a.days:]:
+        print(f"## {p.stem}\n{p.read_text()}")
+    inbox = autonomy._dir() / "inbox.jsonl"
+    if a.inbox and inbox.exists():
+        print("## gelen kutusu")
+        for l in inbox.read_text().splitlines()[-20:]:
+            r = json.loads(l)
+            print(f"- {r['time'][:16]} {r['message']}")
+    return 0
+
+
 def cmd_sanitize(a) -> int:
     from .core.sanitize import sanitize_dir
     scopes = tuple(a.scope or ["re"])
@@ -179,6 +235,16 @@ def main() -> None:
     s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz/yazılmaz")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
+    s = sub.add_parser("life", help="otonom döngü: status / tick / on / off")
+    s.add_argument("action", choices=["status", "tick", "on", "off"], nargs="?", default="status")
+    s.set_defaults(fn=cmd_life)
+    s = sub.add_parser("sus", help="otonom döngüyü sustur: 3h, 45m, 1d, off")
+    s.add_argument("duration")
+    s.set_defaults(fn=cmd_sus)
+    s = sub.add_parser("journal", help="hayal kurma / araştırma günlüğü")
+    s.add_argument("-d", "--days", type=int, default=1)
+    s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajlar da")
+    s.set_defaults(fn=cmd_journal)
     s = sub.add_parser("sanitize", help="trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)")
     s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
     s.set_defaults(fn=cmd_sanitize)

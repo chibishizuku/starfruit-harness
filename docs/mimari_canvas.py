@@ -37,7 +37,7 @@ NODES = [
     ("clip", "if", PARTIAL, "**Kısayol istemcisi** `ask-clip.sh`\nclipboard -> soru. Uçtan uca denenmedi"),
     ("shot", "if", FUTURE, "**Ekran görüntüsü + görsel model**\nertelendi; şimdilik ss atmak yeterli"),
     ("remote", "if", FUTURE, "**Uzaktan web arayüzü** (WireGuard)\nMac Studio'ya dışarıdan"),
-    ("notify", "if", FUTURE, "**Bildirim**\notonom mesajlar (seyrek, kapatılabilir)"),
+    ("notify", "if", OK, "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3"),
     ("discord", "if", FUTURE, "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted"),
     # ---- inference
     ("llama", "inf", OK, "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir"),
@@ -46,13 +46,13 @@ NODES = [
     ("abl", "inf", FUTURE, "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür"),
     ("kvsnap", "inf", FUTURE, "**KV slot snapshot**\noturumlar arası (companion sohbeti, iç ses)\nhız optimizasyonu, süreklilik değil"),
     # ---- otonomi
-    ("loop", "auto", FUTURE, "**Otonom döngü**\nuyku / hayal / araştırma / aktif\nharness zamanlayıcı + olaylarla çağırır"),
-    ("feed", "auto", FUTURE, "**Taze besleme**\nseçtiğin RSS, blog, arXiv, changelog\n(untrusted)"),
-    ("limits", "auto", FUTURE, "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz"),
-    ("dream", "auto", FUTURE, "**Hayal kurma / sleep-time compute**\nbellek düzenleme, olası soruları önceden düşünme\nokunabilir günlük, tekrar kontrolü"),
+    ("loop", "auto", PARTIAL, "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma"),
+    ("feed", "auto", PARTIAL, "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted"),
+    ("limits", "auto", OK, "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz"),
+    ("dream", "auto", PARTIAL, "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)"),
     # ---- ayar
     ("modes", "cfg", OK, "**Modlar** `config.py`\nlock-in: temp 0.6, doğrulama açık, paket re\ncompanion: temp 1.0, paket yok\nweb iki modda açık"),
-    ("persona", "cfg", PARTIAL, "**Persona** (iki modda aynı)\n`config.PERSONA` şu an boş\nönce prompt, tutmazsa LoRA"),
+    ("persona", "cfg", PARTIAL, "**Persona** `config/persona.md`\nşablon hazır, Yuzuru dolduracak\niki modda aynı; tutmazsa LoRA"),
     ("profiles", "cfg", OK, "**Telafiler** `config/profiles.toml`\nsmall (9B, hepsi açık) / large\n`--off X` ile ablation"),
     ("router", "cfg", FUTURE, "**Router** (ihtiyaç ölçülürse)\nzorluk / alan sınıflandırma, effort seçimi\nşimdilik `!q/!d` yeterli"),
     # ---- çekirdek

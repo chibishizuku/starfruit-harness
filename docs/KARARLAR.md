@@ -149,3 +149,12 @@ speakeasy aracı → genel mod + web.
   Deterministik: DOĞRULANDI / YANLIŞ / KAYNAKLA ÇELİŞİYOR. Model kararı: DOĞRULANDI? / YANLIŞ? /
   KAYNAKLA ÇELİŞİYOR? Eval raporu ikisini ayrı sayar.
 - Hata itirafı: önceki "dec/decode kategori düzeltmesi" yanlıştı, geri alındı (yukarıda).
+
+## 2026-12-04 gece: companion v0 (Yuzuru: "github değil, companion modu")
+
+- Otonom döngü `autonomy.py`, notlardaki tasarımın sadeleştirilmiş hâli; varsayılan KAPALI, zamanlayıcıyı Yuzuru
+  açar. Sert sınırlar kodda: sessiz saat 23-09, uyanma 30 dk-8 saat, günde en fazla 3 mesaj, `asistan sus`,
+  kullanıcı aktifken bekleme, sunucu kapalıysa/GPU sıcaksa hiçbir şey (sunucuyu kendisi açmaz: VRAM endişesi).
+- Persona `config/persona.md`: şablon, karakteri Yuzuru yazar (notlar: "karakteri ben seçiyorum"). Boşken prompt
+  değişmez (eval etkilenmez).
+- Modelle denenmedi (gece, GPU yok); 9 otonomi testi sahte LLM ile. Sabah: gerçek modelle birkaç tick.

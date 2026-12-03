@@ -64,11 +64,20 @@
    "height": 500
   },
   {
+   "id": "now-g-auto",
+   "type": "group",
+   "label": "Otonomi (companion tarafı)",
+   "x": 0,
+   "y": 976,
+   "width": 400,
+   "height": 704
+  },
+  {
    "id": "now-g-inf",
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 0,
-   "y": 548,
+   "y": 656,
    "width": 400,
    "height": 236
   },
@@ -79,7 +88,7 @@
    "x": 0,
    "y": 120,
    "width": 400,
-   "height": 344
+   "height": 452
   },
   {
    "id": "now-cli",
@@ -101,13 +110,61 @@
    "color": "2"
   },
   {
+   "id": "now-notify",
+   "type": "text",
+   "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
+   "x": 30,
+   "y": 458,
+   "width": 340,
+   "height": 84
+  },
+  {
    "id": "now-llama",
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 30,
-   "y": 598,
+   "y": 706,
    "width": 340,
    "height": 156
+  },
+  {
+   "id": "now-loop",
+   "type": "text",
+   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
+   "x": 30,
+   "y": 1026,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
+   "id": "now-feed",
+   "type": "text",
+   "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
+   "x": 30,
+   "y": 1206,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
+   "id": "now-limits",
+   "type": "text",
+   "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
+   "x": 30,
+   "y": 1338,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-dream",
+   "type": "text",
+   "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
+   "x": 30,
+   "y": 1494,
+   "width": 340,
+   "height": 156,
+   "color": "2"
   },
   {
    "id": "now-modes",
@@ -121,7 +178,7 @@
   {
    "id": "now-persona",
    "type": "text",
-   "text": "**Persona** (iki modda aynı)\n`config.PERSONA` şu an boş\nönce prompt, tutmazsa LoRA",
+   "text": "**Persona** `config/persona.md`\nşablon hazır, Yuzuru dolduracak\niki modda aynı; tutmazsa LoRA",
    "x": 450,
    "y": 350,
    "width": 340,
@@ -449,17 +506,16 @@
    "type": "group",
    "label": "Otonomi (companion tarafı)",
    "x": 2080,
-   "y": 1924,
+   "y": 1900,
    "width": 400,
-   "height": 656,
-   "color": "1"
+   "height": 704
   },
   {
    "id": "fin-g-inf",
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 2080,
-   "y": 1100,
+   "y": 1076,
    "width": 400,
    "height": 740
   },
@@ -470,7 +526,7 @@
    "x": 2080,
    "y": 120,
    "width": 400,
-   "height": 896
+   "height": 872
   },
   {
    "id": "fin-cli",
@@ -514,19 +570,18 @@
   {
    "id": "fin-notify",
    "type": "text",
-   "text": "**Bildirim**\notonom mesajlar (seyrek, kapatılabilir)",
+   "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
    "x": 2110,
    "y": 674,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 84
   },
   {
    "id": "fin-discord",
    "type": "text",
    "text": "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted",
    "x": 2110,
-   "y": 806,
+   "y": 782,
    "width": 340,
    "height": 180,
    "color": "1"
@@ -536,7 +591,7 @@
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 2110,
-   "y": 1150,
+   "y": 1126,
    "width": 340,
    "height": 156
   },
@@ -545,7 +600,7 @@
    "type": "text",
    "text": "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp",
    "x": 2110,
-   "y": 1330,
+   "y": 1306,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -555,7 +610,7 @@
    "type": "text",
    "text": "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX",
    "x": 2110,
-   "y": 1462,
+   "y": 1438,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -565,7 +620,7 @@
    "type": "text",
    "text": "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür",
    "x": 2110,
-   "y": 1570,
+   "y": 1546,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -575,7 +630,7 @@
    "type": "text",
    "text": "**KV slot snapshot**\noturumlar arası (companion sohbeti, iç ses)\nhız optimizasyonu, süreklilik değil",
    "x": 2110,
-   "y": 1678,
+   "y": 1654,
    "width": 340,
    "height": 132,
    "color": "1"
@@ -583,22 +638,22 @@
   {
    "id": "fin-loop",
    "type": "text",
-   "text": "**Otonom döngü**\nuyku / hayal / araştırma / aktif\nharness zamanlayıcı + olaylarla çağırır",
+   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
    "x": 2110,
-   "y": 1974,
+   "y": 1950,
    "width": 340,
-   "height": 132,
-   "color": "1"
+   "height": 156,
+   "color": "2"
   },
   {
    "id": "fin-feed",
    "type": "text",
-   "text": "**Taze besleme**\nseçtiğin RSS, blog, arXiv, changelog\n(untrusted)",
+   "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
    "x": 2110,
    "y": 2130,
    "width": 340,
    "height": 108,
-   "color": "1"
+   "color": "2"
   },
   {
    "id": "fin-limits",
@@ -607,18 +662,17 @@
    "x": 2110,
    "y": 2262,
    "width": 340,
-   "height": 132,
-   "color": "1"
+   "height": 132
   },
   {
    "id": "fin-dream",
    "type": "text",
-   "text": "**Hayal kurma / sleep-time compute**\nbellek düzenleme, olası soruları önceden düşünme\nokunabilir günlük, tekrar kontrolü",
+   "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
    "x": 2110,
    "y": 2418,
    "width": 340,
-   "height": 132,
-   "color": "1"
+   "height": 156,
+   "color": "2"
   },
   {
    "id": "fin-modes",
@@ -632,7 +686,7 @@
   {
    "id": "fin-persona",
    "type": "text",
-   "text": "**Persona** (iki modda aynı)\n`config.PERSONA` şu an boş\nönce prompt, tutmazsa LoRA",
+   "text": "**Persona** `config/persona.md`\nşablon hazır, Yuzuru dolduracak\niki modda aynı; tutmazsa LoRA",
    "x": 2530,
    "y": 350,
    "width": 340,
@@ -1099,6 +1153,13 @@
    "toSide": "bottom"
   },
   {
+   "id": "now-e5",
+   "fromNode": "now-agent",
+   "fromSide": "left",
+   "toNode": "now-notify",
+   "toSide": "right"
+  },
+  {
    "id": "now-e6",
    "fromNode": "now-modes",
    "fromSide": "bottom",
@@ -1221,6 +1282,36 @@
    "toSide": "bottom"
   },
   {
+   "id": "now-e41",
+   "fromNode": "now-loop",
+   "fromSide": "right",
+   "toNode": "now-agent",
+   "toSide": "left",
+   "label": "zamanlayıcı"
+  },
+  {
+   "id": "now-e42",
+   "fromNode": "now-feed",
+   "fromSide": "top",
+   "toNode": "now-loop",
+   "toSide": "bottom"
+  },
+  {
+   "id": "now-e43",
+   "fromNode": "now-limits",
+   "fromSide": "top",
+   "toNode": "now-loop",
+   "toSide": "bottom"
+  },
+  {
+   "id": "now-e44",
+   "fromNode": "now-dream",
+   "fromSide": "right",
+   "toNode": "now-l1",
+   "toSide": "left",
+   "label": "düzenler"
+  },
+  {
    "id": "now-e45",
    "fromNode": "now-agent",
    "fromSide": "right",
@@ -1328,8 +1419,7 @@
    "fromNode": "fin-agent",
    "fromSide": "left",
    "toNode": "fin-notify",
-   "toSide": "right",
-   "color": "1"
+   "toSide": "right"
   },
   {
    "id": "fin-e6",
@@ -1605,24 +1695,21 @@
    "fromSide": "right",
    "toNode": "fin-agent",
    "toSide": "left",
-   "label": "zamanlayıcı",
-   "color": "1"
+   "label": "zamanlayıcı"
   },
   {
    "id": "fin-e42",
    "fromNode": "fin-feed",
    "fromSide": "top",
    "toNode": "fin-loop",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e43",
    "fromNode": "fin-limits",
    "fromSide": "top",
    "toNode": "fin-loop",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e44",
@@ -1630,8 +1717,7 @@
    "fromSide": "right",
    "toNode": "fin-l1",
    "toSide": "left",
-   "label": "düzenler",
-   "color": "1"
+   "label": "düzenler"
   },
   {
    "id": "fin-e45",

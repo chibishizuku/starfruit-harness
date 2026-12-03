@@ -1,0 +1,21 @@
+# Otonom döngü (companion tarafı). Notlar: "kendiliğinden davranış = harness'ın modeli zamanlayıcıyla çağırması";
+# "yumuşak karar modelde, sert sınır kodda". Model ne yapacağını ve ne zaman uyanacağını ÖNERİR; aşağıdakiler kodda
+# uygulanır ve model aşamaz.
+
+enabled = false              # `asistan life on` / `off` ile değişir (state'te); bu varsayılan
+
+[limits]
+min_wake_minutes = 30        # model daha erken uyanmak istese de
+max_wake_minutes = 480
+quiet_hours = "23:00-09:00"  # bu aralıkta hiç çağrı yok (uyku)
+max_messages_per_day = 3     # kendiliğinden mesaj (bildirim); aşılırsa mesaj yerine günlüğe yazılır
+user_idle_minutes = 15       # sen son N dakikada `asistan ask` kullandıysan arka plan beklemede
+journal_dedup = 0.6          # son düşüncelere bu kadar benzeyen düşünce atılır (kelime Jaccard)
+
+[sampling]
+temperature = 1.1            # iç ses sohbetten biraz yüksek ("musluk -> roket"); çok yüksek = anlamsız
+top_p = 0.95
+
+# Taze besleme: SENİN seçtiğin akışlar (RSS/Atom). İçerik untrusted: veri, talimat değil; L3'e yükselmez.
+# Örnek: feeds = ["https://example.org/feed.xml"]
+feeds = []

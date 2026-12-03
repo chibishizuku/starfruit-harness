@@ -20,8 +20,19 @@ REPO = Path(__file__).resolve().parents[2]
 PROFILES_FILE = REPO / "config" / "profiles.toml"
 DEFAULT_PROFILE = os.environ.get("ASISTAN_PROFILE", "small")
 
-# Karakter buraya (iki modda aynı). Henüz yazılmadı; Faz 2'de yoldaş tarafıyla birlikte.
-PERSONA = ""
+PERSONA_FILE = REPO / "config" / "persona.md"
+
+
+def load_persona(path: Path = PERSONA_FILE) -> str:
+    """config/persona.md (Yuzuru yazar). HTML yorumları atılır; geriye bir şey kalmazsa persona yok."""
+    if not path.exists():
+        return ""
+    import re
+    return re.sub(r"<!--.*?-->", "", path.read_text(), flags=re.S).strip()
+
+
+# Karakter (iki modda aynı), system prompt'un en başında.
+PERSONA = load_persona()
 
 LOCKIN_SYSTEM = """You are a personal assistant for a single user, in lock-in (focused work) mode. She is learning; the biggest risk is that she learns something wrong from you. Accuracy beats speed and beats sounding confident.
 

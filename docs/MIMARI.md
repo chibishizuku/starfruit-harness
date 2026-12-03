@@ -155,6 +155,38 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
 - **Yok:** L1 -> L2 özetleme, gece birleştirme / çelişki işaretleme, L3/L4 yazımı, embedding'ler, sensitive'i
   "sen açınca" getirme, KV snapshot geçersiz kılma (snapshot henüz yok).
 
+## Otonom döngü v0 (companion, `autonomy.py`)
+
+Notlar: "kendiliğinden davranış = harness'ın modeli zamanlayıcıyla çağırması"; "yumuşak karar modelde, sert sınır
+kodda". Varsayılan KAPALI. Ayarlar `config/autonomy.toml`, durum `state/autonomy/`.
+
+Her `asistan life tick`:
+1. **Sert sınırlar (kod, model aşamaz; biri tutarsa model hiç çağrılmaz):** kapalı mı; susturuldu mu
+   (`asistan sus 3h`); uyanma zamanı geldi mi; sessiz saat (23:00-09:00); kullanıcı son 15 dakikada `ask`
+   kullandı mı (sen yazarken arka plan durur); model sunucusu açık mı (otonomi sunucuyu AÇMAZ); GPU watchdog
+   "ok" mi.
+2. **Yumuşak karar (model, JSON şema):** uyku / hayal / araştırma / mesaj + sonraki uyanma önerisi + yeni merak.
+   Girdi: son düşünceler, merak listesi, bellekten son notlar, seçilmiş akışların başlıkları (untrusted). Persona
+   ve companion kuralları system prompt'ta. Temperature 1.1.
+3. **Kod uygular:** uyanma 30 dk - 8 saat arasına sıkıştırılır; mesaj günlük 3 ile sınırlı (aşarsa günlüğe
+   düşer); son düşüncelere çok benzeyen düşünce atılır ve uyanma ertelenir (tekdüzelik); araştırma sonucu
+   günlüğe + belleğe `untrusted` girer (L3'e yükselmez).
+
+Yetki: T1 (web salt okunur, bellek okuma) + ağsız shell/sandbox. Çıktılar: `asistan journal` (günlük),
+`asistan journal --inbox` (gelen mesajlar), masaüstü bildirimi (`notify-send`).
+
+Çalıştırma (zamanlayıcı; açmak senin kararın):
+```sh
+asistan life on
+systemd-run --user --unit=llm-life --on-calendar='*:0/5' -E ASISTAN_SEARX=http://127.0.0.1:8888 \
+  /data/llm/repo/.venv/bin/asistan life tick
+```
+
+Persona: `config/persona.md` (Yuzuru yazar; HTML yorumları modele gitmez; boşsa persona yok). İki modda aynı.
+
+Yok (nihai): sleep-time compute (gece bellek birleştirme, olası soruları önceden düşünme), uyanma kararının
+olaylara bağlanması (ör. yeni RSS girdisi), KV snapshot'tan uyanma, bildirime cevap verme.
+
 ## Telafiler (compensations)
 
 Zayıf bir modelin belli bir hatasını harness'ta kapatan yamalar; `config/profiles.toml`'da tek tek anahtar.
