@@ -203,6 +203,7 @@ class Memory:
             msg = f"#{i}: bellekten silindi"
             if row[0]:
                 n = _drop_jsonl_lines(traj_dir.glob("*.jsonl"), row[0])
+                n += _drop_jsonl_lines(traj_dir.with_name("trajectories-clean").glob("*.jsonl"), row[0])  # türetilmiş
                 n += _drop_jsonl_lines([STATE / "feedback.jsonl"], row[0])
                 msg += f", kaynak {row[0]} ({n} satır trajectory/geri bildirim) silindi"
             done.append(msg)

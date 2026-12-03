@@ -5,7 +5,7 @@
    "type": "group",
    "label": "İşletme / güvenlik",
    "x": 1260,
-   "y": 1192,
+   "y": 1300,
    "width": 400,
    "height": 224
   },
@@ -14,7 +14,7 @@
    "type": "group",
    "label": "Eval",
    "x": 1260,
-   "y": 440,
+   "y": 548,
    "width": 400,
    "height": 668
   },
@@ -25,7 +25,7 @@
    "x": 1260,
    "y": 120,
    "width": 400,
-   "height": 236
+   "height": 344
   },
   {
    "id": "now-g-pk",
@@ -272,11 +272,20 @@
   {
    "id": "now-traj",
    "type": "text",
-   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü\nsanitized: false",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
    "x": 1290,
    "y": 170,
    "width": 340,
-   "height": 156,
+   "height": 132
+  },
+  {
+   "id": "now-sanit",
+   "type": "text",
+   "text": "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
+   "x": 1290,
+   "y": 326,
+   "width": 340,
+   "height": 108,
    "color": "2"
   },
   {
@@ -284,7 +293,7 @@
    "type": "text",
    "text": "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang",
    "x": 1290,
-   "y": 490,
+   "y": 598,
    "width": 340,
    "height": 108
   },
@@ -293,7 +302,7 @@
    "type": "text",
    "text": "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz",
    "x": 1290,
-   "y": 622,
+   "y": 730,
    "width": 340,
    "height": 84
   },
@@ -302,7 +311,7 @@
    "type": "text",
    "text": "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not",
    "x": 1290,
-   "y": 730,
+   "y": 838,
    "width": 340,
    "height": 84,
    "color": "2"
@@ -312,7 +321,7 @@
    "type": "text",
    "text": "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı",
    "x": 1290,
-   "y": 838,
+   "y": 946,
    "width": 340,
    "height": 132,
    "color": "2"
@@ -322,7 +331,7 @@
    "type": "text",
    "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
    "x": 1290,
-   "y": 994,
+   "y": 1102,
    "width": 340,
    "height": 84
   },
@@ -331,7 +340,7 @@
    "type": "text",
    "text": "**gpuwatch** VRAM ≥97°C durdurur",
    "x": 1290,
-   "y": 1242,
+   "y": 1350,
    "width": 340,
    "height": 60
   },
@@ -340,7 +349,7 @@
    "type": "text",
    "text": "**SearXNG** yerel arama 127.0.0.1:8888",
    "x": 1290,
-   "y": 1326,
+   "y": 1434,
    "width": 340,
    "height": 60
   },
@@ -904,22 +913,21 @@
   {
    "id": "fin-traj",
    "type": "text",
-   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü\nsanitized: false",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
    "x": 3370,
    "y": 170,
    "width": 340,
-   "height": 156,
-   "color": "2"
+   "height": 132
   },
   {
    "id": "fin-sanit",
    "type": "text",
-   "text": "**Temizleyici**\nIOC / örneğe özgü içerik silinir",
+   "text": "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
    "x": 3370,
-   "y": 350,
+   "y": 326,
    "width": 340,
-   "height": 84,
-   "color": "1"
+   "height": 108,
+   "color": "2"
   },
   {
    "id": "fin-star",
@@ -1218,6 +1226,13 @@
    "fromSide": "right",
    "toNode": "now-traj",
    "toSide": "left"
+  },
+  {
+   "id": "now-e46",
+   "fromNode": "now-traj",
+   "fromSide": "bottom",
+   "toNode": "now-sanit",
+   "toSide": "top"
   },
   {
    "id": "now-e53",
@@ -1630,8 +1645,7 @@
    "fromNode": "fin-traj",
    "fromSide": "bottom",
    "toNode": "fin-sanit",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e47",

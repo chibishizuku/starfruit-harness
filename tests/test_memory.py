@@ -63,11 +63,15 @@ def test_recall_goes_into_message_and_turn(tmp_path):
 
 def test_forget_removes_entry_and_trajectory(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
-    traj = tmp_path / "traj"
+    traj = tmp_path / "trajectories"
     traj.mkdir()
     (traj / "2026-12.jsonl").write_text(json.dumps({"id": "keep"}) + "\n" + json.dumps({"id": "gone"}) + "\n")
+    clean = tmp_path / "trajectories-clean"
+    clean.mkdir()
+    (clean / "2026-12.jsonl").write_text(json.dumps({"id": "gone"}) + "\n")
     i = mem.add("CAS kalıbı", "re", source="gone")
     out = mem.forget([i], traj_dir=traj)
+    assert (clean / "2026-12.jsonl").read_text().strip() == ""  # temiz kopyadan da silindi
     assert "silindi" in out[0] and mem.list() == [] and mem.recall("lockin", "CAS kalıbı") == []
     assert [json.loads(l)["id"] for l in (traj / "2026-12.jsonl").read_text().splitlines()] == ["keep"]
 

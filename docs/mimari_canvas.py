@@ -86,8 +86,8 @@ NODES = [
     ("authors", "pkb", FUTURE, "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)"),
     ("gate", "pkb", FUTURE, "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz"),
     # ---- kayıt + öğrenme
-    ("traj", "learn", PARTIAL, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü\nsanitized: false"),
-    ("sanit", "learn", FUTURE, "**Temizleyici**\nIOC / örneğe özgü içerik silinir"),
+    ("traj", "learn", OK, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü"),
+    ("sanit", "learn", PARTIAL, "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir"),
     ("star", "learn", FUTURE, "**STaR / RFT (LoRA)**\nlock-in'den: doğrulanmış araç kullanma becerisi\ndeterministik yargıç = byte'lar"),
     ("dpo", "learn", FUTURE, "**DPO (tarz, davranış)**\ncompanion'dan: açık geri bildirim çiftleri"),
     ("golden", "learn", FUTURE, "**Golden set + rollback, replay**\nher eğitim öncesi/sonrası eval"),

@@ -10,6 +10,7 @@
   asistan mem list [--scope re]      bellekteki kayıtlar
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
+  asistan sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
 """
 from __future__ import annotations
 
@@ -133,6 +134,16 @@ def cmd_mem(a) -> int:
     return 0
 
 
+def cmd_sanitize(a) -> int:
+    from .core.sanitize import sanitize_dir
+    scopes = tuple(a.scope or ["re"])
+    rep = sanitize_dir(TRAJ, STATE / "trajectories-clean", scopes)
+    print(f"temiz kopya: {STATE / 'trajectories-clean'} (kapsam: {', '.join(scopes)})")
+    print(json.dumps(rep, ensure_ascii=False))
+    print("not: kodlanmış/parçalanmış IOC'ler tanınmaz; dışarı (kiralık GPU) göndermeden önce gözden geçir.")
+    return 0
+
+
 def cmd_scan(a) -> int:
     """capa + FLOSS + Ghidra analizini zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; `ask -f` bunları kullanır."""
     from .packs.re import scans
@@ -168,6 +179,9 @@ def main() -> None:
     s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz/yazılmaz")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
+    s = sub.add_parser("sanitize", help="trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)")
+    s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
+    s.set_defaults(fn=cmd_sanitize)
     s = sub.add_parser("mem", help="bellek: list / forget")
     s.add_argument("action", choices=["list", "forget"])
     s.add_argument("ids", nargs="*")

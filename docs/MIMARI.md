@@ -131,8 +131,11 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
    - Etiket kararın kaynağını gösterir: emülatör izi ve `#define` karşılaştırması deterministik (DOĞRULANDI,
      YANLIŞ, KAYNAKLA ÇELİŞİYOR); modelin yazdığı kontrol kodu ya da yargıç model `?` ile (DOĞRULANDI?, YANLIŞ?,
      KAYNAKLA ÇELİŞİYOR?). Baseline'da doğru cevaplardaki alarmların çoğu modelin hatalı kontrol kodundandı.
-6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`: eğitime girmeden önce
-   IOC temizliği şart. `asistan fb <id> good|bad "not"` açık geri bildirim.
+6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`. Eğitim verisi öncesi
+   `asistan sanitize` -> `state/trajectories-clean/` (`core/sanitize.py`): URL, domain (bilinen uzantılarla),
+   IP, e-posta, hash, Windows/UNC yolu, registry, kullanıcının kendi yolları yer tutucuyla değişir; dosya
+   hash'leri atılır; asm ve akıl yürütme kalır. Sadece scope=re; kişisel kapsamlar hiç işlenmez (kiralık GPU'ya
+   gitmez). Kodlanmış IOC'leri tanımaz: ihracat öncesi gözden geçirme şart. `mem forget` temiz kopyayı da siler. `asistan fb <id> good|bad "not"` açık geri bildirim.
 
 ## Bellek v0 (`core/memory.py`, `state/memory.sqlite`)
 
