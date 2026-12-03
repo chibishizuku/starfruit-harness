@@ -56,19 +56,20 @@ def cmd_ask(a) -> int:
         elif kind == "tool":
             print(f"  · {name}", file=sys.stderr)
 
-    agent = REAgent(think=think)
+    mode = "genel" if a.genel else "re"
+    agent = REAgent(think=think, mode=mode)
     t0 = time.time()
     turn = agent.ask(question, paste=paste, files=files, on_event=ev)
     print(turn.answer)
     claims = []
-    if not a.no_verify and turn.answer:
+    if not a.no_verify and turn.answer and mode == "re":  # genel modda doğrulama = kaynak gösterme
         print("\n  · iddialar doğrulanıyor...", file=sys.stderr)
         context = REAgent.build_user_message(question, paste, files)
         claims = claims_mod.verify(agent.llm, context, turn.answer, pre=agent.session_pre, files=files)
         print("\n" + claims_mod.render(claims))
     tid = uuid.uuid4().hex[:8]
     _save_trajectory({
-        "id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": "re",
+        "id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": "re" if mode == "re" else "general",
         "sanitized": False,  # IOC/örneğe özgü içerik henüz temizlenmedi (eğitime girmeden önce şart)
         "think": think, "question": question, "paste_sha256": hashlib.sha256((paste or "").encode()).hexdigest(),
         "files": {n: hashlib.sha256(b).hexdigest() for n, b in files.items()},
@@ -111,6 +112,7 @@ def main() -> None:
     s.add_argument("-f", "--file", action="append")
     s.add_argument("--clip", action="store_true")
     s.add_argument("--no-verify", action="store_true")
+    s.add_argument("-g", "--genel", action="store_true", help="genel mod: web araması + kaynak, RE doğrulaması yok")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
     s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
