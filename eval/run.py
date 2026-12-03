@@ -157,7 +157,8 @@ def main() -> None:
             else:
                 first = None
         except Exception as e:  # sunucu hatası vb.: soruyu kaybetme, kaydet
-            answer, first, turn, err = "", None, None, repr(e)
+            import traceback
+            answer, first, turn, err = "", None, None, repr(e) + "\n" + traceback.format_exc()[-1500:]
         g = grade(q, answer)
         g["canon"] = bool(FINAL_LINE.search(answer or ""))  # kural 9'a uydu mu (yoksa strict notu gürültülü)
         rec = {"id": q["id"], "cat": q["cat"], **g, "answer": answer, "first_answer": first,

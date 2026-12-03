@@ -59,6 +59,19 @@ class Turn:
     repaired: bool = False
 
 
+TR_HINT = re.compile(r"[çğıöşüÇĞİÖŞÜ]|(?i:\b(?:ne|bu|mı|mi|mu|nedir|nasıl|neden|hangi|var|yok|olur|ver|değil)\b)")  # re.I tamamına değil: ı/İ ~ i eşleşmesin
+
+
+def question_language(q: str) -> str:
+    """Sorunun dili (cevap dilini modele bırakmıyoruz: Türkçe prompt kalıpları Japonca/İngilizce soruda bile
+    Türkçe cevaba çekiyordu; eval lang kategorisi 1/4)."""
+    if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", q):
+        return "Japanese"
+    if TR_HINT.search(q):
+        return "Turkish"
+    return "English"
+
+
 class REAgent:
     def __init__(self, llm: LLM | None = None, think: bool = True, max_steps: int = 10,
                  reasoning_budget: int = 2048, mode: str = "re"):
@@ -94,7 +107,23 @@ class REAgent:
                          "exist. Do not give values, signatures or usage for them unless you can cite a source."
                          "</preanalysis>")
         parts.append(question)
+        parts.append(f"[answer language: {question_language(question)}; keep technical terms in English; the "
+                     "`Sonuç:` marker stays literally `Sonuç:` in every language]")
         return "\n\n".join(parts)
+
+    def _fallback_chat(self, turn: Turn, instruction: str) -> str:
+        """Araçsız son cevap isteği. Sunucu 500 dönerse (model araçsız modda da bozuk araç çağrısı yazdı:
+        Qwen şablonunun parser'ı çıktıyı yine ayrıştırıyor) boş döner, istisna yukarı kaçmaz."""
+        try:
+            rep = self.llm.chat(self.messages + [{"role": "user", "content": instruction}], tools=None, think=False,
+                                temperature=0.7, top_p=0.8, top_k=20, max_tokens=2048)
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code != 500:
+                raise
+            turn.notes.append("son cevap isteği de 500 döndü")
+            return ""
+        turn.steps += 1
+        return rep.content.strip()
 
     def _step(self) -> Reply:
         if self.think:  # Qwen3.5 model kartı: thinking + "precise coding" ayarları
@@ -135,12 +164,8 @@ class REAgent:
                 content = rep.content.strip()
                 if not content:
                     # Model cevabı düşünmenin içinde bırakıp içeriği boş geçebiliyor: düşünmesiz bir kez daha.
-                    rep = self.llm.chat(self.messages + [{"role": "user", "content":
-                                        "Write your final answer now, based on the tool results above, in the language of the user's question."}],
-                                        tools=None, think=False, temperature=0.7, top_p=0.8, top_k=20,
-                                        max_tokens=2048)
-                    turn.steps += 1
-                    content = rep.content.strip()
+                    content = self._fallback_chat(turn, "Write your final answer now, based on the tool results "
+                                                  "above, in the language of the user's question.")
                     turn.notes.append("boş içerik: thinking kapalı yeniden istendi")
                 self.messages.append({"role": "assistant", "content": content})
                 return content
@@ -154,12 +179,10 @@ class REAgent:
                     on_event("result", fn["name"], out)
                 self.messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
         # Adım limiti doldu: araçsız son cevap zorla (cevapsız kalmasın).
-        rep = self.llm.chat(self.messages + [{"role": "user", "content":
-                            "Step limit reached. Stop calling tools and write your final answer now from the "
-                            "tool results above. Answer in the language of the user's question."}], tools=None, think=False, temperature=0.7, top_p=0.8,
-                            top_k=20, max_tokens=2048)
+        content = self._fallback_chat(turn, "Step limit reached. Stop calling tools and write your final answer "
+                                      "now from the tool results above. Answer in the language of the user's question.")
         turn.notes.append("adım limiti: araçsız son cevap istendi")
-        content = rep.content.strip() or "(adım limiti doldu; cevap tamamlanmadı)"
+        content = content or "(adım limiti doldu; cevap tamamlanmadı)"
         self.messages.append({"role": "assistant", "content": content})
         return content
 
