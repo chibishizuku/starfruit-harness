@@ -146,7 +146,72 @@ def _numeric_check(text: str, query: str, hits) -> "Claim | None":
     return None
 
 
-def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
+_NUM_TOK = re.compile(r"\b(0x[0-9a-f]+|[0-9][0-9a-f]*h|\d+)\b", re.I)
+_SUBREG = {  # alt register -> (tam register adayları, maske, kaydırma)
+    **{f"e{r}x": ([f"e{r}x", f"r{r}x"], 0xFFFFFFFF, 0) for r in "abcd"},
+    **{f"{r}x": ([f"e{r}x", f"r{r}x"], 0xFFFF, 0) for r in "abcd"},
+    **{f"{r}l": ([f"e{r}x", f"r{r}x"], 0xFF, 0) for r in "abcd"},
+    **{f"{r}h": ([f"e{r}x", f"r{r}x"], 0xFF, 8) for r in "abcd"},
+    **{f"e{r}": ([f"e{r}", f"r{r}"], 0xFFFFFFFF, 0) for r in ("si", "di", "bp", "sp")},
+}
+
+
+def _norm_ins(s: str) -> str:
+    def num(m):
+        t = m.group(1).lower()
+        return str(int(t[:-1], 16) if t.endswith("h") and not t.startswith("0x") else int(t, 0) if t.startswith("0x") else int(t))
+    return re.sub(r"\s+", " ", _NUM_TOK.sub(num, s.lower().replace(",", " , "))).strip()
+
+
+def _reg_value(state: dict[str, int], reg: str) -> int | None:
+    if reg in state:
+        return state[reg]
+    full, mask, shift = _SUBREG.get(reg, ([], 0, 0))
+    for f in full:
+        if f in state:
+            return (state[f] >> shift) & mask
+    return None
+
+
+def _trace_check(text: str, pre) -> "Claim | None":
+    """Asm ara adım iddiası ("`shl eax, 4` sonrası EAX = 0x..") -> ön analiz iziyle LLM'siz karşılaştır.
+    Model yazdığı kontrol kodlarında ara adım iddiasını kodun tamamını çalıştırıp son değerle kıyaslıyordu."""
+    from .detect import MNEMONICS
+    if not pre or not getattr(pre, "steps", None):
+        return None
+    cand = re.compile(rf"\b(?:{MNEMONICS})\b(?:[ \t]+[\w\[\]+*-]+(?:[ \t]*,[ \t]*[\w\[\]+*-]+)*)?", re.I)
+    states, cur = [], {}
+    for _, ch in pre.steps:
+        cur = {**cur, **ch}
+        states.append(cur)
+    norms = [_norm_ins(i) for i, _ in pre.steps]
+    match_idx, used = None, None
+    for m in cand.finditer(text):
+        idx = [i for i, n in enumerate(norms) if n == _norm_ins(m.group(0))]
+        if idx:
+            match_idx, used = idx, m
+    if not match_idx:
+        return None
+    rest = text[:used.start()] + " " + text[used.end():]
+    vals = re.findall(r"0x[0-9a-fA-F]+", rest)
+    if not vals:
+        return None
+    claimed = int(vals[-1], 16)
+    regs = re.findall(r"\b(r[a-d]x|e[a-d]x|[a-d][xlh]|e[sd]i|e[bs]p|r[sd]i|r[bs]p|r\d{1,2}[dwb]?)\b", rest, re.I)
+    ins_ops = used.group(0).split(None, 1)
+    reg = (regs[-1] if regs else (ins_ops[1].split(",")[0].strip() if len(ins_ops) > 1 else "")).lower()
+    got = [(i, _reg_value(states[i], reg)) for i in match_idx]
+    got = [(i, v) for i, v in got if v is not None]
+    if not got:
+        return None
+    ins = pre.steps[got[0][0]][0]
+    if any(v == claimed for _, v in got):
+        return Claim(text, "computable", "verified", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {claimed:#x}")
+    shown = ", ".join(f"{v:#x}" for _, v in got)
+    return Claim(text, "computable", "refuted", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {shown}, iddia {claimed:#x}")
+
+
+def verify(llm: LLM, context: str, answer: str, pre=None) -> list[Claim]:
     try:
         data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000],
                                                                            answer=answer)}],
@@ -156,7 +221,9 @@ def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
     out: list[Claim] = []
     for c in data.get("claims", []):
         kind, text = c["kind"], c["text"].strip()
-        if kind == "computable":
+        if kind == "computable" and (det := _trace_check(text, pre)) is not None:
+            out.append(det)
+        elif kind == "computable":
             try:
                 code = llm.json([{"role": "user", "content": CHECK_PROMPT.format(context=context[:12000],
                                                                                  claim=text)}],

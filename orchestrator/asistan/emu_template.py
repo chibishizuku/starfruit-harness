@@ -55,13 +55,17 @@ for k, v in regs_in.items():
 
 before = {n: mu.reg_read(rid(n)) for n in names}
 md = capstone.Cs(capstone.CS_ARCH_X86, cs_mode)
-trace = []
+trace = []  # (metin, komuttan ÖNCEKİ register durumu)
+executed = 0
 
 
 def hook(uc, addr, size, _):
+    global executed
+    executed += 1
     if len(trace) < 200:
         ins = next(md.disasm(bytes(uc.mem_read(addr, size)), addr), None)
-        trace.append(f"{addr:#x}: {ins.mnemonic} {ins.op_str}" if ins else f"{addr:#x}: ?")
+        trace.append((f"{addr:#x}: {ins.mnemonic} {ins.op_str}".rstrip() if ins else f"{addr:#x}: ?",
+                      {n: uc.reg_read(rid(n)) for n in names}))
 
 
 mu.hook_add(unicorn.UC_HOOK_CODE, hook)
@@ -74,11 +78,16 @@ except unicorn.UcError as e:
 after = {n: mu.reg_read(rid(n)) for n in names}
 fl = mu.reg_read(X.UC_X86_REG_EFLAGS)
 flags = {f: (fl >> b) & 1 for f, b in (("CF", 0), ("PF", 2), ("ZF", 6), ("SF", 7), ("OF", 11))}
-print(f"bits={bits} code={code.hex()} ({len(code)} bytes), executed={len(trace)} instructions")
+print(f"bits={bits} code={code.hex()} ({len(code)} bytes), executed={executed} instructions")
 if err:
     print("EMULATION ERROR:", err)
-print("trace:")
-print("\n".join("  " + t for t in trace))
+print("trace (registers changed by each instruction, after it runs):")
+for i, (text, st) in enumerate(trace):
+    nxt = trace[i + 1][1] if i + 1 < len(trace) else (after if executed == len(trace) else None)
+    ch = "" if nxt is None else "  ".join(f"{n}={nxt[n]:#x}" for n in names if nxt[n] != st[n] and n != sp)
+    print(f"  {text:<36}" + (f" ; {ch}" if ch else ""))
+if executed > len(trace):
+    print(f"  ... ({executed - len(trace)} more instructions not shown)")
 print("registers (changed):")
 for n in names:
     if after[n] != before[n] or n in regs_in:

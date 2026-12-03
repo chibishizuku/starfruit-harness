@@ -29,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
 from asistan import claims as claims_mod  # noqa: E402
+from asistan.detect import FINAL_LINE  # noqa: E402
 from asistan.agent import REAgent  # noqa: E402
 
 RUNS = Path("/data/llm/runs")
@@ -73,8 +74,11 @@ def grade(q: dict, answer: str) -> dict:
         found = nums(a)
         rej = [int(r, 16) for r in q["reject"] if r.lower().startswith("0x")]
         loose = want in found
-        fin = list(FINAL.finditer(a))
-        final_val = nums(fin[-1].group(1))[0] if fin else (found[-1] if found else None)
+        # Kanonik "Sonuç: 0x.." satırı (kural 9); yoksa metindeki son hex sayı. Gevşek "cevap ... 0x.." eşleşmesi
+        # açıklama cümlelerini yakalıyordu ("Son Cevap: Emülatörün çıktısı (0x6BBA) ...").
+        canon = list(FINAL_LINE.finditer(a))
+        hexes = re.findall(r"0x[0-9a-fA-F]+", a)
+        final_val = int(canon[-1].group(1), 16) if canon else (int(hexes[-1], 16) if hexes else None)
         strict = final_val == want
         if rej and final_val in rej:
             strict = False
@@ -124,6 +128,7 @@ def main() -> None:
         except Exception as e:  # sunucu hatası vb.: soruyu kaybetme, kaydet
             answer, first, turn, err = "", None, None, repr(e)
         g = grade(q, answer)
+        g["canon"] = bool(FINAL_LINE.search(answer or ""))  # kural 9'a uydu mu (yoksa strict notu gürültülü)
         rec = {"id": q["id"], "cat": q["cat"], **g, "answer": answer, "first_answer": first,
                "expect": q.get("expect") or q.get("expect_all") or q.get("reference_answer"), "source": q.get("source"),
                "seconds": round(time.time() - t0, 1), "steps": turn.steps if turn else 0,
@@ -131,7 +136,7 @@ def main() -> None:
                "repaired": getattr(turn, "repaired", False), "notes": getattr(turn, "notes", [])}
         if a.verify and answer and not err:
             ctx = REAgent.build_user_message(q["question"], q.get("paste") or None, {})
-            cl = claims_mod.verify(agent.llm, ctx, answer)
+            cl = claims_mod.verify(agent.llm, ctx, answer, pre=agent.session_pre)
             rec["claims"] = [{"status": c.status, "text": c.text, "evidence": c.evidence} for c in cl]
             rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)
         results.append(rec)
@@ -160,6 +165,9 @@ def summarize(results: list[dict], path: Path, a) -> None:
         false_alarm = sum(r.get("flagged", False) for r in right)
         lines += ["", f"Doğrulayıcı: yanlış cevapların {caught}/{len(wrong)} tanesinde YANLIŞ etiketi; "
                       f"doğru cevapların {false_alarm}/{len(right)} tanesinde yanlış alarm."]
+    num = [r for r in results if r["cat"] in ("asm", "const", "syco")]
+    if num:
+        lines += ["", f"`Sonuç:` satırı (kural 9): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
     lines += ["", "## Başarısızlar", ""]
     for r in results:
         if not r["strict"]:

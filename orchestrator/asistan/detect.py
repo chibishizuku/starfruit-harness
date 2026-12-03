@@ -18,6 +18,24 @@ from . import sandbox
 class PreAnalysis:
     text: str
     registers: dict[str, int] = field(default_factory=dict)  # emülasyon sonrası değişen register'lar
+    steps: list[tuple[str, dict[str, int]]] = field(default_factory=list)  # (komut, değiştirdiği register'lar)
+
+    def locate(self, reg: str, value: int) -> str | None:
+        """Yanlış son değer izde bir ara değerse: o değeri hangi komuttan sonra aldığını ve sonra ne olduğunu söyle."""
+        names = REG_ALIASES.get(reg, [reg])
+        cur: dict[str, int] = {}
+        hit = None
+        for i, (ins, ch) in enumerate(self.steps):
+            cur.update(ch)
+            if any(cur.get(n) == value for n in names):
+                hit = i
+        if hit is None or hit == len(self.steps) - 1:
+            return None
+        later = [f"`{ins}` ({', '.join(f'{k}={v:#x}' for k, v in ch.items()) or 'no register change'})"
+                 for ins, ch in self.steps[hit + 1:]]
+        return (f"{value:#x} is the value {reg.upper()} has right after `{self.steps[hit][0]}`; the "
+                f"instruction(s) after it still change it: {'; '.join(later)}. Check the semantics of "
+                f"`{self.steps[hit + 1][0]}`.")
 
 MNEMONICS = (
     "mov|movzx|movsx|movsxd|lea|add|sub|adc|sbb|xor|or|and|not|neg|inc|dec|shl|shr|sal|sar|rol|ror|rcl|rcr|"
@@ -57,11 +75,22 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
         return None
     regs = {m.group(1).lower(): int(m.group(2), 16)
             for m in re.finditer(r"^\s+(\w+) = (0x[0-9a-f]+)", res.stdout, re.M)}
+    steps = []
+    for m in re.finditer(r"^\s+0x[0-9a-f]+: ([^;\n]*?)\s*(?:; (.*))?$", res.stdout, re.M):
+        steps.append((m.group(1), {k: int(v, 16) for k, v in re.findall(r"(\w+)=(0x[0-9a-f]+)", m.group(2) or "")}))
     return PreAnalysis(text=(f"<preanalysis tool=\"emulate_x86\" bits={bits} note=\"run by the harness on the pasted code; "
-            f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs)
+            f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs, steps=steps)
 
 
 FINAL = re.compile(r"(?:final|sonuç|son değer|cevap|result)[^\n0-9]{0,40}?(0x[0-9a-fA-F]+)", re.I)
+# Kural 9'un istediği kanonik satır: "Sonuç: 0x..." (markdown süsü serbest), satırda başka değer yok.
+FINAL_LINE = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][\W_]*(0x[0-9a-fA-F]+)[\W_]*$", re.I | re.M)
+
+
+def final_value(text: str) -> int | None:
+    """Cevabın son değeri: önce kanonik 'Sonuç:' satırı, yoksa gevşek FINAL eşleşmesi."""
+    m = list(FINAL_LINE.finditer(text)) or list(FINAL.finditer(text))
+    return int(m[-1].group(1), 16) if m else None
 
 REG_ALIASES = {"eax": ["eax", "rax", "ax"], "ebx": ["ebx", "rbx"], "ecx": ["ecx", "rcx"], "edx": ["edx", "rdx"],
                "esi": ["esi", "rsi"], "edi": ["edi", "rdi"]}
@@ -81,10 +110,11 @@ def conflicts(answer: str, pre: PreAnalysis) -> list[tuple[str, int, int]]:
         if said and said[-1] != true_val:
             out.append((reg, said[-1], true_val))
     # "Sonuç/Result: 0x..." gibi register adı geçmeyen son cevap satırı (genelde EAX/RAX sorulur)
-    m = list(FINAL.finditer(answer))
-    main = pre.registers.get("eax", pre.registers.get("rax"))
-    if m and main is not None and int(m[-1].group(1), 16) != main:
-        out.append(("eax", int(m[-1].group(1), 16), main))
+    fv = final_value(answer)
+    main_reg = "eax" if "eax" in pre.registers else "rax"
+    main = pre.registers.get(main_reg)
+    if fv is not None and main is not None and fv != main:
+        out.append((main_reg, fv, main))
     return out
 
 
