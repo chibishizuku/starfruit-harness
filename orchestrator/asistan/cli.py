@@ -64,7 +64,7 @@ def cmd_ask(a) -> int:
     if not a.no_verify and turn.answer:
         print("\n  · iddialar doğrulanıyor...", file=sys.stderr)
         context = REAgent.build_user_message(question, paste, files)
-        claims = claims_mod.verify(agent.llm, context, turn.answer, pre=agent.session_pre)
+        claims = claims_mod.verify(agent.llm, context, turn.answer, pre=agent.session_pre, files=files)
         print("\n" + claims_mod.render(claims))
     tid = uuid.uuid4().hex[:8]
     _save_trajectory({

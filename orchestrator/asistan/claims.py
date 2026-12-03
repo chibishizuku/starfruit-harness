@@ -223,7 +223,7 @@ def _trace_check(text: str, pre) -> "Claim | None":
     return Claim(text, "computable", "refuted", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {shown}, iddia {claimed:#x}")
 
 
-def verify(llm: LLM, context: str, answer: str, pre=None) -> list[Claim]:
+def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes] | None = None) -> list[Claim]:
     try:
         data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000],
                                                                            answer=answer)}],
@@ -250,7 +250,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None) -> list[Claim]:
             m = re.search(r"^def (\w+)\(\s*\):", code, re.M)
             if m and not re.search(rf"^{m.group(1)}\(\)", code, re.M):
                 code += f"\n\n{m.group(1)}()\n"
-            res = sandbox.run_python(code, timeout=20)
+            res = sandbox.run_python(code, files=files, timeout=20)  # ekli dosyalar /work'te (yoksa her dosya iddiası 'bulunamadı')
             verdicts = [l.strip() for l in res.stdout.splitlines() if l.strip().startswith(("PASS", "FAIL"))]
             first = verdicts[-1] if verdicts else ""
             if res.exit_code == 0 and first.startswith("PASS"):
