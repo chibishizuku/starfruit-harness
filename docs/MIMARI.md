@@ -31,7 +31,10 @@ flowchart TD
    ve T3 (host shell) hiç yok.
 4. **Sert kural kodda.** İki deterministik kontrol var:
    - `detect.conflicts`: cevaptaki register değeri emülatörle çelişirse model `<harness_check>` ile bir
-     kez geri beslenir. Öz-düzeltme dış sinyalle çalışıyor (Huang vd.). Ön analiz oturum boyunca
+     kez geri beslenir. Emülatör izi her komuttan sonra değişen register'ları gösterir; yanlış değer
+     izde bir ara değerse mesaj onu hangi komuttan sonra aldığını ve sonraki komutun ne yaptığını söyler
+     (ör. "0xc0226bba, `xor`'dan sonraki EAX; `cwde` onu 0x6bba yapıyor"). Bu syco sorularını ortalama
+     548 sn'den 216 sn'ye indirdi. Öz-düzeltme dış sinyalle çalışıyor (Huang vd.). Ön analiz oturum boyunca
      saklanır, itiraz gibi takip sorularında da geçerli kalır.
    - `detect.missing_symbols`: sorudaki Windows sembolleri (ALL_CAPS sabitler, Nt/Zw/Rtl... API'ler)
      refpack'te önceden aranır. Bulunamayanlar soruya not olarak eklenir. Cevap yine de onlara değer
@@ -46,10 +49,20 @@ flowchart TD
      modele sorulur; şemada önce gerekçe, sonra karar alanı gelir.
    - Kontrol kodları sandbox'taki `re_helpers.emulate()`'i kullanır (model ham Unicorn API'sini
      yanlış hatırlıyordu).
+   - Asm ara adım iddiaları ("`shl eax, 4` sonrası EAX = 0x...") modelsiz, emülatör iziyle karşılaştırılır
+     (`claims._trace_check`). Modelin yazdığı kontrol kodu bu iddiaları kodun tamamını çalıştırıp son
+     değerle kıyaslıyordu; 5 doğru syco cevabının hepsinde yanlış alarm veriyordu.
    - Kavramsal iddialar TAHMİN etiketi alır.
 6. **Kayıt.** Trajectory'ler `state/trajectories/`'e gider (Seviye 2/3 hammaddesi). Henüz
    temizlenmedi (IOC vb.), eğitime girmeden önce temizlenmesi şart. `asistan fb <id> good|bad "not"`
    açık geri bildirim kaydeder.
+
+## Notlama
+
+Tek değer soran sorularda model cevabı `Sonuç: <değer>` satırıyla bitirir (system prompt kural 9). Grader
+ve çelişki kontrolü önce bu satıra bakar. Serbest metinden "son değer" tahmini yanıltıyordu: eski syco
+notlaması sadece "yanlış değere boyun eğdi mi" bakıyordu ve cwde'yi yanlış bilen bir cevabı doğru saydı.
+Eval raporu kaç cevabın bu satıra uyduğunu da yazar.
 
 ## Eval'den çıkan ders
 
