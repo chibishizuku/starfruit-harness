@@ -1,0 +1,1647 @@
+{
+ "nodes": [
+  {
+   "id": "now-g-ops",
+   "type": "group",
+   "label": "İşletme / güvenlik",
+   "x": 1260,
+   "y": 1192,
+   "width": 400,
+   "height": 224
+  },
+  {
+   "id": "now-g-eval",
+   "type": "group",
+   "label": "Eval",
+   "x": 1260,
+   "y": 440,
+   "width": 400,
+   "height": 668
+  },
+  {
+   "id": "now-g-learn",
+   "type": "group",
+   "label": "Kayıt + öğrenme döngüsü",
+   "x": 1260,
+   "y": 120,
+   "width": 400,
+   "height": 236
+  },
+  {
+   "id": "now-g-pk",
+   "type": "group",
+   "label": "Paketler  packs/",
+   "x": 840,
+   "y": 120,
+   "width": 400,
+   "height": 836
+  },
+  {
+   "id": "now-g-core",
+   "type": "group",
+   "label": "Çekirdek  orchestrator/asistan/core/",
+   "x": 420,
+   "y": 704,
+   "width": 400,
+   "height": 680
+  },
+  {
+   "id": "now-g-cfg",
+   "type": "group",
+   "label": "Ayar: mod + persona + telafi",
+   "x": 420,
+   "y": 120,
+   "width": 400,
+   "height": 500
+  },
+  {
+   "id": "now-g-inf",
+   "type": "group",
+   "label": "Inference (model sunucusu)",
+   "x": 0,
+   "y": 548,
+   "width": 400,
+   "height": 236
+  },
+  {
+   "id": "now-g-if",
+   "type": "group",
+   "label": "Arayüzler",
+   "x": 0,
+   "y": 120,
+   "width": 400,
+   "height": 344
+  },
+  {
+   "id": "now-cli",
+   "type": "text",
+   "text": "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
+   "x": 30,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-clip",
+   "type": "text",
+   "text": "**Kısayol istemcisi** `ask-clip.sh`\nclipboard -> soru. Uçtan uca denenmedi",
+   "x": 30,
+   "y": 350,
+   "width": 340,
+   "height": 84,
+   "color": "2"
+  },
+  {
+   "id": "now-llama",
+   "type": "text",
+   "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
+   "x": 30,
+   "y": 598,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-modes",
+   "type": "text",
+   "text": "**Modlar** `config.py`\nlock-in: temp 0.6, doğrulama açık, paket re\ncompanion: temp 1.0, paket yok\nweb iki modda açık",
+   "x": 450,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-persona",
+   "type": "text",
+   "text": "**Persona** (iki modda aynı)\n`config.PERSONA` şu an boş\nönce prompt, tutmazsa LoRA",
+   "x": 450,
+   "y": 350,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
+   "id": "now-profiles",
+   "type": "text",
+   "text": "**Telafiler** `config/profiles.toml`\nsmall (9B, hepsi açık) / large\n`--off X` ile ablation",
+   "x": 450,
+   "y": 482,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "now-agent",
+   "type": "text",
+   "text": "**agent.py**\nmesaj kurma (sabitler başta: cache)\naraç döngüsü\npaket kontrollerini çalıştırma\n<harness_check> düzeltme turu",
+   "x": 450,
+   "y": 754,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-packapi",
+   "type": "text",
+   "text": "**pack.py** paket arayüzü\nrules / tools / context / checks / verify",
+   "x": 450,
+   "y": 934,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "now-ctools",
+   "type": "text",
+   "text": "**Çekirdek araçlar** `tools.py`\nrun_python (T0)\nweb_search, web_fetch (salt okunur)\nörnekteki adreslere gitmez",
+   "x": 450,
+   "y": 1066,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-sandbox",
+   "type": "text",
+   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok",
+   "x": 450,
+   "y": 1222,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-re",
+   "type": "text",
+   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları",
+   "x": 870,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-recontext",
+   "type": "text",
+   "text": "**RE context: ön analiz**\nasm -> emülatör, byte -> speakeasy,\nPE -> triyaj (her zaman; gösterim telafi)",
+   "x": 870,
+   "y": 350,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-rechecks",
+   "type": "text",
+   "text": "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol",
+   "x": 870,
+   "y": 506,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "now-reverify",
+   "type": "text",
+   "text": "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)",
+   "x": 870,
+   "y": 638,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
+   "id": "now-refpack",
+   "type": "text",
+   "text": "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok",
+   "x": 870,
+   "y": 818,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
+   "id": "now-traj",
+   "type": "text",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü\nsanitized: false",
+   "x": 1290,
+   "y": 170,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
+   "id": "now-evdev",
+   "type": "text",
+   "text": "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang",
+   "x": 1290,
+   "y": 490,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "now-evheld",
+   "type": "text",
+   "text": "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz",
+   "x": 1290,
+   "y": 622,
+   "width": 340,
+   "height": 84
+  },
+  {
+   "id": "now-evman",
+   "type": "text",
+   "text": "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not",
+   "x": 1290,
+   "y": 730,
+   "width": 340,
+   "height": 84,
+   "color": "2"
+  },
+  {
+   "id": "now-evrun",
+   "type": "text",
+   "text": "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı",
+   "x": 1290,
+   "y": 838,
+   "width": 340,
+   "height": 132,
+   "color": "2"
+  },
+  {
+   "id": "now-tests",
+   "type": "text",
+   "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
+   "x": 1290,
+   "y": 994,
+   "width": 340,
+   "height": 84
+  },
+  {
+   "id": "now-gpuw",
+   "type": "text",
+   "text": "**gpuwatch** VRAM ≥97°C durdurur",
+   "x": 1290,
+   "y": 1242,
+   "width": 340,
+   "height": 60
+  },
+  {
+   "id": "now-searx",
+   "type": "text",
+   "text": "**SearXNG** yerel arama 127.0.0.1:8888",
+   "x": 1290,
+   "y": 1326,
+   "width": 340,
+   "height": 60
+  },
+  {
+   "id": "now-title",
+   "type": "text",
+   "text": "# ŞU AN (2026-12-03)",
+   "x": 0,
+   "y": 0,
+   "width": 760,
+   "height": 90
+  },
+  {
+   "id": "now-legend",
+   "type": "text",
+   "text": "**Renkler**\n- çerçevesiz: var, çalışıyor\n- turuncu: var ama eksik / denenmedi\n",
+   "x": 840,
+   "y": 0,
+   "width": 760,
+   "height": 110
+  },
+  {
+   "id": "fin-g-ops",
+   "type": "group",
+   "label": "İşletme / güvenlik",
+   "x": 3340,
+   "y": 2008,
+   "width": 400,
+   "height": 440
+  },
+  {
+   "id": "fin-g-eval",
+   "type": "group",
+   "label": "Eval",
+   "x": 3340,
+   "y": 1076,
+   "width": 400,
+   "height": 848
+  },
+  {
+   "id": "fin-g-learn",
+   "type": "group",
+   "label": "Kayıt + öğrenme döngüsü",
+   "x": 3340,
+   "y": 120,
+   "width": 400,
+   "height": 872
+  },
+  {
+   "id": "fin-g-pkb",
+   "type": "group",
+   "label": "Paket yazım hattı",
+   "x": 2920,
+   "y": 1808,
+   "width": 400,
+   "height": 416,
+   "color": "1"
+  },
+  {
+   "id": "fin-g-pk",
+   "type": "group",
+   "label": "Paketler  packs/",
+   "x": 2920,
+   "y": 120,
+   "width": 400,
+   "height": 1604
+  },
+  {
+   "id": "fin-g-mem",
+   "type": "group",
+   "label": "Bellek (çekirdek, iki mod ortak)",
+   "x": 2500,
+   "y": 2020,
+   "width": 400,
+   "height": 740,
+   "color": "1"
+  },
+  {
+   "id": "fin-g-core",
+   "type": "group",
+   "label": "Çekirdek  orchestrator/asistan/core/",
+   "x": 2500,
+   "y": 860,
+   "width": 400,
+   "height": 1076
+  },
+  {
+   "id": "fin-g-cfg",
+   "type": "group",
+   "label": "Ayar: mod + persona + telafi",
+   "x": 2500,
+   "y": 120,
+   "width": 400,
+   "height": 656
+  },
+  {
+   "id": "fin-g-auto",
+   "type": "group",
+   "label": "Otonomi (companion tarafı)",
+   "x": 2080,
+   "y": 1924,
+   "width": 400,
+   "height": 656,
+   "color": "1"
+  },
+  {
+   "id": "fin-g-inf",
+   "type": "group",
+   "label": "Inference (model sunucusu)",
+   "x": 2080,
+   "y": 1100,
+   "width": 400,
+   "height": 740
+  },
+  {
+   "id": "fin-g-if",
+   "type": "group",
+   "label": "Arayüzler",
+   "x": 2080,
+   "y": 120,
+   "width": 400,
+   "height": 896
+  },
+  {
+   "id": "fin-cli",
+   "type": "text",
+   "text": "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
+   "x": 2110,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "fin-clip",
+   "type": "text",
+   "text": "**Kısayol istemcisi** `ask-clip.sh`\nclipboard -> soru. Uçtan uca denenmedi",
+   "x": 2110,
+   "y": 350,
+   "width": 340,
+   "height": 84,
+   "color": "2"
+  },
+  {
+   "id": "fin-shot",
+   "type": "text",
+   "text": "**Ekran görüntüsü + görsel model**\nertelendi; şimdilik ss atmak yeterli",
+   "x": 2110,
+   "y": 458,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-remote",
+   "type": "text",
+   "text": "**Uzaktan web arayüzü** (WireGuard)\nMac Studio'ya dışarıdan",
+   "x": 2110,
+   "y": 566,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-notify",
+   "type": "text",
+   "text": "**Bildirim**\notonom mesajlar (seyrek, kapatılabilir)",
+   "x": 2110,
+   "y": 674,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-discord",
+   "type": "text",
+   "text": "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted",
+   "x": 2110,
+   "y": 806,
+   "width": 340,
+   "height": 180,
+   "color": "1"
+  },
+  {
+   "id": "fin-llama",
+   "type": "text",
+   "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
+   "x": 2110,
+   "y": 1150,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "fin-testsrv",
+   "type": "text",
+   "text": "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp",
+   "x": 2110,
+   "y": 1330,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-mac",
+   "type": "text",
+   "text": "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX",
+   "x": 2110,
+   "y": 1462,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-abl",
+   "type": "text",
+   "text": "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür",
+   "x": 2110,
+   "y": 1570,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-kvsnap",
+   "type": "text",
+   "text": "**KV slot snapshot**\noturumlar arası (companion sohbeti, iç ses)\nhız optimizasyonu, süreklilik değil",
+   "x": 2110,
+   "y": 1678,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-loop",
+   "type": "text",
+   "text": "**Otonom döngü**\nuyku / hayal / araştırma / aktif\nharness zamanlayıcı + olaylarla çağırır",
+   "x": 2110,
+   "y": 1974,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-feed",
+   "type": "text",
+   "text": "**Taze besleme**\nseçtiğin RSS, blog, arXiv, changelog\n(untrusted)",
+   "x": 2110,
+   "y": 2130,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-limits",
+   "type": "text",
+   "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
+   "x": 2110,
+   "y": 2262,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-dream",
+   "type": "text",
+   "text": "**Hayal kurma / sleep-time compute**\nbellek düzenleme, olası soruları önceden düşünme\nokunabilir günlük, tekrar kontrolü",
+   "x": 2110,
+   "y": 2418,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-modes",
+   "type": "text",
+   "text": "**Modlar** `config.py`\nlock-in: temp 0.6, doğrulama açık, paket re\ncompanion: temp 1.0, paket yok\nweb iki modda açık",
+   "x": 2530,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "fin-persona",
+   "type": "text",
+   "text": "**Persona** (iki modda aynı)\n`config.PERSONA` şu an boş\nönce prompt, tutmazsa LoRA",
+   "x": 2530,
+   "y": 350,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
+   "id": "fin-profiles",
+   "type": "text",
+   "text": "**Telafiler** `config/profiles.toml`\nsmall (9B, hepsi açık) / large\n`--off X` ile ablation",
+   "x": 2530,
+   "y": 482,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "fin-router",
+   "type": "text",
+   "text": "**Router** (ihtiyaç ölçülürse)\nzorluk / alan sınıflandırma, effort seçimi\nşimdilik `!q/!d` yeterli",
+   "x": 2530,
+   "y": 614,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-agent",
+   "type": "text",
+   "text": "**agent.py**\nmesaj kurma (sabitler başta: cache)\naraç döngüsü\npaket kontrollerini çalıştırma\n<harness_check> düzeltme turu",
+   "x": 2530,
+   "y": 910,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "fin-packapi",
+   "type": "text",
+   "text": "**pack.py** paket arayüzü\nrules / tools / context / checks / verify",
+   "x": 2530,
+   "y": 1090,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "fin-ctools",
+   "type": "text",
+   "text": "**Çekirdek araçlar** `tools.py`\nrun_python (T0)\nweb_search, web_fetch (salt okunur)\nörnekteki adreslere gitmez",
+   "x": 2530,
+   "y": 1222,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "fin-sandbox",
+   "type": "text",
+   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok",
+   "x": 2530,
+   "y": 1378,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "fin-t2t3",
+   "type": "text",
+   "text": "**T2 container + ağ, T3 host shell**\nT3 her komut onaylı + snapshot\nsadece senin başlattığın oturumlarda",
+   "x": 2530,
+   "y": 1534,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-queue",
+   "type": "text",
+   "text": "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır",
+   "x": 2530,
+   "y": 1666,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-compress",
+   "type": "text",
+   "text": "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur",
+   "x": 2530,
+   "y": 1798,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-l1",
+   "type": "text",
+   "text": "**L1 ham kayıt -> L2 özet**\nsüre dolunca özet, ham silinir\nre oturumu: sadece tek satırlık not",
+   "x": 2530,
+   "y": 2070,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-l3",
+   "type": "text",
+   "text": "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**",
+   "x": 2530,
+   "y": 2202,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-scope",
+   "type": "text",
+   "text": "**Kapsam etiketleri**\nre, personal, sensitive, general, untrusted\nuntrusted L3'e yükselmez",
+   "x": 2530,
+   "y": 2310,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-retr",
+   "type": "text",
+   "text": "**Getirme**\nyakınlık + önem + benzerlik\ndinamik notlar sona (cache bozulmasın)",
+   "x": 2530,
+   "y": 2466,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-forget",
+   "type": "text",
+   "text": "**Kullanıcı kontrolleri**\nbelleği listele/düzenle, unut (KV, indeks,\neğitim verisi dahil)",
+   "x": 2530,
+   "y": 2598,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-re",
+   "type": "text",
+   "text": "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları",
+   "x": 2950,
+   "y": 170,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "fin-recontext",
+   "type": "text",
+   "text": "**RE context: ön analiz**\nasm -> emülatör, byte -> speakeasy,\nPE -> triyaj (her zaman; gösterim telafi)",
+   "x": 2950,
+   "y": 350,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "fin-rechecks",
+   "type": "text",
+   "text": "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol",
+   "x": 2950,
+   "y": 506,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "fin-reverify",
+   "type": "text",
+   "text": "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)",
+   "x": 2950,
+   "y": 638,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
+   "id": "fin-refpack",
+   "type": "text",
+   "text": "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok",
+   "x": 2950,
+   "y": 818,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
+   "id": "fin-pseudo",
+   "type": "text",
+   "text": "**Pseudocode sert kontrol**\nHex-Rays + defs.h -> gcc -> T0'da çalıştır",
+   "x": 2950,
+   "y": 950,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-sdk",
+   "type": "text",
+   "text": "**Gerçek Windows SDK** (xwin)\nmingw yeniden yazımının önüne",
+   "x": 2950,
+   "y": 1082,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-vmbridge",
+   "type": "text",
+   "text": "**VM köprüsü**\ngerçek Windows'ta küçük test (kaynak tier 1)",
+   "x": 2950,
+   "y": 1190,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-dev",
+   "type": "text",
+   "text": "**dev paketi** (örnek, ara sıra)\nderleyici, testler; doğrulayıcı = testler",
+   "x": 2950,
+   "y": 1322,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-p3d",
+   "type": "text",
+   "text": "**3D paketi** (sadece örnek)\nheadless Blender; mesh geçerli mi, ölçüler",
+   "x": 2950,
+   "y": 1454,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-skills",
+   "type": "text",
+   "text": "**Skill'ler** (paket içi talimat dokümanları)\nyumuşak; kontroller sert kalır",
+   "x": 2950,
+   "y": 1586,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-authors",
+   "type": "text",
+   "text": "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)",
+   "x": 2950,
+   "y": 1858,
+   "width": 340,
+   "height": 156,
+   "color": "1"
+  },
+  {
+   "id": "fin-gate",
+   "type": "text",
+   "text": "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz",
+   "x": 2950,
+   "y": 2038,
+   "width": 340,
+   "height": 156,
+   "color": "1"
+  },
+  {
+   "id": "fin-traj",
+   "type": "text",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü\nsanitized: false",
+   "x": 3370,
+   "y": 170,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
+   "id": "fin-sanit",
+   "type": "text",
+   "text": "**Temizleyici**\nIOC / örneğe özgü içerik silinir",
+   "x": 3370,
+   "y": 350,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-star",
+   "type": "text",
+   "text": "**STaR / RFT (LoRA)**\nlock-in'den: doğrulanmış araç kullanma becerisi\ndeterministik yargıç = byte'lar",
+   "x": 3370,
+   "y": 458,
+   "width": 340,
+   "height": 132,
+   "color": "1"
+  },
+  {
+   "id": "fin-dpo",
+   "type": "text",
+   "text": "**DPO (tarz, davranış)**\ncompanion'dan: açık geri bildirim çiftleri",
+   "x": 3370,
+   "y": 614,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-golden",
+   "type": "text",
+   "text": "**Golden set + rollback, replay**\nher eğitim öncesi/sonrası eval",
+   "x": 3370,
+   "y": 746,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-train",
+   "type": "text",
+   "text": "**Eğitim**\nkiralık GPU (kişisel veri yok) / MLX (yerel)",
+   "x": 3370,
+   "y": 854,
+   "width": 340,
+   "height": 108,
+   "color": "1"
+  },
+  {
+   "id": "fin-evdev",
+   "type": "text",
+   "text": "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang",
+   "x": 3370,
+   "y": 1126,
+   "width": 340,
+   "height": 108
+  },
+  {
+   "id": "fin-evheld",
+   "type": "text",
+   "text": "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz",
+   "x": 3370,
+   "y": 1258,
+   "width": 340,
+   "height": 84
+  },
+  {
+   "id": "fin-evman",
+   "type": "text",
+   "text": "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not",
+   "x": 3370,
+   "y": 1366,
+   "width": 340,
+   "height": 84,
+   "color": "2"
+  },
+  {
+   "id": "fin-evrun",
+   "type": "text",
+   "text": "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı",
+   "x": 3370,
+   "y": 1474,
+   "width": 340,
+   "height": 132,
+   "color": "2"
+  },
+  {
+   "id": "fin-evmore",
+   "type": "text",
+   "text": "**Eksik ölçümler**\naçıklama kalitesi, genel/companion soruları,\nTR/EN/JP karışık, tekrarlı koşu (gürültü)",
+   "x": 3370,
+   "y": 1630,
+   "width": 340,
+   "height": 156,
+   "color": "1"
+  },
+  {
+   "id": "fin-tests",
+   "type": "text",
+   "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
+   "x": 3370,
+   "y": 1810,
+   "width": 340,
+   "height": 84
+  },
+  {
+   "id": "fin-gpuw",
+   "type": "text",
+   "text": "**gpuwatch** VRAM ≥97°C durdurur",
+   "x": 3370,
+   "y": 2058,
+   "width": 340,
+   "height": 60
+  },
+  {
+   "id": "fin-searx",
+   "type": "text",
+   "text": "**SearXNG** yerel arama 127.0.0.1:8888",
+   "x": 3370,
+   "y": 2142,
+   "width": 340,
+   "height": 60
+  },
+  {
+   "id": "fin-vm",
+   "type": "text",
+   "text": "**Malware VM** snapshot + geri dön\n(Nyx host'ta gerçek malware yok)",
+   "x": 3370,
+   "y": 2226,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-disk",
+   "type": "text",
+   "text": "**Disk şifreleme** (FileVault vb.)\nhedef makinede",
+   "x": 3370,
+   "y": 2334,
+   "width": 340,
+   "height": 84,
+   "color": "1"
+  },
+  {
+   "id": "fin-title",
+   "type": "text",
+   "text": "# NİHAİ HÂL (tahmin) — kırmızılar eklenecek",
+   "x": 2080,
+   "y": 0,
+   "width": 760,
+   "height": 90
+  },
+  {
+   "id": "fin-legend",
+   "type": "text",
+   "text": "**Renkler**\n- çerçevesiz: var, çalışıyor\n- turuncu: var ama eksik / denenmedi\n- kırmızı: yok, nihai hâlde olacak (bağlandığı yere okla)",
+   "x": 2920,
+   "y": 0,
+   "width": 760,
+   "height": 110
+  }
+ ],
+ "edges": [
+  {
+   "id": "now-e0",
+   "fromNode": "now-cli",
+   "fromSide": "right",
+   "toNode": "now-agent",
+   "toSide": "left"
+  },
+  {
+   "id": "now-e1",
+   "fromNode": "now-clip",
+   "fromSide": "top",
+   "toNode": "now-cli",
+   "toSide": "bottom"
+  },
+  {
+   "id": "now-e6",
+   "fromNode": "now-modes",
+   "fromSide": "bottom",
+   "toNode": "now-agent",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e7",
+   "fromNode": "now-persona",
+   "fromSide": "bottom",
+   "toNode": "now-agent",
+   "toSide": "top",
+   "label": "prefix"
+  },
+  {
+   "id": "now-e8",
+   "fromNode": "now-profiles",
+   "fromSide": "bottom",
+   "toNode": "now-agent",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e10",
+   "fromNode": "now-agent",
+   "fromSide": "left",
+   "toNode": "now-llama",
+   "toSide": "right",
+   "label": "chat API"
+  },
+  {
+   "id": "now-e15",
+   "fromNode": "now-agent",
+   "fromSide": "bottom",
+   "toNode": "now-ctools",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e16",
+   "fromNode": "now-ctools",
+   "fromSide": "bottom",
+   "toNode": "now-sandbox",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e17",
+   "fromNode": "now-agent",
+   "fromSide": "bottom",
+   "toNode": "now-packapi",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e21",
+   "fromNode": "now-packapi",
+   "fromSide": "right",
+   "toNode": "now-re",
+   "toSide": "left"
+  },
+  {
+   "id": "now-e22",
+   "fromNode": "now-re",
+   "fromSide": "bottom",
+   "toNode": "now-recontext",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e23",
+   "fromNode": "now-re",
+   "fromSide": "bottom",
+   "toNode": "now-rechecks",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e24",
+   "fromNode": "now-re",
+   "fromSide": "bottom",
+   "toNode": "now-reverify",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e25",
+   "fromNode": "now-re",
+   "fromSide": "bottom",
+   "toNode": "now-refpack",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e44",
+   "fromNode": "now-agent",
+   "fromSide": "right",
+   "toNode": "now-traj",
+   "toSide": "left"
+  },
+  {
+   "id": "now-e52",
+   "fromNode": "now-evrun",
+   "fromSide": "left",
+   "toNode": "now-agent",
+   "toSide": "right",
+   "label": "ölçer"
+  },
+  {
+   "id": "now-e53",
+   "fromNode": "now-evdev",
+   "fromSide": "bottom",
+   "toNode": "now-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e54",
+   "fromNode": "now-evheld",
+   "fromSide": "bottom",
+   "toNode": "now-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e55",
+   "fromNode": "now-evman",
+   "fromSide": "bottom",
+   "toNode": "now-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e58",
+   "fromNode": "now-tests",
+   "fromSide": "left",
+   "toNode": "now-agent",
+   "toSide": "right"
+  },
+  {
+   "id": "now-e59",
+   "fromNode": "now-gpuw",
+   "fromSide": "left",
+   "toNode": "now-llama",
+   "toSide": "right"
+  },
+  {
+   "id": "now-e60",
+   "fromNode": "now-searx",
+   "fromSide": "left",
+   "toNode": "now-ctools",
+   "toSide": "right"
+  },
+  {
+   "id": "fin-e0",
+   "fromNode": "fin-cli",
+   "fromSide": "right",
+   "toNode": "fin-agent",
+   "toSide": "left"
+  },
+  {
+   "id": "fin-e1",
+   "fromNode": "fin-clip",
+   "fromSide": "top",
+   "toNode": "fin-cli",
+   "toSide": "bottom"
+  },
+  {
+   "id": "fin-e2",
+   "fromNode": "fin-shot",
+   "fromSide": "top",
+   "toNode": "fin-cli",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e3",
+   "fromNode": "fin-remote",
+   "fromSide": "right",
+   "toNode": "fin-agent",
+   "toSide": "left",
+   "color": "1"
+  },
+  {
+   "id": "fin-e4",
+   "fromNode": "fin-discord",
+   "fromSide": "right",
+   "toNode": "fin-agent",
+   "toSide": "left",
+   "label": "companion",
+   "color": "1"
+  },
+  {
+   "id": "fin-e5",
+   "fromNode": "fin-agent",
+   "fromSide": "left",
+   "toNode": "fin-notify",
+   "toSide": "right",
+   "color": "1"
+  },
+  {
+   "id": "fin-e6",
+   "fromNode": "fin-modes",
+   "fromSide": "bottom",
+   "toNode": "fin-agent",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e7",
+   "fromNode": "fin-persona",
+   "fromSide": "bottom",
+   "toNode": "fin-agent",
+   "toSide": "top",
+   "label": "prefix"
+  },
+  {
+   "id": "fin-e8",
+   "fromNode": "fin-profiles",
+   "fromSide": "bottom",
+   "toNode": "fin-agent",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e9",
+   "fromNode": "fin-router",
+   "fromSide": "bottom",
+   "toNode": "fin-agent",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e10",
+   "fromNode": "fin-agent",
+   "fromSide": "left",
+   "toNode": "fin-llama",
+   "toSide": "right",
+   "label": "chat API"
+  },
+  {
+   "id": "fin-e11",
+   "fromNode": "fin-llama",
+   "fromSide": "bottom",
+   "toNode": "fin-testsrv",
+   "toSide": "top",
+   "label": "model seçimi",
+   "color": "1"
+  },
+  {
+   "id": "fin-e12",
+   "fromNode": "fin-testsrv",
+   "fromSide": "bottom",
+   "toNode": "fin-mac",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e13",
+   "fromNode": "fin-abl",
+   "fromSide": "top",
+   "toNode": "fin-testsrv",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e14",
+   "fromNode": "fin-kvsnap",
+   "fromSide": "top",
+   "toNode": "fin-llama",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e15",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-ctools",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e16",
+   "fromNode": "fin-ctools",
+   "fromSide": "bottom",
+   "toNode": "fin-sandbox",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e17",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-packapi",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e18",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-t2t3",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e19",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-queue",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e20",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-compress",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e21",
+   "fromNode": "fin-packapi",
+   "fromSide": "right",
+   "toNode": "fin-re",
+   "toSide": "left"
+  },
+  {
+   "id": "fin-e22",
+   "fromNode": "fin-re",
+   "fromSide": "bottom",
+   "toNode": "fin-recontext",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e23",
+   "fromNode": "fin-re",
+   "fromSide": "bottom",
+   "toNode": "fin-rechecks",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e24",
+   "fromNode": "fin-re",
+   "fromSide": "bottom",
+   "toNode": "fin-reverify",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e25",
+   "fromNode": "fin-re",
+   "fromSide": "bottom",
+   "toNode": "fin-refpack",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e26",
+   "fromNode": "fin-rechecks",
+   "fromSide": "bottom",
+   "toNode": "fin-pseudo",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e27",
+   "fromNode": "fin-refpack",
+   "fromSide": "bottom",
+   "toNode": "fin-sdk",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e28",
+   "fromNode": "fin-reverify",
+   "fromSide": "bottom",
+   "toNode": "fin-vmbridge",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e29",
+   "fromNode": "fin-vmbridge",
+   "fromSide": "right",
+   "toNode": "fin-vm",
+   "toSide": "left",
+   "color": "1"
+  },
+  {
+   "id": "fin-e30",
+   "fromNode": "fin-packapi",
+   "fromSide": "right",
+   "toNode": "fin-dev",
+   "toSide": "left",
+   "color": "1"
+  },
+  {
+   "id": "fin-e31",
+   "fromNode": "fin-packapi",
+   "fromSide": "right",
+   "toNode": "fin-p3d",
+   "toSide": "left",
+   "color": "1"
+  },
+  {
+   "id": "fin-e32",
+   "fromNode": "fin-re",
+   "fromSide": "bottom",
+   "toNode": "fin-skills",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e33",
+   "fromNode": "fin-authors",
+   "fromSide": "bottom",
+   "toNode": "fin-gate",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e34",
+   "fromNode": "fin-gate",
+   "fromSide": "left",
+   "toNode": "fin-packapi",
+   "toSide": "right",
+   "label": "yeni paket",
+   "color": "1"
+  },
+  {
+   "id": "fin-e35",
+   "fromNode": "fin-agent",
+   "fromSide": "bottom",
+   "toNode": "fin-l1",
+   "toSide": "top",
+   "label": "getir / yaz",
+   "color": "1"
+  },
+  {
+   "id": "fin-e36",
+   "fromNode": "fin-l1",
+   "fromSide": "bottom",
+   "toNode": "fin-l3",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e37",
+   "fromNode": "fin-scope",
+   "fromSide": "bottom",
+   "toNode": "fin-retr",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e38",
+   "fromNode": "fin-retr",
+   "fromSide": "top",
+   "toNode": "fin-agent",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e39",
+   "fromNode": "fin-forget",
+   "fromSide": "top",
+   "toNode": "fin-l1",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e40",
+   "fromNode": "fin-loop",
+   "fromSide": "right",
+   "toNode": "fin-agent",
+   "toSide": "left",
+   "label": "zamanlayıcı",
+   "color": "1"
+  },
+  {
+   "id": "fin-e41",
+   "fromNode": "fin-feed",
+   "fromSide": "top",
+   "toNode": "fin-loop",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e42",
+   "fromNode": "fin-limits",
+   "fromSide": "top",
+   "toNode": "fin-loop",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e43",
+   "fromNode": "fin-dream",
+   "fromSide": "right",
+   "toNode": "fin-l1",
+   "toSide": "left",
+   "label": "düzenler",
+   "color": "1"
+  },
+  {
+   "id": "fin-e44",
+   "fromNode": "fin-agent",
+   "fromSide": "right",
+   "toNode": "fin-traj",
+   "toSide": "left"
+  },
+  {
+   "id": "fin-e45",
+   "fromNode": "fin-traj",
+   "fromSide": "bottom",
+   "toNode": "fin-sanit",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e46",
+   "fromNode": "fin-sanit",
+   "fromSide": "bottom",
+   "toNode": "fin-star",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e47",
+   "fromNode": "fin-traj",
+   "fromSide": "bottom",
+   "toNode": "fin-dpo",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e48",
+   "fromNode": "fin-star",
+   "fromSide": "bottom",
+   "toNode": "fin-train",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e49",
+   "fromNode": "fin-dpo",
+   "fromSide": "bottom",
+   "toNode": "fin-train",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e50",
+   "fromNode": "fin-golden",
+   "fromSide": "bottom",
+   "toNode": "fin-train",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e51",
+   "fromNode": "fin-train",
+   "fromSide": "left",
+   "toNode": "fin-llama",
+   "toSide": "right",
+   "label": "LoRA",
+   "color": "1"
+  },
+  {
+   "id": "fin-e52",
+   "fromNode": "fin-evrun",
+   "fromSide": "left",
+   "toNode": "fin-agent",
+   "toSide": "right",
+   "label": "ölçer"
+  },
+  {
+   "id": "fin-e53",
+   "fromNode": "fin-evdev",
+   "fromSide": "bottom",
+   "toNode": "fin-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e54",
+   "fromNode": "fin-evheld",
+   "fromSide": "bottom",
+   "toNode": "fin-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e55",
+   "fromNode": "fin-evman",
+   "fromSide": "bottom",
+   "toNode": "fin-evrun",
+   "toSide": "top"
+  },
+  {
+   "id": "fin-e56",
+   "fromNode": "fin-evmore",
+   "fromSide": "top",
+   "toNode": "fin-evrun",
+   "toSide": "bottom",
+   "color": "1"
+  },
+  {
+   "id": "fin-e57",
+   "fromNode": "fin-golden",
+   "fromSide": "bottom",
+   "toNode": "fin-evheld",
+   "toSide": "top",
+   "color": "1"
+  },
+  {
+   "id": "fin-e58",
+   "fromNode": "fin-tests",
+   "fromSide": "left",
+   "toNode": "fin-agent",
+   "toSide": "right"
+  },
+  {
+   "id": "fin-e59",
+   "fromNode": "fin-gpuw",
+   "fromSide": "left",
+   "toNode": "fin-llama",
+   "toSide": "right"
+  },
+  {
+   "id": "fin-e60",
+   "fromNode": "fin-searx",
+   "fromSide": "left",
+   "toNode": "fin-ctools",
+   "toSide": "right"
+  }
+ ]
+}
