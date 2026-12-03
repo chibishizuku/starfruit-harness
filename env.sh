@@ -4,3 +4,4 @@ export UV_CACHE_DIR=/data/llm/.uv-cache
 export UV_PYTHON_PREFERENCE=only-managed
 export PATH=/opt/cuda/bin:$PATH
 export NVCC_CCBIN=/usr/bin/g++
+export ASISTAN_SEARX=http://127.0.0.1:8888  # tools/searx.sh (llm-searx)
