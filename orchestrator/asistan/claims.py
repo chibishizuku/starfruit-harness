@@ -51,7 +51,7 @@ EXTRACT_PROMPT = """Extract the testable factual claims from the ANSWER below (m
 
 kind:
 - "computable": can be decided by running code on the inputs present in CONTEXT (byte values, arithmetic, XOR/decoding results, register values after instructions, disassembly of given bytes, array lengths, hashes). The value of a NAMED Windows constant/flag/struct offset is never computable: it is "reference", even if the answer derived it with arithmetic.
-- "reference": a fact about an API signature, parameter, struct field/offset, constant/flag value, or ATT&CK/capa technique that a header or rule file would state. Set ref_query to the single best symbol or keywords (e.g. "NtCreateSection", "PAGE_EXECUTE_READWRITE").
+- "reference": a fact about an API signature, parameter, struct field/offset, constant/flag value, x86 instruction semantics (what an instruction does to registers/flags, in general), or ATT&CK/capa technique that a header, the Intel manual or a rule file would state. For instruction semantics set ref_query to the mnemonic (e.g. "CWDE"). Set ref_query to the single best symbol or keywords (e.g. "NtCreateSection", "PAGE_EXECUTE_READWRITE").
 - "conceptual": intent, purpose, "this looks like X" interpretations.
 ref_query is "" unless kind is "reference".
 

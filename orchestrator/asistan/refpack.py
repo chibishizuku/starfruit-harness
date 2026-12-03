@@ -23,6 +23,7 @@ SRC = ROOT / "src"
 DB = ROOT / "refpack.sqlite"
 
 SOURCES = {
+    "sdm": (2, "Intel SDM komut referansı (2017 sürümü, x86doc HTML dönüşümü)"),
     "phnt": (3, "phnt (undocumented NTAPI, topluluk tarafından reverselenmiş)"),
     "mingw": (4, "mingw-w64 header (yeniden yazım, resmi Windows SDK değil)"),
     "capa": (0, "capa kuralı (teknik tespiti)"),
@@ -258,6 +259,25 @@ def _index_attack(db) -> int:
     return n
 
 
+def _index_sdm(db) -> int:
+    """Intel SDM cilt 2 (komut referansı), HJLebbink/x86doc HTML'inden. Her komut sayfası bir ya da birkaç parça."""
+    import html as _html
+    base = SRC / "x86doc" / "html"
+    n = 0
+    for f in sorted(base.glob("*.html")):
+        raw = f.read_text(errors="replace")
+        raw = re.sub(r"(?i)</(?:p|h\d|tr|li|pre|table)>|<br\s*/?>", "\n", raw)
+        raw = re.sub(r"(?i)</t[dh]>", " | ", raw)
+        text = _html.unescape(re.sub(r"<[^>]+>", "", raw))
+        text = "\n".join(l.strip() for l in text.splitlines() if l.strip())
+        mnems = [m for m in re.split(r"[_/]", f.stem) if m and m.isupper()]
+        syms = mnems
+        for k in range(0, len(text), MAX_CHUNK):
+            _add(db, "sdm", f"{f.stem}.html", 1 + k // MAX_CHUNK, syms, text[k:k + MAX_CHUNK])
+            n += 1
+    return n
+
+
 def build() -> None:
     tmp = DB.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
@@ -267,6 +287,7 @@ def build() -> None:
     counts = {"phnt": _index_headers(db, "phnt", phnt, sorted(phnt.glob("*.h")))}
     inc = SRC / "mingw-w64" / "mingw-w64-headers" / "include"
     counts["mingw"] = _index_headers(db, "mingw", inc, sorted(p for p in inc.rglob("*.h")))
+    counts["sdm"] = _index_sdm(db)
     counts["capa"] = _index_capa(db)
     counts["attack"] = _index_attack(db)
     db.execute("INSERT INTO docs_fts(rowid, symbols, body) SELECT id, symbols, body FROM docs")
@@ -302,8 +323,9 @@ def search(query: str, limit: int = 5, sources: list[str] | None = None) -> list
             "ORDER BY CASE WHEN d.tier = 0 THEN 9 ELSE d.tier END, length(d.body) DESC LIMIT ?",
             [q.lower(), *params_src, limit]).fetchall()
         for r in rows:
-            seen.add(r[6])
-            hits.append(_row_to_hit(r))
+            if r[6] not in seen:  # aynı parça birden çok sembolle eşleşebilir
+                seen.add(r[6])
+                hits.append(_row_to_hit(r))
     # 2) FTS
     if len(hits) < limit:
         terms = [t for t in re.findall(r"[\w.]+", q) if len(t) > 1]

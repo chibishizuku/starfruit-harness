@@ -38,7 +38,8 @@ TOOL_SPECS = [
         "function": {
             "name": "ref_search",
             "description": (
-                "Search the local reference pack: phnt (undocumented NTAPI headers), mingw-w64 Windows "
+                "Search the local reference pack: Intel SDM instruction reference (x86 instruction semantics: "
+                "query the mnemonic, e.g. CWDE, IMUL, ROL), phnt (undocumented NTAPI headers), mingw-w64 Windows "
                 "headers (rewrite, not the official SDK), capa rules, MITRE ATT&CK. Use for API "
                 "signatures, parameter order, struct layouts, flag/constant values, technique IDs. "
                 "Query with an exact symbol (NtCreateSection, PAGE_EXECUTE_READWRITE, _PEB, T1055.012) "
@@ -49,7 +50,7 @@ TOOL_SPECS = [
                 "properties": {
                     "query": {"type": "string"},
                     "sources": {"type": "array", "items": {"type": "string",
-                                                            "enum": ["phnt", "mingw", "capa", "attack"]}},
+                                                            "enum": ["sdm", "phnt", "mingw", "capa", "attack"]}},
                 },
                 "required": ["query"],
             },
