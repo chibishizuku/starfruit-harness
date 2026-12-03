@@ -198,6 +198,29 @@ def missing_symbols(text: str) -> list[str]:
     return out
 
 
+def defined_constants(text: str) -> dict[str, tuple[int, str]]:
+    """Metindeki sabit adları için referans paketindeki `#define` değeri (sembol -> (değer, atıf)). LLM'siz."""
+    from . import refpack
+    from .claims import DEFINE
+    out = {}
+    for sym in dict.fromkeys(SYMBOL.findall(text)):
+        for h in refpack.search(sym, limit=3, sources=["phnt", "mingw"]):
+            m = next((m for m in DEFINE.finditer(h.body) if m.group(1) == sym), None)
+            if m:
+                out[sym] = (int(m.group(2), 0), h.cite())
+                break
+    return out
+
+
+def const_conflicts(answer: str, consts: dict[str, tuple[int, str]]) -> list[tuple[str, int, int, str]]:
+    """Soru tek bir sabit hakkındaysa ve cevabın 'Sonuç:' değeri kaynaktaki #define'dan farklıysa."""
+    if len(consts) != 1:
+        return []
+    fv = final_value(answer)
+    (sym, (val, cite)), = consts.items()
+    return [(sym, fv, val, cite)] if fv is not None and fv != val else []
+
+
 def symbol_conflicts(answer: str, missing: list[str]) -> list[str]:
     """Bulunamayan bir sembol cevapta geçiyor ve cevap 'yok/bulunamadı' demiyorsa: muhtemelen uydurma."""
     if not missing or NOT_FOUND_TALK.search(answer):

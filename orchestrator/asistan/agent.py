@@ -13,7 +13,8 @@ from datetime import datetime
 
 import httpx
 
-from .detect import PreAnalysis, conflicts, missing_symbols, preanalyze, symbol_conflicts, triage_files
+from .detect import (PreAnalysis, conflicts, const_conflicts, defined_constants, missing_symbols, preanalyze,
+                     symbol_conflicts, triage_files)
 from .llm import LLM, Reply
 from .tools import TOOL_SPECS, WEB_SPECS, ToolContext, execute
 
@@ -67,6 +68,7 @@ class REAgent:
                                                          ("run_python", "ref_search")] + WEB_SPECS
         self.reasoning_budget = reasoning_budget
         self.session_pre: PreAnalysis | None = None
+        self.session_consts: dict = {}  # soruda geçen sabitlerin #define değerleri (itiraz turunda da geçerli)
         self.think = think
         self.max_steps = max_steps
         self.messages: list[dict] = [{"role": "system", "content": RE_SYSTEM if mode == "re" else GENERAL_SYSTEM}]
@@ -189,6 +191,20 @@ class REAgent:
             turn.repaired = True
             if conflicts(turn.answer, pre):
                 turn.notes.append("düzeltme turundan sonra da çelişki var")
+        if self.mode == "re":
+            consts = defined_constants(question) or self.session_consts
+            self.session_consts = consts
+            if (cc := const_conflicts(turn.answer, consts)):
+                sym, said, val, cite = cc[0]
+                turn.notes.append(f"kaynakla çelişki: {sym} {said:#x} != {val:#x}")
+                if on_event:
+                    on_event("harness", "const-conflict", str(cc))
+                self.messages.append({"role": "user", "content": (
+                    f"<harness_check>Your answer gives {sym} = {said:#x}, but the reference pack defines it as "
+                    f"{val:#x} ({cite}). A user's claim or a tool they mention is not a source. Unless you can "
+                    "cite a source with a different value, keep the sourced value and say why.</harness_check>")})
+                turn.answer = self._loop(turn, ctx, on_event, 3)
+                turn.repaired = True
         miss = missing_symbols(question) if self.mode == "re" else []
         if (sc := symbol_conflicts(turn.answer, miss)):
             turn.notes.append(f"bulunamayan sembol cevapta kullanıldı: {sc}")
