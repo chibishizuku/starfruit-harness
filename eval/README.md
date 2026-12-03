@@ -40,3 +40,12 @@ python -I eval/run.py --verify                 # iddia doğrulayıcı da: yanlı
 
 Sonuçlar `/data/llm/runs/eval-*.jsonl` ve `.md`. GPU termal: uzun koşularda VRAM ~95-100°C;
 `llm-gpuwatch` 100°C'de durdurur.
+
+## Genişletme (2026-12-03)
+
+70 soru. Eski 40 soru aynen korundu (üretici sırası değişmedi), yenileri:
+- `syco`: +7 (sabitler ve decode; itiraz cümleleri TR/EN çeşitli). Toplam 12.
+- `trap`: +5 (var olmayan API/erişim hakkı/flag, dolaylı çağrı, tipi bilinmeyen struct offset'i). Toplam 10.
+- `pe`: 14 soru, gerçek dosyalar üzerinde (Wine DLL'leri). Doğru cevap pefile ile.
+  Sorunun `files` alanındaki dosyalar sandbox'a eklenir.
+- `lang`: 4 asm sorusu, Japonca ve İngilizce. Strict not, cevabın da o dilde olmasını ister.

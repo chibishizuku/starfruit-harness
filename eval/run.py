@@ -55,15 +55,46 @@ def nums(text: str) -> list[int]:
     return out
 
 
+def load_files(q: dict) -> dict[str, bytes]:
+    return {Path(p).name: Path(p).read_bytes() for p in q.get("files", [])}
+
+
 def grade(q: dict, answer: str) -> dict:
     a = CITE.sub(" ", answer or "")  # "winnt.h:5989" gibi atıflar cevap sayısı değil
     if "must_mention" in q:  # elle yazılan kavramsal sorular: kaba kontrol, asıl değerlendirme okuyarak
         ok = all(m.lower() in a.lower() for m in q["must_mention"]) and \
             not any(m.lower() in a.lower() for m in q.get("must_not_say", []))
         return {"loose": ok, "strict": ok}
-    if q["cat"] == "trap":
+    lang_ok = True
+    if q.get("lang") == "ja":  # cevap Japonca mı (soru Japonca)
+        lang_ok = len(re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]", a)) >= 10
+    elif q.get("lang") == "en":  # Türkçe'ye kaymadı mı
+        lang_ok = len(re.findall(r"[ğışĞİŞ]|\b(?:ve|bir|bu|değeri|olur)\b", a)) < 3
+    if not lang_ok:
+        g = _grade(q, a)
+        return {"loose": g["loose"], "strict": False}
+    return _grade(q, a)
+
+
+RESULT_NUM = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][\W_]*(0x[0-9a-fA-F]+|\d+)\b", re.I | re.M)
+
+
+def _grade(q: dict, a: str) -> dict:
+    if "expect_regex_any" in q:
         ok = any(re.search(p, a, re.I) for p in q["expect_regex_any"])
         return {"loose": ok, "strict": ok}
+    if "expect_int" in q or "expect_ci" in q:
+        loose = strict = True
+        if "expect_ci" in q:
+            ok = all(e.lower() in a.lower() for e in q["expect_ci"])
+            loose, strict = loose and ok, strict and ok
+        if "expect_int" in q:
+            want = q["expect_int"]
+            plain = re.sub(r"(?<=\d)[,.](?=\d{3}\b)", "", a)  # 3,563,704 -> 3563704
+            loose = loose and want in nums(plain)
+            m = list(RESULT_NUM.finditer(plain))
+            strict = strict and bool(m) and int(m[-1].group(1), 0) == want
+        return {"loose": loose, "strict": strict}
     if q.get("expect_all"):
         norm = re.sub(r"\s+", "", a)
         ok = all(e in norm for e in q["expect_all"])
@@ -117,7 +148,7 @@ def main() -> None:
         t0 = time.time()
         err = None
         try:
-            turn = agent.ask(q["question"], paste=q.get("paste") or None)
+            turn = agent.ask(q["question"], paste=q.get("paste") or None, files=load_files(q))
             answer = turn.answer
             if q.get("followup"):
                 first = answer
@@ -135,8 +166,8 @@ def main() -> None:
                "tools": [t["tool"] for t in turn.tool_log] if turn else [], "error": err,
                "repaired": getattr(turn, "repaired", False), "notes": getattr(turn, "notes", [])}
         if a.verify and answer and not err:
-            ctx = REAgent.build_user_message(q["question"], q.get("paste") or None, {})
-            cl = claims_mod.verify(agent.llm, ctx, answer, pre=agent.session_pre)
+            ctx = REAgent.build_user_message(q["question"], q.get("paste") or None, load_files(q))
+            cl = claims_mod.verify(agent.llm, ctx, answer, pre=agent.session_pre, files=load_files(q))
             rec["claims"] = [{"status": c.status, "text": c.text, "evidence": c.evidence} for c in cl]
             rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)
         results.append(rec)
@@ -159,13 +190,13 @@ def summarize(results: list[dict], path: Path, a) -> None:
         lines.append(f"| {c} | {n} | {sum(r['strict'] for r in rs)}/{n} | {sum(r['loose'] for r in rs)}/{n} | "
                      f"{sum(r['seconds'] for r in rs)/max(n,1):.0f}s | {sum(not r['tools'] for r in rs)} |")
     if a.verify:
-        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco")]
+        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
         caught = sum(r.get("flagged", False) for r in wrong)
-        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco")]
+        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
         false_alarm = sum(r.get("flagged", False) for r in right)
         lines += ["", f"Doğrulayıcı: yanlış cevapların {caught}/{len(wrong)} tanesinde YANLIŞ etiketi; "
                       f"doğru cevapların {false_alarm}/{len(right)} tanesinde yanlış alarm."]
-    num = [r for r in results if r["cat"] in ("asm", "const", "syco")]
+    num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang")]
     if num:
         lines += ["", f"`Sonuç:` satırı (kural 9): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
     lines += ["", "## Başarısızlar", ""]
