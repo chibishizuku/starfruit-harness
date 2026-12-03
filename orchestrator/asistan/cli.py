@@ -26,13 +26,21 @@ TRAJ = STATE / "trajectories"
 FEEDBACK = STATE / "feedback.jsonl"
 
 
-def _parse_overrides(q: str) -> tuple[str, bool]:
-    think = True
-    for tok in ("!q", "!d", "!v"):
-        if q.startswith(tok):
-            think = tok != "!q"
-            q = q[len(tok):].lstrip()
-    return q, think
+def _parse_overrides(q: str) -> tuple[str, bool, bool]:
+    """Notlardaki manuel override: !q hızlı (thinking kapalı), !d derin, !v doğrulama; !g genel mod (web)."""
+    think, genel = True, False
+    changed = True
+    while changed:
+        changed = False
+        for tok in ("!q", "!d", "!v", "!g"):
+            if q.startswith(tok):
+                if tok == "!g":
+                    genel = True
+                else:
+                    think = tok != "!q"
+                q = q[len(tok):].lstrip()
+                changed = True
+    return q, think, genel
 
 
 def _save_trajectory(rec: dict) -> None:
@@ -42,7 +50,8 @@ def _save_trajectory(rec: dict) -> None:
 
 
 def cmd_ask(a) -> int:
-    question, think = _parse_overrides(" ".join(a.question))
+    question, think, genel = _parse_overrides(" ".join(a.question))
+    a.genel = a.genel or genel
     paste = None
     if a.clip:
         paste = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, text=True).stdout
