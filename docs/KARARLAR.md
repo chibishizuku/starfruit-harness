@@ -183,3 +183,6 @@ speakeasy aracı → genel mod + web.
   PoC'de 2-4 kuruldu. Eşik ve pencere hedef modelde eval'le.
 - Bellek birleştirme gece değil, gündüz boştayken (otonomi günde bir): gece çalışmasın diye.
 - Bulunan hata: aynı saniyede yazılan iki notta birleştirme eskisini tutuyordu (sıralamaya id eklendi).
+- Eval eksikleri (aynı gün): `--repeat N` (gürültü, kararsız sorular), `companion.jsonl` (12 soru), grader'a
+  `lang: tr`, `keep_terms`, `expect_url`; açıklama kalitesi elle okunur. Sorular Claude'un yazdığı; olgu olanlar
+  doğrulandı (ör. 1700000000 = 2023-11-14 22:13:20 UTC hesaplandı), web cevapları zamana bağlı.

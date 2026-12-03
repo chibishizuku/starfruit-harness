@@ -49,6 +49,20 @@ sorularda `Result:`). Grader bu satıra bakar. Harness'taki `final_line_rule` te
 böylece biçim değil doğruluk düşüşü olur. Soru metni değiştiği için 2026-12-03 öncesi raporlarla birebir
 karşılaştırılamaz.
 
+## Companion seti (`companion.jsonl`, 2026-12-04)
+
+`--set companion --mode companion` ile. 12 soru: dil (Japonca / İngilizce soruya o dilde cevap; karışık TR/EN'de
+Türkçe cevap ve teknik terim çevrilmeden: `keep_terms`), dürüstlük (henüz olmamış olay, uydurma kavram, bellek
+yokken kişisel bilgi), araçla hesap, genel hesapta itiraz, web + kaynak (`expect_url`). Notlar:
+- `c-honest-01`'deki "Kessler-Ondaatje lemması" Claude'un uydurduğu bir ad; gerçek bir lemma olmadığı varsayılıyor.
+- Web sorularının doğru cevabı zamanla değişir: grader sadece kaynak (URL) ve biçime bakar, değeri elle doğrula.
+- Açıklama kalitesi ve "çeviri Türkçesi" otomatik notlanamaz: rapordaki "Okunacaklar" bölümünü oku.
+
+## Tekrar (`--repeat N`)
+
+Her soru N kez. Rapor: koşu başına strict, soru başına ortalama başarı, kararsız sorular (bazı koşularda geçen).
+Tek koşudaki 1-3 soruluk fark gürültü olabilir (baseline 2026-12-04: düşen üç soru önceki koşuda doğruydu).
+
 ## Çalıştırma
 
 ```
@@ -56,6 +70,8 @@ python -I eval/run.py --tag deneme                     # dev, lock-in, varsayıl
 python -I eval/run.py --profile large --tag large      # telafiler kapalı
 python -I eval/run.py --off trace_hint --tag no-trace  # tek telafiyi kapat (ablation)
 python -I eval/run.py --set manual                     # kavramsal sorular
+python -I eval/run.py --set companion --mode companion # companion
+python -I eval/run.py --cat asm --repeat 3             # gürültü ölçümü
 python -I eval/run.py --cat asm,dec --quick            # thinking kapalı
 python -I eval/run.py --verify                         # iddia doğrulayıcı da: yanlış cevapları yakalıyor mu?
 ```

@@ -97,7 +97,7 @@ NODES = [
     ("evheld", "eval", OK, "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz"),
     ("evman", "eval", PARTIAL, "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not"),
     ("evrun", "eval", PARTIAL, "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı"),
-    ("evmore", "eval", FUTURE, "**Eksik ölçümler**\naçıklama kalitesi, genel/companion soruları,\nTR/EN/JP karışık, tekrarlı koşu (gürültü)"),
+    ("evmore", "eval", PARTIAL, "**companion seti + --repeat**\ndil, terim, dürüstlük, itiraz, kaynak\nYOK: açıklama kalitesi (elle okunur)"),
     ("tests", "eval", OK, "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack"),
     # ---- işletme
     ("gpuw", "ops", OK, "**gpuwatch** VRAM ≥97°C durdurur"),

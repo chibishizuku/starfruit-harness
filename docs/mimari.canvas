@@ -5,7 +5,7 @@
    "type": "group",
    "label": "İşletme / güvenlik",
    "x": 1260,
-   "y": 1300,
+   "y": 1432,
    "width": 400,
    "height": 224
   },
@@ -16,7 +16,7 @@
    "x": 1260,
    "y": 548,
    "width": 400,
-   "height": 668
+   "height": 800
   },
   {
    "id": "now-g-learn",
@@ -430,11 +430,21 @@
    "color": "2"
   },
   {
+   "id": "now-evmore",
+   "type": "text",
+   "text": "**companion seti + --repeat**\ndil, terim, dürüstlük, itiraz, kaynak\nYOK: açıklama kalitesi (elle okunur)",
+   "x": 1290,
+   "y": 1102,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
    "id": "now-tests",
    "type": "text",
    "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
    "x": 1290,
-   "y": 1102,
+   "y": 1234,
    "width": 340,
    "height": 84
   },
@@ -443,7 +453,7 @@
    "type": "text",
    "text": "**gpuwatch** VRAM ≥97°C durdurur",
    "x": 1290,
-   "y": 1350,
+   "y": 1482,
    "width": 340,
    "height": 60
   },
@@ -452,7 +462,7 @@
    "type": "text",
    "text": "**SearXNG** yerel arama 127.0.0.1:8888",
    "x": 1290,
-   "y": 1434,
+   "y": 1566,
    "width": 340,
    "height": 60
   },
@@ -479,7 +489,7 @@
    "type": "group",
    "label": "İşletme / güvenlik",
    "x": 3340,
-   "y": 2008,
+   "y": 1960,
    "width": 400,
    "height": 440
   },
@@ -490,7 +500,7 @@
    "x": 3340,
    "y": 1076,
    "width": 400,
-   "height": 848
+   "height": 800
   },
   {
    "id": "fin-g-learn",
@@ -1106,19 +1116,19 @@
   {
    "id": "fin-evmore",
    "type": "text",
-   "text": "**Eksik ölçümler**\naçıklama kalitesi, genel/companion soruları,\nTR/EN/JP karışık, tekrarlı koşu (gürültü)",
+   "text": "**companion seti + --repeat**\ndil, terim, dürüstlük, itiraz, kaynak\nYOK: açıklama kalitesi (elle okunur)",
    "x": 3370,
    "y": 1630,
    "width": 340,
-   "height": 156,
-   "color": "1"
+   "height": 108,
+   "color": "2"
   },
   {
    "id": "fin-tests",
    "type": "text",
    "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
    "x": 3370,
-   "y": 1810,
+   "y": 1762,
    "width": 340,
    "height": 84
   },
@@ -1127,7 +1137,7 @@
    "type": "text",
    "text": "**gpuwatch** VRAM ≥97°C durdurur",
    "x": 3370,
-   "y": 2058,
+   "y": 2010,
    "width": 340,
    "height": 60
   },
@@ -1136,7 +1146,7 @@
    "type": "text",
    "text": "**SearXNG** yerel arama 127.0.0.1:8888",
    "x": 3370,
-   "y": 2142,
+   "y": 2094,
    "width": 340,
    "height": 60
   },
@@ -1145,7 +1155,7 @@
    "type": "text",
    "text": "**Malware VM** snapshot + geri dön\n(Nyx host'ta gerçek malware yok)",
    "x": 3370,
-   "y": 2226,
+   "y": 2178,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -1155,7 +1165,7 @@
    "type": "text",
    "text": "**Disk şifreleme** (FileVault vb.)\nhedef makinede",
    "x": 3370,
-   "y": 2334,
+   "y": 2286,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -1416,6 +1426,13 @@
    "fromSide": "bottom",
    "toNode": "now-evrun",
    "toSide": "top"
+  },
+  {
+   "id": "now-e57",
+   "fromNode": "now-evmore",
+   "fromSide": "top",
+   "toNode": "now-evrun",
+   "toSide": "bottom"
   },
   {
    "id": "now-e59",
@@ -1876,8 +1893,7 @@
    "fromNode": "fin-evmore",
    "fromSide": "top",
    "toNode": "fin-evrun",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e58",

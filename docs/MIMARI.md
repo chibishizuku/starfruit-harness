@@ -243,6 +243,8 @@ refpack, örnek adresi engeli. Büyük modeller de kafadan hex'te yanılır; bun
   tohum, yeni tuzaklar; hiç bakılmadı), `manual.jsonl` = kavramsal (10 soru).
 - Biçim isteği (`Sonuç: <değer>` satırı) eval'in kendisinde, soru metnine `run.py` ekliyor. Grader harness'ın
   `final_line_rule` telafisine bağlı değil.
+- `companion.jsonl` (12): dil, terim korunması, dürüstlük, itiraz, web + kaynak. `--repeat N` gürültüyü ve
+  kararsız soruları ölçer. Açıklama kalitesi rapordaki "Okunacaklar"da elle okunur.
 - Rapor başında set, mod ve profil yazar. Ayrıntı: `eval/README.md`.
 
 ## Eval'den çıkan ders

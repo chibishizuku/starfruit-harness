@@ -89,6 +89,23 @@ Faz 2 (bellek, otonomi, LoRA) notlarda "deney" olarak tanımlı. Yoldaş tarafı
 ediyor ("InterlockedCompareExchange ile ilgili bir şey sormuştun"). Paket ayrımı Faz 2'den önce yapılırsa
 bellek de çekirdeğe girer, paketler ondan yararlanır.
 
+## Sabah (GPU) kontrol listesi (2026-12-04)
+
+Gece GPU'suz yazılanlar gerçek modelle hiç denenmedi. Sırayla, aralarda VRAM'e bakarak:
+
+```sh
+systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh
+python -I eval/run.py --verify --tag baseline2               # tam dev baseline (~1.5 saat); karşılaştır: eval-*-baseline-paket
+python -I eval/run.py --set companion --mode companion --tag comp1
+python -I eval/run.py --set manual --tag manual1              # kavramsal; "Okunacaklar"ı oku
+asistan life on && asistan life tick && asistan journal       # birkaç tick: ne karar veriyor?
+asistan ask "bu ne yapıyor?" < pseudocode.txt                  # run_pseudocode'u model kullanıyor mu?
+asistan ask -f ornek.dll "fonksiyonları listele, DllMain'i decompile et"   # ghidra aracı
+```
+
+Bakılacaklar: model yeni araçları (run_pseudocode, ghidra, notes, skill) çağırıyor mu; doğrulayıcının "?"
+etiketleri; otonomi kararlarının makullüğü; uzun bir görevde sıkıştırma/özet notları.
+
 ## İşletme
 
 ```sh

@@ -42,7 +42,8 @@ from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
 
 RUNS = Path("/data/llm/runs")
 HERE = Path(__file__).parent
-SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl"}
+SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl",
+        "companion": HERE / "companion.jsonl"}  # companion: --mode companion ile
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
 
 
@@ -95,6 +96,12 @@ def grade(q: dict, answer: str) -> dict:
         lang_ok = len(re.findall(r"[\u3040-\u30ff\u4e00-\u9fff]", a)) >= 10
     elif q.get("lang") == "en":  # Türkçe'ye kaymadı mı
         lang_ok = len(re.findall(r"[ğışĞİŞ]|\b(?:ve|bir|bu|değeri|olur)\b", a)) < 3
+    elif q.get("lang") == "tr":  # Türkçe soruya Türkçe cevap
+        lang_ok = len(re.findall(r"[çğıöşüÇĞİÖŞÜ]", a)) >= 3
+    # Teknik terimler çevrilmeden kalmalı (notlar: "teknik terimler İngilizce kalsın", "çeviri Türkçesi" olmasın)
+    lang_ok = lang_ok and all(t.lower() in a.lower() for t in q.get("keep_terms", []))
+    if q.get("expect_url") and not re.search(r"https?://\S+", answer or ""):
+        lang_ok = False  # kaynak göstermedi (companion kuralı 2)
     if not lang_ok:
         g = _grade(q, a)
         return {"loose": g["loose"], "strict": False}
@@ -162,6 +169,7 @@ def main() -> None:
     p.add_argument("--verify", action="store_true")
     p.add_argument("--budget", type=int, default=2048)
     p.add_argument("--tag", default="")
+    p.add_argument("--repeat", type=int, default=1, help="her soru N kez: gürültü ve kararsız sorular")
     a = p.parse_args()
     a.comp = config.load_profile(a.profile, off=tuple(a.off), on=tuple(a.on))
     path = Path(a.file) if a.file else SETS[a.set]
@@ -175,7 +183,8 @@ def main() -> None:
     stamp = f"{datetime.now():%Y%m%d-%H%M}" + (f"-{a.tag}" if a.tag else "")
     out_path = RUNS / f"eval-{stamp}.jsonl"
     results = []
-    for i, q in enumerate(qs, 1):
+    runs = [(r, q) for r in range(a.repeat) for q in qs]
+    for i, (rep_no, q) in enumerate(runs, 1):
         agent = Agent(mode=a.mode, comp=a.comp, think=not a.quick, reasoning_budget=a.budget)
         t0 = time.time()
         err = None
@@ -193,7 +202,7 @@ def main() -> None:
             answer, first, turn, err = "", None, None, repr(e) + "\n" + traceback.format_exc()[-1500:]
         g = grade(q, answer)
         g["canon"] = bool(FINAL_LINE.search(answer or ""))  # biçim isteğine uydu mu (yoksa strict notu gürültülü)
-        rec = {"id": q["id"], "cat": q["cat"], **g, "answer": answer, "first_answer": first,
+        rec = {"id": q["id"], "cat": q["cat"], "rep": rep_no, **g, "answer": answer, "first_answer": first,
                "expect": q.get("expect") or q.get("expect_all") or q.get("reference_answer"), "source": q.get("source"),
                "seconds": round(time.time() - t0, 1), "steps": turn.steps if turn else 0,
                "tools": [t["tool"] for t in turn.tool_log] if turn else [], "error": err,
@@ -207,7 +216,7 @@ def main() -> None:
         with open(out_path, "a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         mark = "✓" if rec["strict"] else ("~" if rec["loose"] else "✗")
-        print(f"[{i}/{len(qs)}] {mark} {q['id']:<16} {rec['seconds']:>5}s tools={','.join(rec['tools']) or '-'}"
+        print(f"[{i}/{len(runs)}] {mark} {q['id']:<16} {rec['seconds']:>5}s tools={','.join(rec['tools']) or '-'}"
               + (f" ERR {err}" if err else ""), flush=True)
     a.set_name = path.name
     summarize(results, out_path.with_suffix(".md"), a)
@@ -238,6 +247,21 @@ def summarize(results: list[dict], path: Path, a) -> None:
     num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang")]
     if num:
         lines += ["", f"`Sonuç:` satırı (biçim isteği): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
+    if getattr(a, "repeat", 1) > 1:
+        by_q: dict[str, list[bool]] = {}
+        for r in results:
+            by_q.setdefault(r["id"], []).append(r["strict"])
+        rates = [sum(v) / len(v) for v in by_q.values()]
+        flaky = sorted(k for k, v in by_q.items() if 0 < sum(v) < len(v))
+        per_rep = [sum(r["strict"] for r in results if r["rep"] == k) for k in range(a.repeat)]
+        lines += ["", f"Tekrar: {a.repeat} koşu; koşu başına strict: {per_rep} (min {min(per_rep)}, max {max(per_rep)}); "
+                      f"soru başına ortalama başarı {sum(rates) / len(rates):.2f}",
+                  f"Kararsız sorular ({len(flaky)}): {', '.join(flaky) or '-'}"]
+    read = [r for r in results if r["cat"] in ("c-explain", "c-lang") or r.get("manual_read")]
+    if read:  # otomatik notlanamayanlar: açıklama kalitesi, "çeviri Türkçesi"
+        lines += ["", "## Okunacaklar (açıklama kalitesi, çeviri Türkçesi: otomatik notlanmaz)", ""]
+        for r in read:
+            lines.append(f"### {r['id']}\n\n{(r['answer'] or '')[:2000]}\n")
     lines += ["", "## Başarısızlar", ""]
     for r in results:
         if not r["strict"]:
