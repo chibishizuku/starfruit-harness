@@ -11,6 +11,7 @@
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
   asistan life on|off|status|tick     otonom döngü (companion); asistan sus 3h; asistan journal [--inbox]
+  asistan skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
   asistan sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
 """
 from __future__ import annotations
@@ -190,6 +191,34 @@ def cmd_journal(a) -> int:
     return 0
 
 
+def cmd_skill(a) -> int:
+    from .core import skills
+    if a.action == "list":
+        from .core.agent import Agent
+        ag = Agent(mode="lockin", packs=None, comp=config.load_profile(), llm=object())
+        for s in sorted(ag.skills.values(), key=lambda s: s.name):
+            print(f"{s.name:<28} {s.description}  ({s.path})")
+        return 0
+    if a.action == "drafts":
+        for p in sorted(skills.drafts_dir().glob("*.md")) if skills.drafts_dir().exists() else []:
+            s = skills.parse(p)
+            print(f"{p.stem:<28} {s.description if s else '(geçersiz: name/description satırı yok)'}")
+        return 0
+    if not a.name:
+        print("hangi taslak? asistan skill approve AD", file=sys.stderr)
+        return 2
+    src = skills.drafts_dir() / f"{a.name}.md"
+    if not src.exists():
+        print(f"taslak yok: {src}", file=sys.stderr)
+        return 2
+    print(src.read_text())
+    if input("\nBu skill onaylansın mı? Model bunu her ilgili görevde talimat olarak okuyacak. [e/H] ").strip().lower() != "e":
+        print("onaylanmadı")
+        return 1
+    print(f"onaylandı: {skills.approve(a.name)}")
+    return 0
+
+
 def cmd_sanitize(a) -> int:
     from .core.sanitize import sanitize_dir
     scopes = tuple(a.scope or ["re"])
@@ -245,6 +274,10 @@ def main() -> None:
     s.add_argument("-d", "--days", type=int, default=1)
     s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajlar da")
     s.set_defaults(fn=cmd_journal)
+    s = sub.add_parser("skill", help="skill'ler: list / drafts / approve AD")
+    s.add_argument("action", choices=["list", "drafts", "approve"])
+    s.add_argument("name", nargs="?")
+    s.set_defaults(fn=cmd_skill)
     s = sub.add_parser("sanitize", help="trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)")
     s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
     s.set_defaults(fn=cmd_sanitize)

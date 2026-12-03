@@ -141,6 +141,17 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
    hash'leri atılır; asm ve akıl yürütme kalır. Sadece scope=re; kişisel kapsamlar hiç işlenmez (kiralık GPU'ya
    gitmez). Kodlanmış IOC'leri tanımaz: ihracat öncesi gözden geçirme şart. `mem forget` temiz kopyayı da siler. `asistan fb <id> good|bad "not"` açık geri bildirim.
 
+## Skill kütüphanesi (`core/skills.py`)
+
+Skill = prosedür dokümanı (`name:`, `description:` + içerik). System prompt'a sadece dizin girer (sıralı, sabit:
+prefix cache bozulmaz); içerik `skill` aracıyla gerektiğinde gelir. Yetenek eklemez, yol gösterir; doğruluğu sert
+kontroller belirler.
+
+- Paketle gelen: `packs/re/skills/` (unknown-pe-triage, api-hash-resolution, decode-routine). Olgu değil prosedür.
+- Onaylı: `state/skills/`. Modelin taslakları kendi home'unda `skills-draft/`; `asistan skill approve AD` içeriği
+  gösterip onay ister. Onaysız taslak yüklenmez (örnekten gelen injection kalıcı talimat olamaz).
+- Notlardaki "araç öğrenme: dene (shell) -> beceri notu yaz (taslak) -> doğrula -> kütüphaneye ekle (onay)".
+
 ## Bellek v0 (`core/memory.py`, `state/memory.sqlite`)
 
 Çekirdekte, iki mod ortak. CLI'de açık (`--no-memory` ile kapanır), eval'de kapalı (her soru temiz başlar).

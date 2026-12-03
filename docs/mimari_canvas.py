@@ -81,9 +81,9 @@ NODES = [
     ("vmbridge", "pk", FUTURE, "**VM köprüsü**\ngerçek Windows'ta küçük test (kaynak tier 1)"),
     ("dev", "pk", FUTURE, "**dev paketi** (örnek, ara sıra)\nderleyici, testler; doğrulayıcı = testler"),
     ("p3d", "pk", FUTURE, "**3D paketi** (sadece örnek)\nheadless Blender; mesh geçerli mi, ölçüler"),
-    ("skills", "pk", FUTURE, "**Skill'ler** (paket içi talimat dokümanları)\nyumuşak; kontroller sert kalır"),
+    ("skills", "pk", OK, "**Skill kütüphanesi** `core/skills.py`\ndizin prompt'ta, içerik `skill` aracıyla\nRE: 3 prosedür; model taslağı onaysız yüklenmez"),
     # ---- paket yazım hattı
-    ("authors", "pkb", FUTURE, "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)"),
+    ("authors", "pkb", PARTIAL, "**Kim yazar**\nsen / Claude Code (geliştirirken) /\nlokal model: shell'de dener, skills-draft yazar\n(skill hattı var; paket kodu hattı yok)"),
     ("gate", "pkb", FUTURE, "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz"),
     # ---- kayıt + öğrenme
     ("traj", "learn", OK, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü"),

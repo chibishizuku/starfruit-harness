@@ -28,13 +28,22 @@
    "height": 344
   },
   {
+   "id": "now-g-pkb",
+   "type": "group",
+   "label": "Paket yazım hattı",
+   "x": 840,
+   "y": 1448,
+   "width": 400,
+   "height": 260
+  },
+  {
    "id": "now-g-pk",
    "type": "group",
    "label": "Paketler  packs/",
    "x": 840,
    "y": 120,
    "width": 400,
-   "height": 1064
+   "height": 1244
   },
   {
    "id": "now-g-mem",
@@ -336,6 +345,25 @@
    "height": 132
   },
   {
+   "id": "now-skills",
+   "type": "text",
+   "text": "**Skill kütüphanesi** `core/skills.py`\ndizin prompt'ta, içerik `skill` aracıyla\nRE: 3 prosedür; model taslağı onaysız yüklenmez",
+   "x": 870,
+   "y": 1178,
+   "width": 340,
+   "height": 156
+  },
+  {
+   "id": "now-authors",
+   "type": "text",
+   "text": "**Kim yazar**\nsen / Claude Code (geliştirirken) /\nlokal model: shell'de dener, skills-draft yazar\n(skill hattı var; paket kodu hattı yok)",
+   "x": 870,
+   "y": 1498,
+   "width": 340,
+   "height": 180,
+   "color": "2"
+  },
+  {
    "id": "now-traj",
    "type": "text",
    "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
@@ -469,10 +497,9 @@
    "type": "group",
    "label": "Paket yazım hattı",
    "x": 2920,
-   "y": 1904,
+   "y": 1952,
    "width": 400,
-   "height": 416,
-   "color": "1"
+   "height": 440
   },
   {
    "id": "fin-g-pk",
@@ -481,7 +508,7 @@
    "x": 2920,
    "y": 120,
    "width": 400,
-   "height": 1700
+   "height": 1748
   },
   {
    "id": "fin-g-mem",
@@ -945,29 +972,28 @@
   {
    "id": "fin-skills",
    "type": "text",
-   "text": "**Skill'ler** (paket içi talimat dokümanları)\nyumuşak; kontroller sert kalır",
+   "text": "**Skill kütüphanesi** `core/skills.py`\ndizin prompt'ta, içerik `skill` aracıyla\nRE: 3 prosedür; model taslağı onaysız yüklenmez",
    "x": 2950,
    "y": 1682,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 156
   },
   {
    "id": "fin-authors",
    "type": "text",
-   "text": "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)",
+   "text": "**Kim yazar**\nsen / Claude Code (geliştirirken) /\nlokal model: shell'de dener, skills-draft yazar\n(skill hattı var; paket kodu hattı yok)",
    "x": 2950,
-   "y": 1954,
+   "y": 2002,
    "width": 340,
-   "height": 156,
-   "color": "1"
+   "height": 180,
+   "color": "2"
   },
   {
    "id": "fin-gate",
    "type": "text",
    "text": "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz",
    "x": 2950,
-   "y": 2134,
+   "y": 2206,
    "width": 340,
    "height": 156,
    "color": "1"
@@ -1265,6 +1291,13 @@
    "fromNode": "now-rechecks",
    "fromSide": "bottom",
    "toNode": "now-pseudo",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e33",
+   "fromNode": "now-re",
+   "fromSide": "bottom",
+   "toNode": "now-skills",
    "toSide": "top"
   },
   {
@@ -1646,8 +1679,7 @@
    "fromNode": "fin-re",
    "fromSide": "bottom",
    "toNode": "fin-skills",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e34",

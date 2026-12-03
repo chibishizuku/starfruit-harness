@@ -169,3 +169,9 @@ speakeasy aracı → genel mod + web.
 - Eval decode örnekleri (dec-00/03/07) aynen derlemeyle doğru çözüldü.
 - Persona: Yuzuru ayrı bir chat'te kendi mesajlarından karakter çıkaracak; bait/trolleme
   anlama Discord'la birlikte sonra.
+
+## 2026-12-04 gece: skill kütüphanesi
+
+- Claude'un skill yaklaşımı + notlardaki beceri kütüphanesi: dizin prompt'ta, içerik araçla. Paket skill'leri
+  repo'da; modelin taslakları (`agent-home/skills-draft`) Yuzuru `asistan skill approve` demeden yüklenmez.
+- İlk üç RE skill'ini Claude yazdı (prosedür, olgu değil): bilinmeyen PE triyajı, API hash çözümü, decode rutini.

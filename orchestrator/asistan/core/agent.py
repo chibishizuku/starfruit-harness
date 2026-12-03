@@ -23,6 +23,7 @@ from .. import config
 from .llm import LLM, Reply
 from .memory import Memory
 from .pack import Pack, load as load_pack
+from . import skills as skills_mod
 from .tools import SHELL, WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, run_python_tool
 
 
@@ -82,10 +83,14 @@ class Agent:
         for p in self.packs:
             tools += p.tools()
         tools += [WEB_SEARCH, WEB_FETCH, SHELL]
+        self.skills = skills_mod.load([d for p in self.packs if (d := p.skills_dir())])
+        if self.skills:
+            tools.append(skills_mod.tool(self.skills))
         self.tools = {t.name: t for t in tools}
         self.helpers = {k: v for p in self.packs for k, v in p.sandbox_helpers().items()}
 
-        system = "\n\n".join(s for s in [config.PERSONA, self.mode.system, *(p.system_rules() for p in self.packs)] if s)
+        system = "\n\n".join(s for s in [config.PERSONA, self.mode.system, *(p.system_rules() for p in self.packs),
+                                          skills_mod.index(self.skills)] if s)
         self.messages: list[dict] = [{"role": "system", "content": system}]
         self.last_user_message = ""
         self.last_paste = ""  # takip sorusunda (ör. itiraz) araçlar önceki yapıştırmayı görsün

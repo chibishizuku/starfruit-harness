@@ -46,6 +46,12 @@ class Pack:
         """run_python açıklamasına eklenecek: sandbox'ta hazır olan kütüphaneler / yardımcılar."""
         return ""
 
+    def skills_dir(self) -> Path | None:
+        """Paketle gelen skill'ler (packs/<ad>/skills/*.md). Varsayılan: paket klasöründeki `skills/`."""
+        import sys
+        d = Path(sys.modules[type(self).__module__].__file__).parent / "skills"
+        return d if d.exists() else None
+
     def sandbox_helpers(self) -> dict[str, Path]:
         """Sandbox'a konup import edilebilen yardımcı modüller (ad -> dosya)."""
         return {}
