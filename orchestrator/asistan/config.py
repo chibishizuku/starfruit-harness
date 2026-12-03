@@ -85,6 +85,7 @@ class Compensations:
     unknown_symbol_notice: bool = False
     raw_tool_call_catch: bool = False
     empty_answer_retry: bool = False
+    repetition_guard: bool = False
     answer_language_hint: bool = False
     final_line_rule: bool = False
     profile: str = field(default="", compare=False)

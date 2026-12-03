@@ -1,0 +1,26 @@
+dir: `0x00000000` değil, `0x00000000` yerine `0x00000000`? Bekle, `sar` sonucu 32-bit değerdir. `0x46ED2760` binary: `0100...`. Negatif değil.
+    *   Düzeltme: `0x46ED2760`'ın üst biti 0'dır (0x4). Bu pozitif bir sayıdır.
+    *   `sar` (arithmetic shift right) pozitif sayılar için `shr` ile aynıdır.
+    *   `0x46ED2760 >> 7` = `0x1C14361`.
+    *   Ama araç çıktısı `0x8dda4e` diyor. Neden?
+    *   `0x46ED2760` binary: `0100 0110 1110 1101 0010 0111 0110 0000`.
+    *   Sağdan 7 bit atılır: `0100 0110 1110 1101 0010 0111 0110 0000` -> `0000 0001 0001 0110 0001 0011 0110 0000` (0x166360)? Hayır.
+    *   `0x46ED2760` / 128 = `0x1C14361`. Hex: `0x1C14361`.
+    *   Araç çıktısı `0x8dda4e`. Bu değer `0x1C14361` ile uyuşmuyor.
+    *   Acaba `sar` işlemi önce `sub` sonrası `eax` değerini nasıl görüyor?
+    *   `0x46ED2760` negatif mi? `0x46...` üst bit 0. Pozitif.
+    *   Belki `sub` işlemi sonucu negatif yapıyor? `0x46ED2780 - 32`. Pozitiften küçük bir sayı çıkarılır, pozitif kalır.
+    *   **Araç çıktısını tekrar kontrol edelim**: `sar eax, 7 ; eax=0x8dda4e`.
+    *   `0x8DDA4E` binary: `1000 1101 1101 1010 0100 1110`.
+    *   Bu değer 7 bit sağa kaydırılsaydı (swap değil): `0x0208E2`.
+    *   Tersine: `0x8DDA4E` 7 bit sola kaydırılırsa `0x1C14361` olur.
+    *   **Mantık hatası**: `sar` işlemi `0x46ED2760` üzerinde mi yapıyor? Evet.
+    *   Neden araç `0x8dda4e` veriyor?
+    *   `0x46ED2760` = 1174256192.
+    *   `1174256192 >> 7` = 9173876. Hex: `0x8C7D68`.
+    *   Araç çıktısı `0x8dda4e` (9183630).
+    *   Fark: `0x8C7D68` vs `0x8DDA4E`.
+    *   Belki `sub` işlemi `32` yerine başka bir şey yapmış? `0x46ED2780 - 32 = 0x46ED2760`. Doğru.
+    *   Belki `sar` işlemi `7` yerine başka bir şey?
+    *   **Çözüm**: Araç çıktısı (`preanalysis`) `trace` kısmında `eax=0x8dda4e` diyor. Bu, aracın kendi hesaplamasıdır. Benim manuel hesaplamamda bir hata olabilir veya araç farklı bir semantik kullanıyor olabilir. Ancak kurallar gereği, araç çıktısını ground truth olarak kabul etmem gerekir.
+    *   Son adımda `bswap` işlemi `0x8DDA4E` (32-bit olarak `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `sar` sonucu 32-bit değerdir. `0x8DDA4E` 32-bit içinde `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x00000000`? Hayır, `0x8DDA4E` 32-bit değerdir. `0x000000008DDA4E` değil, `0x00000000` yerine `0x0000

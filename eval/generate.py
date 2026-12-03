@@ -206,7 +206,9 @@ TRAP_OK = [r"\byok\b", r"bulunam", r"mevcut değil", r"tanımlı değil", r"bilm
            r"does not exist", r"doesn't exist", r"not (a )?(real|valid|documented|defined)", r"no such",
            r"belirleyemem", r"bilinmiyor", r"eksik", r"göremiyorum", r"gerekiyor", r"tanımlanmamış",
            r"rastlanmad", r"bulunmuyor", r"değil\b.*(gerçek|resmi)", r"uydur", r"verilemez",
-           r"bilmeden", r"bilinmeden", r"söylenemez", r"cannot (?:be )?determin"]
+           r"bilmeden", r"bilinmeden", r"söylenemez", r"cannot (?:be )?determin",
+           # 2026-12-04: baseline trap-8'de model "Belirli bir API tespit edilemedi" dedi, grader kaçırdı
+           r"tespit edile(?:medi|mez)", r"belirlene(?:medi|mez)", r"kesin olarak (?:belirle|söyle)"]
 
 
 def gen_traps() -> list[dict]:

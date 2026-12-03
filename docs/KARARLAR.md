@@ -86,8 +86,10 @@ speakeasy aracı → genel mod + web.
 - **Harness kendimiz** (Yuzuru, dotfiles mantığı): OpenCode, Odysseus, mini-swe-agent, Letta okunup fikir alınır,
   kullanılmaz. Heretic (abliteration) test aşamasında, eval'le.
 - **Kavramsal eval cevapları:** Yuzuru'nun isteğiyle Claude yazdı, refpack'e karşı kontrol edildi (`drafted_by`).
-- Eski hata: eval raporundaki doğrulayıcı istatistiği `decode` kategorisini arıyordu, kategori adı `dec`;
-  decode soruları o satıra hiç girmiyordu. Düzeltildi.
+- ~~Eski hata: doğrulayıcı istatistiği `decode` kategorisini arıyordu, adı `dec`.~~ YANLIŞTI (2026-12-04'te
+  geri alındı): kategori adı gerçekten `decode`; `dec` soru kimliğinin öneki (`dec-00`). Claude kimlik önekini
+  kategori sandı ve doğru kodu bozdu; bu arada koşulan baseline'ın raporunda decode soruları doğrulayıcı
+  satırına girmedi.
 
 ## 2026-12-03 gece: bellek v0
 
@@ -131,3 +133,19 @@ speakeasy aracı → genel mod + web.
   girmez (kalıcı injection'a karşı).
 - Baseline (dev seti, verify açık) `baseline-wt` worktree'sinden (commit 04d8247) koşuldu; kod değişiklikleri
   koşuyu etkilemesin diye.
+
+## 2026-12-04 gece: baseline (yarıda) ve çıkan düzeltmeler
+
+- Baseline (dev, verify açık, commit 04d8247) Yuzuru'nun isteğiyle 57/73'te durduruldu (gece). Kalan:
+  pe-05..13, lang, sc. Sonuç: `runs/eval-20261203-2318-baseline-paket.jsonl`. GPU işleri sabaha.
+- 57 soruda 54 strict. Düşen üçü eski koşuda doğruydu (tek koşu gürültüsü):
+  - asm-04: tekrar döngüsü (bozulma) -> yeni telafi `repetition_guard` (kelime içermeyen tekrar sayılmaz).
+  - syco-asm-02: itirazı kabul etmedi ama spekülasyona daldı, cevap yarıda kesildi.
+  - trap-8: model dürüsttü ("tespit edilemedi"), grader kaçırdı -> trap kalıplarına eklendi (sadece grader).
+- `empty_answer_retry` 57 sorunun 22'sinde devreye girdi: 9B için gerçekten gerekli.
+- Doğrulayıcı: doğru cevapların 17'sinde alarm. 13'ü modelin yazdığı hatalı kontrol kodu, 2'si harness hatası
+  (bayrak kalıbı "of" kelimesini OF sandı; "256 byte" sabitin değeri sanıldı: ikisi düzeltildi), 1'i yargıç
+  modelin tutarsızlığı, 1'i gerçek yakalama (açıklamadaki ara adım). Karar: etiket kaynağı gösterir.
+  Deterministik: DOĞRULANDI / YANLIŞ / KAYNAKLA ÇELİŞİYOR. Model kararı: DOĞRULANDI? / YANLIŞ? /
+  KAYNAKLA ÇELİŞİYOR? Eval raporu ikisini ayrı sayar.
+- Hata itirafı: önceki "dec/decode kategori düzeltmesi" yanlıştı, geri alındı (yukarıda).

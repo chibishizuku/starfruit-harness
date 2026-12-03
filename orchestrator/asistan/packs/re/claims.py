@@ -21,6 +21,11 @@ from ...core.llm import LLM
 LABELS = {
     "verified": "DOĞRULANDI (çalıştırıldı)",
     "refuted": "YANLIŞ (çalıştırma sonucu tutmuyor)",
+    # Kontrol kodunu cevabı yazan model yazdı: PASS/FAIL'i de yanılabilir (baseline 2026-12-04: doğru
+    # cevaplardaki "YANLIŞ"ların çoğu hatalı kontrol kodundan). Deterministik olanlardan ayrı gösterilir.
+    "verified_model": "DOĞRULANDI? (modelin yazdığı kontrol kodu)",
+    "refuted_model": "YANLIŞ? (modelin yazdığı kontrol kodu; kod da hatalı olabilir)",
+    "contradicted_model": "KAYNAKLA ÇELİŞİYOR? (yargıç model; kaynağı kendin oku)",
     "sourced": "KAYNAKLI",
     "contradicted": "KAYNAKLA ÇELİŞİYOR",
     "guess": "TAHMİN",
@@ -123,6 +128,7 @@ def _looks_like_real_check(code: str) -> bool:
 
 
 DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)\s+\(?\s*(0x[0-9A-Fa-f]+|\d+)[uUlL]*\s*\)?\s*(?:/[/*].*)?$", re.M)
+UNIT_NUM = re.compile(r"%\s*\d+|\b\d+\s*(?:-\s*)?(?:bytes?|bits?|bayt|kb|mb|gb|%|kez|times|x)\b", re.I)
 CLAIM_NUM = re.compile(r"(?<![\w.:])(0x[0-9A-Fa-f]+|\d{2,})(?!\w)(?!\.\d)")
 
 
@@ -135,7 +141,9 @@ def _numeric_check(text: str, query: str, hits) -> "Claim | None":
             if m.group(1) != sym:
                 continue
             true_val = int(m.group(2), 0)
-            nums = [int(n, 0) for n in CLAIM_NUM.findall(text.replace(sym, ""))]
+            # "256 byte alignment", "%67", "32-bit" değer iddiası değil (const-05: 256 hizalama 0x900000 sanıldı)
+            plain = UNIT_NUM.sub(" ", text.replace(sym, ""))
+            nums = [int(n, 0) for n in CLAIM_NUM.findall(plain)]
             if not nums:
                 return None
             if all(n == true_val for n in nums):
@@ -173,7 +181,8 @@ def _reg_value(state: dict[str, int], reg: str) -> int | None:
     return None
 
 
-FLAG_CLAIM = re.compile(r"\b([CZSOP]F)\b[^.\n]{0,25}?(?:=\s*|\bis\s+|\bflag(?:\s+value)?\s+is\s+|:\s*)(?:([01])\b|(set|clear|cleared))", re.I)
+# Bayrak adı büyük harfle (?-i): "The value of the Carry Flag (CF)" cümlesindeki "of" OF bayrağı sanılıyordu.
+FLAG_CLAIM = re.compile(r"\b((?-i:[CZSOP]F))\b[^.\n]{0,25}?(?:=\s*|\bis\s+|\bflag(?:\s+value)?\s+is\s+|:\s*)(?:([01])\b|(set|clear|cleared))", re.I)
 
 
 PREFIXES = {"LOCK", "REP", "REPE", "REPZ", "REPNE", "REPNZ"}
@@ -275,9 +284,9 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             verdicts = [l.strip() for l in res.stdout.splitlines() if l.strip().startswith(("PASS", "FAIL"))]
             first = verdicts[-1] if verdicts else ""
             if res.exit_code == 0 and first.startswith("PASS"):
-                out.append(Claim(text, kind, "verified", "sandbox: PASS"))
+                out.append(Claim(text, kind, "verified_model", "sandbox: PASS"))
             elif res.exit_code == 0 and first.startswith("FAIL"):
-                out.append(Claim(text, kind, "refuted", "sandbox: " + res.stdout.strip()[:300]))
+                out.append(Claim(text, kind, "refuted_model", "sandbox: " + res.stdout.strip()[:300]))
             else:
                 out.append(Claim(text, kind, "check_error", (res.stderr or res.stdout).strip()[-300:]))
         elif kind == "reference" and c.get("ref_query"):
@@ -306,7 +315,8 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             if j["verdict"] == "supported":
                 out.append(Claim(text, kind, "sourced", f"{cite}: {j['why']}"))
             elif j["verdict"] == "contradicted":
-                out.append(Claim(text, kind, "contradicted", f"{cite}: {j['why']}"))
+                # Yargıç da model: baseline'da "kaynak açıkça söylüyor" yazıp "çelişiyor" dediği oldu (asm-03).
+                out.append(Claim(text, kind, "contradicted_model", f"{cite}: {j['why']}"))
             else:
                 out.append(Claim(text, kind, "guess", "kaynak bulunamadı/desteklemiyor"))
         else:

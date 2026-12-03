@@ -201,7 +201,8 @@ def main() -> None:
         if a.verify and answer and not err:
             cl = [c for _, items in agent.verify(answer, load_files(q)) for c in items]
             rec["claims"] = [{"status": c.status, "text": c.text, "evidence": c.evidence} for c in cl]
-            rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)
+            rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)  # deterministik (emülatör, kaynak)
+            rec["flagged_model"] = any(c.status in ("refuted_model", "contradicted_model") for c in cl)  # model kararı
         results.append(rec)
         with open(out_path, "a") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -224,12 +225,16 @@ def summarize(results: list[dict], path: Path, a) -> None:
         lines.append(f"| {c} | {n} | {sum(r['strict'] for r in rs)}/{n} | {sum(r['loose'] for r in rs)}/{n} | "
                      f"{sum(r['seconds'] for r in rs)/max(n,1):.0f}s | {sum(not r['tools'] for r in rs)} |")
     if a.verify:
-        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "dec", "const", "syco", "pe", "lang")]
+        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
         caught = sum(r.get("flagged", False) for r in wrong)
-        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "dec", "const", "syco", "pe", "lang")]
+        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
         false_alarm = sum(r.get("flagged", False) for r in right)
-        lines += ["", f"Doğrulayıcı: yanlış cevapların {caught}/{len(wrong)} tanesinde YANLIŞ etiketi; "
-                      f"doğru cevapların {false_alarm}/{len(right)} tanesinde yanlış alarm."]
+        caught_m = sum(r.get("flagged_model", False) for r in wrong)
+        false_m = sum(r.get("flagged_model", False) for r in right)
+        lines += ["", f"Doğrulayıcı (deterministik: emülatör, kaynak): yanlış cevapların {caught}/{len(wrong)} tanesinde "
+                      f"YANLIŞ; doğru cevapların {false_alarm}/{len(right)} tanesinde alarm (ara adım hatası da olabilir).",
+                  f"Doğrulayıcı (modelin kontrol kodu): yanlışların {caught_m}/{len(wrong)}, doğruların {false_m}/{len(right)} "
+                  "tanesinde YANLIŞ?."]
     num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang")]
     if num:
         lines += ["", f"`Sonuç:` satırı (biçim isteği): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]

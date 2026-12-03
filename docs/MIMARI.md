@@ -128,6 +128,9 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
      SDM'de tanımlı bir komut geçiyorsa (önekler hariç; önce `backtick` içi) o komutun SDM sayfası başa konur:
      modelin sorgusu "lock cmpxchg" önek yüzünden alakasız mingw header'larına gidiyordu.
    - kavramsal: TAHMİN.
+   - Etiket kararın kaynağını gösterir: emülatör izi ve `#define` karşılaştırması deterministik (DOĞRULANDI,
+     YANLIŞ, KAYNAKLA ÇELİŞİYOR); modelin yazdığı kontrol kodu ya da yargıç model `?` ile (DOĞRULANDI?, YANLIŞ?,
+     KAYNAKLA ÇELİŞİYOR?). Baseline'da doğru cevaplardaki alarmların çoğu modelin hatalı kontrol kodundandı.
 6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`: eğitime girmeden önce
    IOC temizliği şart. `asistan fb <id> good|bad "not"` açık geri bildirim.
 

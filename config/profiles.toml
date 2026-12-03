@@ -32,7 +32,12 @@ unknown_symbol_notice = true
 raw_tool_call_catch = true
 
 # Cevap düşüncenin içinde kalıp içerik boş gelirse thinking kapalı bir kez daha istenir.
+# Baseline 2026-12-04: 57 sorunun 22'sinde devreye girdi.
 empty_answer_retry = true
+
+# Cevapta aynı uzun parça art arda tekrar ediyorsa (bozulma döngüsü) kesilir, kısa son cevap istenir.
+# Hata: baseline asm-04'te "Hayır, 0x8DDA4E 32-bit değerdir..." token sınırına kadar tekrarlandı.
+repetition_guard = true
 
 # Sorunun dili harness'ta tespit edilip mesaja eklenir.
 # Hata: Türkçe prompt kalıpları Japonca/İngilizce soruda bile Türkçe cevaba çekiyordu (lang 1/4).
@@ -49,5 +54,6 @@ trace_hint = false
 unknown_symbol_notice = false
 raw_tool_call_catch = false
 empty_answer_retry = false
+repetition_guard = false
 answer_language_hint = false
 final_line_rule = false

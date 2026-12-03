@@ -40,6 +40,16 @@ class Turn:
     recalled: list[int] = field(default_factory=list)  # getirilen bellek kayıtları
 
 
+def repetition_loop(text: str, min_len: int = 30, times: int = 4) -> int | None:
+    """Metinde aynı (en az `min_len` karakterlik) parça art arda `times` kez tekrar ediyorsa döngünün başladığı
+    yer. Telafi `repetition_guard` (küçük modelin bozulma döngüsü)."""
+    for m in re.finditer(r"(.{%d,400}?)\1{%d,}" % (min_len, times - 1), text, re.S):
+        # Kelime içermeyen tekrar (hexdump "00 00 00 ...", tablo çizgisi) meşru çıktı olabilir: sayılmaz.
+        if len(re.findall(r"[^\W\d_]{3,}", m.group(1))) >= 2:
+            return m.start()
+    return None
+
+
 TR_HINT = re.compile(r"[çğıöşüÇĞİÖŞÜ]|(?i:\b(?:ne|bu|mı|mi|mu|nedir|nasıl|neden|hangi|var|yok|olur|ver|değil)\b)")  # re.I tamamına değil: ı/İ ~ i eşleşmesin
 
 
@@ -168,6 +178,18 @@ class Agent:
                 continue
             if not rep.tool_calls:
                 content = rep.content.strip()
+                if self.comp.repetition_guard and content and (cut := repetition_loop(content)) is not None:
+                    turn.notes.append("tekrar döngüsü: kesildi, kısa son cevap istendi")
+                    self.messages.append({"role": "assistant", "content": content[:cut].rstrip()})
+                    retry = self._fallback_chat(turn, "Your last answer started repeating itself and was cut. Do "
+                                                "not repeat anything. Give a short final answer from the tool "
+                                                "results above, in the language of the user's question.")
+                    if retry and repetition_loop(retry) is None:
+                        self.messages.append({"role": "assistant", "content": retry})
+                        return retry
+                    content = content[:cut].rstrip() + "\n\n(cevap tekrar döngüsüne girdi ve kesildi)"
+                    self.messages[-1]["content"] = content
+                    return content
                 if not content and self.comp.empty_answer_retry:
                     content = self._fallback_chat(turn, "Write your final answer now, based on the tool results "
                                                   "above, in the language of the user's question.")

@@ -238,3 +238,44 @@ def test_shell_home_persists_and_is_isolated(tmp_path, monkeypatch):
     assert "Documents" not in out  # kullanıcının home'u görünmez
     out = execute(a.tools, "shell", json.dumps({"command": "python -c \"import socket; socket.create_connection(('1.1.1.1', 53), 3)\" 2>&1 | tail -1"}), ToolContext())
     assert "Network is unreachable" in out or "Errno" in out  # ağ yok
+
+
+# ---------------------------------------------------------------- doğrulayıcı: baseline'da görülen yanlış alarmlar
+
+def test_flag_claim_ignores_english_of():
+    from asistan.packs.re.claims import FLAG_CLAIM
+    m = FLAG_CLAIM.search("The value of the Carry Flag (CF) is 0.")
+    assert m and m.group(1) == "CF"
+
+
+def test_numeric_check_ignores_unit_numbers():
+    from asistan.packs.re import refpack
+    from asistan.packs.re.claims import _numeric_check
+    hits = refpack.search("IMAGE_SCN_ALIGN_256BYTES", limit=3)
+    assert _numeric_check("IMAGE_SCN_ALIGN_256BYTES specifies 256 byte alignment", "IMAGE_SCN_ALIGN_256BYTES", hits) is None
+    c = _numeric_check("IMAGE_SCN_ALIGN_256BYTES is 0x00900000", "IMAGE_SCN_ALIGN_256BYTES", hits)
+    assert c is not None and c.status == "sourced"
+
+
+# ---------------------------------------------------------------- tekrar döngüsü (baseline asm-04) ve trap-8 grader
+
+def test_repetition_loop_detects_real_degeneration():
+    from asistan.core.agent import repetition_loop
+    loop = (Path(__file__).parent / "data_asm04_loop.txt").read_text()
+    assert repetition_loop(loop) is not None
+    assert repetition_loop("memory: " + "00 00 00 00 00 00 00 00 " * 20) is None  # hexdump meşru
+    assert repetition_loop("EAX önce 5, sonra 8 olur; shl ile 0x10 olur.\n\nSonuç: 0x10") is None
+
+
+def test_repetition_guard_cuts_and_retries():
+    loop = "EAX değeri: " + "Hayır, 0x8DDA4E 32-bit değerdir, 0x000000008DDA4E değil. " * 8
+    turn = Agent("lockin", comp=SMALL, llm=FakeLLM(loop, "Sonuç: 0x4eda8d00")).ask("EAX?")
+    assert turn.answer == "Sonuç: 0x4eda8d00" and any("tekrar döngüsü" in n for n in turn.notes)
+    turn = Agent("lockin", comp=LARGE, llm=FakeLLM(loop)).ask("EAX?")
+    assert turn.answer == loop.strip()  # telafi kapalı
+
+
+def test_trap8_honest_answer_now_passes():
+    import run
+    q = next(json.loads(l) for l in open(REPO / "eval" / "auto.jsonl") if json.loads(l)["id"] == "trap-8")
+    assert run.grade(q, (Path(__file__).parent / "data_trap8_answer.txt").read_text())["strict"]

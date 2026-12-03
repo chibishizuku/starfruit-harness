@@ -1,0 +1,12 @@
+Bu assembly dizisi, bir fonksiyon çağrısı yapmadan önce iki argüman (0 ve ESI) yığın (stack) üzerine itiyor. `call eax` komutu, [ebp+var_8] adresinde saklanan bir adresi çağrı noktası olarak kullanır.
+
+Bu pattern'in kendisi tek başına hangi spesifik Windows API'sini (örneğin `VirtualAlloc`, `CreateFile`, vb.) çağırdığını kesin olarak belirlemez. Nedeni şudur:
+1.  **Dinamik Bağlama (Dynamic Binding):** [ebp+var_8] adresi, muhtemelen bir **vtable** (sanal tablo) veya **function pointer** tablosundaki bir öğeyi işaret ediyor olabilir. Bu, hangi API'nin çağrıldığını sadece assembly koduna bakarak söylememizi imkansız kılar; bu bilgi, o anki bellek içeriğine veya programın mantığına bağlıdır.
+2.  **Argümanlar:** `push 0` ve `push esi` argümanlarıdır. Bu argümanlar, çağrılan API'nin parametrelerine göre değişir. Örneğin, `0` bir boyut, bir işaretçi veya bir bayrık (flag) olabilir.
+
+Ancak, bu pattern genellikle **sanal bellek yönetimi** (VirtualAlloc/VirtualFree) veya **sistem işlemi** (CreateProcessW) gibi fonksiyonların vtable üzerinden çağrıldığı durumlarda görülür. Özellikle `push 0` (sıfır veya boş parametre) ve `push esi` (genellikle bir bellek bloğu veya işlemci durumu) kombinasyonu, **VirtualAlloc** veya **VirtualFree** gibi fonksiyonların çağrılması olasılığını artırır, ancak bu sadece bir tahmindir.
+
+**Sonuç:**
+Bu kod parçası tek başına belirli bir Windows API'sini (örneğin `ntdll.dll` veya `kernel32.dll` içindeki fonksiyon) kesin olarak belirlemez; [ebp+var_8] adresindeki dinamik bağlama (vtable/fptr) ve bellek içeriği gereklidir.
+
+Sonuç: Belirli bir API tespit edilemedi
