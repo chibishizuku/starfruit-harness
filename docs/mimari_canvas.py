@@ -76,7 +76,7 @@ NODES = [
     ("rechecks", "pk", OK, "**RE sert kontroller**\nemülatör çelişkisi, sabit #define,\nvar olmayan sembol"),
     ("reverify", "pk", PARTIAL, "**İddia doğrulayıcı** `claims.py`\nDOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN\nkontrol kodunu aynı model yazıyor\n(korelasyonlu hata)"),
     ("refpack", "pk", PARTIAL, "**T1 refpack** (SQLite FTS5)\nIntel SDM 2017, phnt, mingw-w64,\ncapa, ATT&CK. Gerçek SDK yok"),
-    ("pseudo", "pk", FUTURE, "**Pseudocode sert kontrol**\nHex-Rays + defs.h -> gcc -> T0'da çalıştır"),
+    ("pseudo", "pk", OK, "**Pseudocode sert kontrol** `run_pseudocode`\nyapıştırılan AYNEN gcc + defs.h\nSonuç çıktıda yoksa düzeltme turu"),
     ("sdk", "pk", FUTURE, "**Gerçek Windows SDK** (xwin)\nmingw yeniden yazımının önüne"),
     ("vmbridge", "pk", FUTURE, "**VM köprüsü**\ngerçek Windows'ta küçük test (kaynak tier 1)"),
     ("dev", "pk", FUTURE, "**dev paketi** (örnek, ara sıra)\nderleyici, testler; doğrulayıcı = testler"),

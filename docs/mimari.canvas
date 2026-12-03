@@ -34,7 +34,7 @@
    "x": 840,
    "y": 120,
    "width": 400,
-   "height": 908
+   "height": 1064
   },
   {
    "id": "now-g-mem",
@@ -327,6 +327,15 @@
    "color": "2"
   },
   {
+   "id": "now-pseudo",
+   "type": "text",
+   "text": "**Pseudocode sert kontrol** `run_pseudocode`\nyapıştırılan AYNEN gcc + defs.h\nSonuç çıktıda yoksa düzeltme turu",
+   "x": 870,
+   "y": 1022,
+   "width": 340,
+   "height": 132
+  },
+  {
    "id": "now-traj",
    "type": "text",
    "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
@@ -460,7 +469,7 @@
    "type": "group",
    "label": "Paket yazım hattı",
    "x": 2920,
-   "y": 1880,
+   "y": 1904,
    "width": 400,
    "height": 416,
    "color": "1"
@@ -472,7 +481,7 @@
    "x": 2920,
    "y": 120,
    "width": 400,
-   "height": 1676
+   "height": 1700
   },
   {
    "id": "fin-g-mem",
@@ -887,19 +896,18 @@
   {
    "id": "fin-pseudo",
    "type": "text",
-   "text": "**Pseudocode sert kontrol**\nHex-Rays + defs.h -> gcc -> T0'da çalıştır",
+   "text": "**Pseudocode sert kontrol** `run_pseudocode`\nyapıştırılan AYNEN gcc + defs.h\nSonuç çıktıda yoksa düzeltme turu",
    "x": 2950,
    "y": 1022,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 132
   },
   {
    "id": "fin-sdk",
    "type": "text",
    "text": "**Gerçek Windows SDK** (xwin)\nmingw yeniden yazımının önüne",
    "x": 2950,
-   "y": 1154,
+   "y": 1178,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -909,7 +917,7 @@
    "type": "text",
    "text": "**VM köprüsü**\ngerçek Windows'ta küçük test (kaynak tier 1)",
    "x": 2950,
-   "y": 1262,
+   "y": 1286,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -919,7 +927,7 @@
    "type": "text",
    "text": "**dev paketi** (örnek, ara sıra)\nderleyici, testler; doğrulayıcı = testler",
    "x": 2950,
-   "y": 1394,
+   "y": 1418,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -929,7 +937,7 @@
    "type": "text",
    "text": "**3D paketi** (sadece örnek)\nheadless Blender; mesh geçerli mi, ölçüler",
    "x": 2950,
-   "y": 1526,
+   "y": 1550,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -939,7 +947,7 @@
    "type": "text",
    "text": "**Skill'ler** (paket içi talimat dokümanları)\nyumuşak; kontroller sert kalır",
    "x": 2950,
-   "y": 1658,
+   "y": 1682,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -949,7 +957,7 @@
    "type": "text",
    "text": "**Kim yazar**\nsen (elle) / Claude Code (geliştirirken) /\nlokal model taslak (skill notu, T0'da dener)",
    "x": 2950,
-   "y": 1930,
+   "y": 1954,
    "width": 340,
    "height": 156,
    "color": "1"
@@ -959,7 +967,7 @@
    "type": "text",
    "text": "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz",
    "x": 2950,
-   "y": 2110,
+   "y": 2134,
    "width": 340,
    "height": 156,
    "color": "1"
@@ -1250,6 +1258,13 @@
    "fromNode": "now-re",
    "fromSide": "bottom",
    "toNode": "now-refpack",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e27",
+   "fromNode": "now-rechecks",
+   "fromSide": "bottom",
+   "toNode": "now-pseudo",
    "toSide": "top"
   },
   {
@@ -1584,8 +1599,7 @@
    "fromNode": "fin-rechecks",
    "fromSide": "bottom",
    "toNode": "fin-pseudo",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e28",

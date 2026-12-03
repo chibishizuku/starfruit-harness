@@ -71,6 +71,7 @@ tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
 | ghidra | RE, T0 | fonksiyon listesi, decompile (analiz önbellekli; `asistan scan` önceden yapar) |
 | radare2 | RE, T0 | hızlı disasm, xref, string/section/import sorguları |
 | dotnet_inspect | RE, T0 | .NET: referanslar, P/Invoke, tipler/metotlar, #US string'ler, kaynaklar |
+| run_pseudocode | RE, T0 | yapıştırılan C / Hex-Rays pseudocode'u AYNEN gcc ile derler (`defs.h`); model sadece girdileri ve yazdırmayı ekler |
 
 Her analiz aracının çıktısı `coverage:` satırıyla biter (REA'dan): tam / kısmi / hiç ve neyin görülmediği.
 Amaç: "bulunamadı" ile "bakılmadı" karışmasın (capa zaman aşımı = "yetenek yok" değil; speakeasy sadece çalışan
@@ -121,6 +122,9 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
      değerin hangi komuttan sonraki ara değer olduğunu da söyler (syco 548 sn -> 216 sn).
    - sabit çelişkisi: cevabın değeri kaynaktaki `#define`'la tutmuyor (int olarak, kodda karşılaştırılır).
    - bilinmeyen sembol: refpack'te olmayan bir sembol cevapta varmış gibi anlatılıyor.
+   - pseudocode çelişkisi: cevabın `Sonuç:` değeri, yapıştırılan rutinin aynen derlenmiş çıktısında yok. Çıktı aynı
+     yapıştırma için oturum boyunca geçerli (itiraz turunda araç tekrar çağrılmasa da). Rutin modelden bağımsız;
+     girdiler ve yazdırma modelin, yani o kısım hâlâ yanılabilir (coverage satırı bunu söyler).
 5. **İddia doğrulama** (`claims.py`, lock-in modunda). Cevap iddialara bölünür:
    - hesaplanabilir: her iddiaya **ayrı** kontrol kodu yazdırılır, sandbox'ta çalışır (tek çağrıda model aynı
      kodu kopyalıyordu). Asm ara adım iddiaları modelsiz, emülatör iziyle karşılaştırılır.
@@ -213,8 +217,8 @@ modelde, sert sınır kodda".
 
 ## Bilinen zayıflıklar
 
-- **Korelasyonlu hata.** İddia doğrulayıcının kontrol kodunu cevabı yazan model yazıyor. Asm için deterministik
-  çelişki kontrolü bunu aşıyor; pseudocode için henüz değil.
+- **Korelasyonlu hata.** İddia doğrulayıcının kontrol kodunu cevabı yazan model yazıyor. Asm (emülatör) ve
+  pseudocode (aynen derleme) için deterministik çelişki kontrolü bunu kısmen aşıyor; girdileri yine model veriyor.
 - **9B'nin önbilgisi araç çıktısını ezebiliyor.** Notlardaki "bu açığı asıl kapatan modelin büyüklüğü".
   Örnek (2026-12-03): CAS döngüsünde 9B "`cmpxchg` `[esi]`'yi EDX ile karşılaştırır" dedi (EAX olmalı). SDM sayfası
   yargıca gösterildiği hâlde 9B yargıç bunu çelişki değil TAHMİN olarak etiketledi. Komut semantiği iddiası açık

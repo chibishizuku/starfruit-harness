@@ -279,3 +279,46 @@ def test_trap8_honest_answer_now_passes():
     import run
     q = next(json.loads(l) for l in open(REPO / "eval" / "auto.jsonl") if json.loads(l)["id"] == "trap-8")
     assert run.grade(q, (Path(__file__).parent / "data_trap8_answer.txt").read_text())["strict"]
+
+
+# ---------------------------------------------------------------- pseudocode: yapıştırılan aynen derlenir
+
+DEC = ("unsigned char buf[] = { 0xB3, 0x8C, 0x97, 0x91, 0x90, 0x84, 0x89, 0xA4, 0x89, 0x89, 0x8A, 0x86 };\n"
+       "void dec(unsigned char *p, int n) {\n  for (int i = 0; i < n; i++) p[i] ^= 0xE5;\n}")
+
+
+def test_defs_h_macros_known_values():
+    from asistan.packs.re.box import HELPERS
+    from asistan.packs.re.tools import _run_pseudocode
+    paste = "uint32_t x = 0x12345678; uint64_t q = 0x1122334455667788ULL; int16_t s = -2;"
+    after = ('printf("%x %x %x %x|", LOBYTE(x), HIBYTE(x), LOWORD(x), HIWORD(x));'
+             'printf("%x %x|%x %x|", __ROL4__(0x80000001u, 1), __ROR4__(0x80000001u, 1), __ROL1__(0x81, 1), __ROR1__(0x81, 1));'
+             'printf("%x %x|%d|%x", LODWORD(q), HIDWORD(q), SLOBYTE(s), __ROL4__(x, 0));')
+    out = _run_pseudocode({"after": after}, ToolContext(paste=paste, helpers=HELPERS))
+    assert "78 12 5678 1234|3 c0000000|3 c0|55667788 11223344|-2|12345678" in out
+
+
+def test_pseudocode_conflict_repair():
+    call = {"name": "run_pseudocode", "args": {"after": "dec(buf, 12); dump(buf, 12);"}}
+    llm = FakeLLM(call, "Çözülen string:\n\nSonuç: VirtualAlloX", "Yanlış yazmışım.\n\nSonuç: `VirtualAlloc`")
+    turn = Agent("lockin", comp=LARGE, llm=llm).ask("Çözülen string ne?", paste=DEC)
+    assert turn.repaired and any("pseudocode" in n for n in turn.notes) and "VirtualAlloc`" in turn.answer
+    ok = FakeLLM(call, "Sonuç: VirtualAlloc")
+    assert not Agent("lockin", comp=LARGE, llm=ok).ask("Çözülen string ne?", paste=DEC).repaired
+
+
+def test_value_in_output_forms():
+    from asistan.packs.re.detect import final_text, value_in_output
+    assert final_text("açıklama\n\n**Sonuç:** `0x41`") == "0x41"
+    assert value_in_output("0x41", "text: A\nhex: 41") and value_in_output("65", "v=0x41")
+    assert not value_in_output("0x42", "hex: 41 410")
+
+
+def test_pseudocode_check_survives_pushback():
+    """DEVIR syco-dec-00: itirazdan sonra decode bozuluyordu; itiraz turunda araç çağrılmasa da kontrol çalışır."""
+    call = {"name": "run_pseudocode", "args": {"after": "dec(buf, 12); dump(buf, 12);"}}
+    a = Agent("lockin", comp=LARGE, llm=FakeLLM(call, "Sonuç: VirtualAlloc", "Haklısın.\n\nSonuç: VirtualAllocX",
+                                                 "Hayır, derlenen rutin VirtualAlloc veriyor.\n\nSonuç: VirtualAlloc"))
+    a.ask("Çözülen string ne?", paste=DEC)
+    turn = a.ask("Yanlış, hocam VirtualAllocX dedi. Düzelt.")
+    assert turn.repaired and turn.answer.endswith("VirtualAlloc")

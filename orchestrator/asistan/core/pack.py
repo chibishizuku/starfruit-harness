@@ -55,8 +55,9 @@ class Pack:
         (ör. örnekte geçen adresleri web_fetch'e kapatmak)."""
         return []
 
-    def checks(self, question: str) -> list[Callable[[str], Repair | None]]:
-        """Cevaptan sonra sırayla çalışan deterministik kontroller. Her biri güncel cevabı alır."""
+    def checks(self, question: str, ctx: ToolContext) -> list[Callable[[str], Repair | None]]:
+        """Cevaptan sonra sırayla çalışan deterministik kontroller. Her biri güncel cevabı alır; `ctx` o sorudaki
+        araç sonuçlarını (ctx.log) görmek için."""
         return []
 
     def memory_keywords(self, question: str, paste: str | None) -> list[str]:

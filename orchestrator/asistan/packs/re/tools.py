@@ -8,6 +8,7 @@ run_python çekirdekte; bu paket ona sadece sandbox'ta hazır olan kütüphanele
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from ...core.tools import Tool, ToolContext, function_spec
@@ -244,4 +245,65 @@ DOTNET = Tool(function_spec(
     "assemblies have meaningless names and encrypted strings.", FILE_ARG, ["file"]), _dotnet)
 
 
-TOOLS = [REF_SEARCH, EMULATE_X86, CAPA_SCAN, FLOSS_SCAN, EMULATE_WINDOWS, GHIDRA, RADARE2, DOTNET]
+# ---------------------------------------------------------------- pseudocode: yapıştırılanı AYNEN derle (T0)
+# Model rutini Python'a elle çevirince semantiği bozuyordu (asm'deki neg/cwde hatasının C hâli). Burada rutin
+# tek karakteri değişmeden gcc ile derlenir; model sadece girdileri ve yazdırmayı ekler.
+
+FUNC_DEF = re.compile(r"^[ \t]*[A-Za-z_][\w \t*]*?\b[A-Za-z_]\w*\s*\([^;{}]*\)\s*\{", re.M)
+
+CC_RUNNER = """
+import subprocess, sys
+p = subprocess.run(["gcc", "-std=gnu11", "-O0", "-w", "-fwrapv", "-fno-strict-aliasing", "-I/work",
+                    "-o", "/work/prog", "/work/prog.c", "-lm"], capture_output=True, text=True)
+if p.returncode:
+    print("COMPILE ERROR (lines say which part failed: paste / declarations / after):")
+    print(p.stderr[-3000:])
+    sys.exit(3)
+try:
+    r = subprocess.run(["/work/prog"], capture_output=True, text=True, timeout=10)
+    sys.stdout.write(r.stdout[-6000:])
+    if r.stderr:
+        sys.stdout.write("\\nstderr: " + r.stderr[-1000:])
+    print("\\nexit=%d" % r.returncode)
+except subprocess.TimeoutExpired:
+    print("TIMEOUT: the program ran > 10s (endless loop? missing input?)")
+    sys.exit(4)
+"""
+
+
+def build_c(paste: str, declarations: str, after: str) -> tuple[str, str]:
+    """(kaynak, biçim). Fonksiyon tanımı içeren yapıştırma dosya düzeyine, düz deyimler main içine konur."""
+    if FUNC_DEF.search(paste):
+        main = after if re.search(r"\bint\s+main\s*\(", after) else f"int main(void) {{\n{after}\nreturn 0;\n}}"
+        return (f'#include "defs.h"\n#line 1 "declarations"\n{declarations}\n#line 1 "paste"\n{paste}\n'
+                f'#line 1 "after"\n{main}\n'), "file"
+    return (f'#include "defs.h"\nint main(void) {{\n#line 1 "declarations"\n{declarations}\n#line 1 "paste"\n'
+            f'{paste}\n#line 1 "after"\n{after}\nreturn 0;\n}}\n'), "statements"
+
+
+def _run_pseudocode(args: dict, ctx: ToolContext) -> str:
+    if not ctx.paste.strip():
+        return "no pasted code in this conversation; run_pseudocode compiles the user's paste"
+    src, shape = build_c(ctx.paste, str(args.get("declarations", "")), str(args.get("after", "")))
+    res = box.run(CC_RUNNER, files={"prog.c": src.encode()}, timeout=60)
+    ok = res.exit_code == 0
+    out = res.stdout.strip() or res.stderr.strip()[-1500:]
+    out += ("\ncoverage: the pasted code was compiled VERBATIM (gcc, Hex-Rays defs.h, " + shape + " mode). "
+            "The declarations/inputs and the printing are yours: if they are wrong, the output is wrong.")
+    ctx.log.append({"tool": "run_pseudocode", "ok": ok, "stdout": res.stdout[-6000:] if ok else "",
+                    "args": {k: str(v)[:2000] for k, v in args.items()}, "out": out[:2000]})
+    return out
+
+
+RUN_PSEUDOCODE = Tool(function_spec(
+    "run_pseudocode",
+    "Compile the user's pasted C / Hex-Rays pseudocode VERBATIM with gcc and run it. You cannot change the "
+    "routine; you only supply `declarations` (variables and input data the paste uses but does not define, e.g. "
+    "arrays given in comments; C code placed before the paste) and `after` (C code after the paste that prints the "
+    "result; if the paste defines functions, `after` is the body of main and should call them). Hex-Rays macros "
+    "(_BYTE, LOBYTE, __ROL4__, ...) are available, plus `dump(ptr, n)` which prints n bytes as text and hex. "
+    "Signed overflow wraps like on the CPU. Prefer this over translating the routine to Python.",
+    {"declarations": {"type": "string"}, "after": {"type": "string"}}, ["after"]), _run_pseudocode)
+
+
+TOOLS = [REF_SEARCH, EMULATE_X86, CAPA_SCAN, FLOSS_SCAN, EMULATE_WINDOWS, GHIDRA, RADARE2, DOTNET, RUN_PSEUDOCODE]

@@ -184,6 +184,31 @@ FINAL = re.compile(r"(?:final|sonuç|son değer|cevap|result)[^\n0-9]{0,40}?(0x[
 FINAL_LINE = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][\W_]*(0x[0-9a-fA-F]+)[\W_]*$", re.I | re.M)
 
 
+FINAL_TEXT = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=]\s*(.+?)\s*$", re.I | re.M)
+
+
+def final_text(text: str) -> str | None:
+    """`Sonuç:` satırındaki değer, metin olarak (tırnak, backtick, kalın işareti atılır)."""
+    m = list(FINAL_TEXT.finditer(text or ""))
+    if not m:
+        return None
+    v = m[-1].group(1).strip().strip("*`\"'“”‘’ ").strip()
+    return v or None
+
+
+def value_in_output(value: str, output: str) -> bool:
+    """Cevaptaki değer program çıktısında geçiyor mu (metin; sayıysa hex/ondalık biçimlerinden biri)."""
+    if value.lower() in output.lower():
+        return True
+    try:
+        n = int(value, 0)
+    except ValueError:
+        return False
+    forms = {f"{n:x}", f"{n:#x}", str(n), f"{n:08x}", f"{n:02x}"}
+    low = output.lower()
+    return any(re.search(rf"(?<![0-9a-f]){re.escape(f)}(?![0-9a-f])", low) for f in forms)
+
+
 def final_value(text: str) -> int | None:
     """Cevabın son değeri: önce kanonik 'Sonuç:' satırı, yoksa gevşek FINAL eşleşmesi."""
     m = list(FINAL_LINE.finditer(text)) or list(FINAL.finditer(text))

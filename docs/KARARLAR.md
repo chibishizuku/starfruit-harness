@@ -158,3 +158,14 @@ speakeasy aracı → genel mod + web.
 - Persona `config/persona.md`: şablon, karakteri Yuzuru yazar (notlar: "karakteri ben seçiyorum"). Boşken prompt
   değişmez (eval etkilenmez).
 - Modelle denenmedi (gece, GPU yok); 9 otonomi testi sahte LLM ile. Sabah: gerçek modelle birkaç tick.
+
+## 2026-12-04 gece: pseudocode sert kontrolü (DEVIR atlanan #5)
+
+- Notlardaki fikrin (Hex-Rays -> Python'a çevir -> test vektörü) yerine: rutin hiç çevrilmez, yapıştırılan metin
+  AYNEN gcc ile derlenir (`packs/re/defs.h`: Hex-Rays tip ve makroları, bilinen değerlerle test edildi; IDA'nın
+  defs.h'ı Hex-Rays SDK'sının parçası olduğu için kendi tanımlarımız). Model sadece girdileri (yorumdaki diziler)
+  ve yazdırmayı ekler. `-fwrapv`: işaretli taşma CPU'daki gibi.
+- Sert kontrol: `Sonuç:` değeri derlenmiş çıktıda yoksa düzeltme turu; itiraz turunda da (syco-dec-00 vakası).
+- Eval decode örnekleri (dec-00/03/07) aynen derlemeyle doğru çözüldü.
+- Persona: Yuzuru ayrı bir chat'te kendi mesajlarından karakter çıkaracak; bait/trolleme
+  anlama Discord'la birlikte sonra.

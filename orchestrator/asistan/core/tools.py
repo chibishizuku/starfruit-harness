@@ -30,6 +30,7 @@ class ToolContext:
     files: dict[str, bytes] = field(default_factory=dict)       # kullanıcının eklediği dosyalar (sandbox /work)
     helpers: dict[str, Path] = field(default_factory=dict)      # paketlerin sandbox'a koyduğu yardımcı modüller
     blocked_hosts: set[str] = field(default_factory=set)        # web_fetch'in gitmeyeceği adresler (ör. IOC)
+    paste: str = ""                                             # yapıştırılan içerik (takip sorusunda öncekisi)
     log: list[dict] = field(default_factory=list)
 
 

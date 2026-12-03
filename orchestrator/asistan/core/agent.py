@@ -88,6 +88,7 @@ class Agent:
         system = "\n\n".join(s for s in [config.PERSONA, self.mode.system, *(p.system_rules() for p in self.packs)] if s)
         self.messages: list[dict] = [{"role": "system", "content": system}]
         self.last_user_message = ""
+        self.last_paste = ""  # takip sorusunda (ör. itiraz) araçlar önceki yapıştırmayı görsün
         self.last_keywords: list[str] = []  # paketlerin deterministik bellek anahtarları (son soru)
         tool_names = "|".join(map(re.escape, self.tools))
         self._raw_tool_call = re.compile(
@@ -215,7 +216,9 @@ class Agent:
 
     def ask(self, question: str, paste: str | None = None, files: dict[str, bytes] | None = None,
             on_event=None) -> Turn:
-        ctx = ToolContext(files=files or {}, helpers=self.helpers)
+        if paste:
+            self.last_paste = paste
+        ctx = ToolContext(files=files or {}, helpers=self.helpers, paste=self.last_paste)
         t0 = time.time()
         turn = Turn(question=question, answer="")
         block = ""
@@ -229,7 +232,7 @@ class Agent:
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)
         # Sert kural kodda: paketlerin deterministik kontrolleri, sırayla, güncel cevap üzerinde.
         for p in self.packs:
-            for check in p.checks(question):
+            for check in p.checks(question, ctx):
                 r = check(turn.answer)
                 if r is None:
                     continue
