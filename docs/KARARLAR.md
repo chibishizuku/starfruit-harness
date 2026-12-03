@@ -65,3 +65,26 @@ speakeasy aracı → genel mod + web.
   Ölçüm: eval raporundaki "doğrulayıcı yanlış alarm / yakalama" satırları.
 - **Refpack gerçek Windows SDK değil.** mingw-w64 yeniden yazım; bazı değerler gerçek Windows'tan farklı
   olabilir. Plan: xwin ile gerçek SDK header'ları (tier 4'ün önüne).
+
+## 2026-12-03 gece: çekirdek + paketler (Yuzuru: "faz 1 ve RE modu değil, lock-in / companion")
+
+- **Modlar:** RE modu / genel mod yerine **lock-in** ve **companion**. Mod ≠ paket: mod temperature ve doğrulamayı,
+  paket araçları ve kontrolleri belirler. Persona iki modda aynı (temperature karakteri değiştirmez).
+  CLI: varsayılan lock-in, `-c` / `!c` companion. `-g` / `!g` kaldırıldı.
+- **Web iki modda da açık** (Yuzuru). Önceki gerekçe (RE'de prompt injection) şu kuralla karşılandı: örnekte ve
+  ekli dosyalarda geçen adreslere `web_fetch` gitmez (kodda, `ToolContext.blocked_hosts`). C2'ya senin IP'nden
+  bağlanmak hem OPSEC hem injection riski. Arama hâlâ serbest (IOC aramak normal iş).
+- **Yapı:** `core/` (ajan, sandbox, web, LLM, paket arayüzü) + `packs/re/`. Dev ve 3D paketleri yazılmadı; 3D
+  sadece "eklenebilir mi" örneği (Yuzuru). Taşıma davranışı değiştirmedi: 73 dev sorusunun hepsinde `small`
+  profilinin kurduğu mesaj eskisiyle birebir aynı (karşılaştırıldı).
+- **Telafiler** `config/profiles.toml`: `small` (hepsi açık) / `large` (hepsi kapalı), tek tek `--off/--on`.
+  Ön analiz kapalıyken de yapılır: çelişki kontrolü çekirdek, sadece modele gösterilmez.
+- **Eval:** biçim isteği (`Sonuç:` satırı) soru metnine eval ekliyor; grader telafiye bağlı değil. Held-out set
+  (`eval/heldout.jsonl`, 43 soru, tohum 7919, yeni tuzaklar, dev'deki sabit/DLL'ler hariç). Ayar yaparken
+  bakılmaz; cevabı okunup harness ona göre düzeltilirse soru dev'e taşınır.
+  Not: soru metni değiştiği için eski 72/73 ile yeni koşular birebir karşılaştırılamaz; yeni dev baseline gerekiyor.
+- **Harness kendimiz** (Yuzuru, dotfiles mantığı): OpenCode, Odysseus, mini-swe-agent, Letta okunup fikir alınır,
+  kullanılmaz. Heretic (abliteration) test aşamasında, eval'le.
+- **Kavramsal eval cevapları:** Yuzuru'nun isteğiyle Claude yazdı, refpack'e karşı kontrol edildi (`drafted_by`).
+- Eski hata: eval raporundaki doğrulayıcı istatistiği `decode` kategorisini arıyordu, kategori adı `dec`;
+  decode soruları o satıra hiç girmiyordu. Düzeltildi.

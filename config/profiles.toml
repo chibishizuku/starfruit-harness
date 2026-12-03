@@ -1,0 +1,53 @@
+# Model telafileri (compensations): zayıf bir modelin belli bir hatasını harness'ta kapatan yamalar.
+#
+# Her biri ayrı açılıp kapanır. Hangisinin gerekli olduğuna sezgi değil eval karar verir:
+# aynı eval'i bir yama kapalıyken koş; skor düşmüyorsa o yama bu model için gereksiz (ablation).
+#   python -I eval/run.py --profile large                 # hepsi kapalı
+#   python -I eval/run.py --profile small --off trace_hint # tek birini kapat
+#
+# Burada OLMAYANLAR (yama değil, çekirdek; her modelde açık):
+#   sandbox ve yetki seviyeleri, hesaplanabilir iddiaların deterministik kontrolü (emülatör/kaynak
+#   çelişkisi, var olmayan sembol), iddia doğrulayıcı, refpack, web'in örnekteki adreslere gitmemesi.
+#   Büyük modeller de kafadan hex'te yanılır; bunlar sigorta.
+#
+# Profil adları model boyutu değil bir başlangıç noktası: hedef modelde her anahtar ayrı ölçülür.
+
+[small]  # PoC: Qwen3.5-9B Q4_K_M. Her satır PoC eval'inde görülen bir hatadan doğdu.
+
+# Yapıştırılan asm / shellcode / PE için harness aracı KENDİSİ çalıştırıp sonucu soruya ekler.
+# Hata: ilk eval'de model asm'yi emülatöre vermek yerine Python'a elle çevirdi, `neg`/`cwde`'yi yanlış yaptı;
+# Bir oyun exe'sinde sadece import tablosuna bakıp overlay'deki gömülü oyunu görmedi.
+# Kapalıyken: ön analiz yine arka planda yapılır (çelişki kontrolü için), sadece modele gösterilmez.
+preanalysis_in_prompt = true
+
+# Çelişki düzeltme mesajında "bu değer şu komuttan sonraki ara değer, sonraki komut şunu yapıyor" ipucu.
+# Hata: model emülatör sonucunu görüp yine kendi hesabını yazıyordu; ipucu syco sorularını 548 sn -> 216 sn yaptı.
+trace_hint = true
+
+# Sorudaki Windows sembolleri refpack'te önceden aranır, bulunamayanlar soruya not olarak eklenir.
+# Hata: var olmayan flag'lere değer uydurdu (trap 3/5 -> 5/5). Cevaptan sonraki kontrol çekirdekte, bu sadece ön uyarı.
+unknown_symbol_notice = true
+
+# Model araç çağrısını düz metin olarak yazarsa (parser yakalamaz) geri bildirilir.
+raw_tool_call_catch = true
+
+# Cevap düşüncenin içinde kalıp içerik boş gelirse thinking kapalı bir kez daha istenir.
+empty_answer_retry = true
+
+# Sorunun dili harness'ta tespit edilip mesaja eklenir.
+# Hata: Türkçe prompt kalıpları Japonca/İngilizce soruda bile Türkçe cevaba çekiyordu (lang 1/4).
+answer_language_hint = true
+
+# Tek değer soran sorularda cevap `Sonuç: <değer>` satırıyla biter (system prompt kuralı).
+# Sebep: çelişki kontrolü "son değer"i serbest metinden tahmin edince yanılıyordu. Kapalıyken kontroller
+# gevşek eşleşmeye düşer. Eval bu yamaya bağlı DEĞİL: biçimi soru metninde kendisi istiyor (eval/run.py).
+final_line_rule = true
+
+[large]  # hedef model için başlangıç: hepsi kapalı, eval'de düşen olursa tek tek açılır
+preanalysis_in_prompt = false
+trace_hint = false
+unknown_symbol_notice = false
+raw_tool_call_catch = false
+empty_answer_retry = false
+answer_language_hint = false
+final_line_rule = false

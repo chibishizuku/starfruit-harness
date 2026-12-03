@@ -18,13 +18,12 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]  # orchestrator/asistan/core/sandbox.py -> repo
 VENV = REPO / ".venv"
 # venv'in python'u uv'nin yönettiği yorumlayıcıya (symlink zinciri) gidiyor; tüm dizini salt okunur bağla.
 PY_HOME = Path(os.environ.get("UV_PYTHON_INSTALL_DIR", REPO.parent / "python"))
 
 MAX_OUTPUT = 16_000
-HELPERS = ("re_helpers.py", "pe_triage.py")
 
 
 @dataclass
@@ -56,16 +55,19 @@ def _clip(s: str) -> str:
 
 def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 30,
                memory: str = "2G", tasks: int = 64, cpu_quota: str = "200%",
-               ro_binds: tuple[str, ...] = (), clip: bool = True) -> RunResult:
-    """Python kodunu sandbox'ta çalıştırır. `files` /work içine yazılır (ör. analiz edilecek byte'lar)."""
+               ro_binds: tuple[str, ...] = (), clip: bool = True,
+               helpers: dict[str, Path] | None = None) -> RunResult:
+    """Python kodunu sandbox'ta çalıştırır. `files` /work içine yazılır (ör. analiz edilecek byte'lar).
+    `helpers`: paketlerin verdiği sabit yardımcı modüller (ad -> dosya), /work'e konur, import edilebilir."""
+    helpers = helpers or {}
     work = Path(tempfile.mkdtemp(prefix="t0-", dir=os.environ.get("XDG_RUNTIME_DIR")))
     try:
         (work / "main.py").write_text(code)
-        for h in HELPERS:  # modelin ve harness'ın import edebildiği sabit yardımcılar
-            (work / h).write_text((Path(__file__).parent / h).read_text())
+        for name, path in helpers.items():  # modelin ve harness'ın import edebildiği sabit yardımcılar
+            (work / name).write_text(Path(path).read_text())
         for name, data in (files or {}).items():
             base = Path(name).name
-            if base == "main.py" or base in HELPERS:
+            if base == "main.py" or base in helpers:
                 base = "user_" + base  # harness dosyalarını ezmesin
             (work / base).write_bytes(data)
         bwrap = [

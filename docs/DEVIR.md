@@ -1,6 +1,10 @@
 # Devir: Faz 1 sonu durumu (2026-12-03)
 
-Yeni oturum için. Önce şunlar okunur: `~/Downloads/llm-notlar.md` (asıl kaynak), `docs/KARARLAR.md`,
+> **Güncelleme (2026-12-03 gece):** "Sıradaki karar" bölümü uygulandı: çekirdek + RE paketi, lock-in /
+> companion modları, telafi profilleri, held-out set. Ayrıntı: `KARARLAR.md` son bölüm, `MIMARI.md`.
+> Notların güncel hâli: `~/Downloads/llm-notlar-v2.md`. Aşağıdaki "RE modu / genel mod" adları eski.
+
+Yeni oturum için. Önce şunlar okunur: `~/Downloads/llm-notlar-v2.md` (asıl kaynak), `docs/KARARLAR.md`,
 `docs/MIMARI.md`, `eval/README.md`. Bu doküman onların özeti değil; durum, açıklar ve sıradaki karar.
 
 ## Durum
@@ -92,10 +96,13 @@ cd /data/llm/repo && . ./env.sh
 systemd-run --user --unit=llm-gpuwatch -E GPUWATCH_WARN=96 -E GPUWATCH_PAUSE=97 -E GPUWATCH_RESUME=92 \
   python3 -I /data/llm/repo/tools/gpuwatch.py
 systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh
-systemd-run --user --unit=llm-searx /data/llm/repo/tools/searx.sh      # genel mod araması
-asistan ask "soru" < yapıştırma.txt     # RE modu; -f DOSYA, --clip, -g (genel), !q/!d/!v/!g önekleri
+systemd-run --user --unit=llm-searx /data/llm/repo/tools/searx.sh      # web araması (iki mod)
+asistan ask "soru" < yapıştırma.txt     # lock-in + RE; -f DOSYA, --clip, -c (companion), !q/!d/!v/!c önekleri
+asistan ask --profile large --off ...   # telafi profili (config/profiles.toml)
 asistan scan DOSYA                      # capa + FLOSS önceden (büyük exe'de ~5-10 dk)
-python -I eval/run.py --verify --tag x  # tam eval ~1.5 saat GPU: arka arkaya koşma
+python -I eval/run.py --verify --tag x  # dev seti, tam eval ~1.5 saat GPU: arka arkaya koşma
+python -I eval/run.py --set heldout     # sadece karar anlarında
+python -I -m pytest -q tests            # modelsiz testler (GPU yok)
 ```
 
 Kısıtlar (Yuzuru):

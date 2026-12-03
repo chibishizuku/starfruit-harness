@@ -6,8 +6,8 @@ Kaynaklar (güven sırası notlardaki gibi; küçük sayı = daha güvenilir):
   4 mingw-w64 header'ları        yeniden yazım, resmi SDK değil
   - capa kuralları, MITRE ATT&CK teknik tespiti için (tier 0 = sınıflandırma verisi)
 
-Kurulum: python -I -m asistan.refpack build
-Arama:   python -I -m asistan.refpack search "NtCreateSection"
+Kurulum: python -I -m asistan.packs.re.refpack build
+Arama:   python -I -m asistan.packs.re.refpack search "NtCreateSection"
 """
 from __future__ import annotations
 

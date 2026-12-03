@@ -33,12 +33,31 @@ Koşmak: `python -I eval/run.py --file eval/manual.jsonl`. Biçim:
 `approved: false` olanlar koşulmaz. `must_mention`/`must_not_say` kaba otomatik kontrol içindir;
 asıl değerlendirme `reference_answer` ile yan yana okumak.
 
+## Setler: dev / held-out (2026-12-03)
+
+- `auto.jsonl` = **dev**. 9B harness'ı bu setteki hatalara bakılarak ayarlandı; skoru iyimser.
+- `heldout.jsonl` = **held-out**, 43 soru: aynı üreticiler, farklı tohum (`generate.py --heldout`), dev'deki
+  sabitler ve DLL'ler hariç, tuzak soruları yeni. **Ayar yaparken bakılmaz.** Sadece karar anlarında koşulur
+  (model seçimi, profil / telafi karşılaştırması). Bir held-out cevabını okuyup harness'ı ona göre düzeltirsen
+  o soru artık held-out değildir: dev'e taşı.
+- Tek koşu gürültülü: 73 soruda bir soru ≈ %1.4. Küçük farklar için aynı seti birkaç kez koş.
+
+## Biçim isteği eval'de, harness'ta değil
+
+Tek değer soran sorulara `run.py` soru metninin sonuna "son satır `Sonuç: <değer>`" ekler (Japonca/İngilizce
+sorularda `Result:`). Grader bu satıra bakar. Harness'taki `final_line_rule` telafisi kapatılınca düşen skor
+böylece biçim değil doğruluk düşüşü olur. Soru metni değiştiği için 2026-12-03 öncesi raporlarla birebir
+karşılaştırılamaz.
+
 ## Çalıştırma
 
 ```
-python -I eval/run.py --tag deneme             # hepsi, thinking açık
-python -I eval/run.py --cat asm,decode --quick # thinking kapalı
-python -I eval/run.py --verify                 # iddia doğrulayıcı da: yanlış cevapları yakalıyor mu?
+python -I eval/run.py --tag deneme                     # dev, lock-in, varsayılan profil (small)
+python -I eval/run.py --profile large --tag large      # telafiler kapalı
+python -I eval/run.py --off trace_hint --tag no-trace  # tek telafiyi kapat (ablation)
+python -I eval/run.py --set manual                     # kavramsal sorular
+python -I eval/run.py --cat asm,dec --quick            # thinking kapalı
+python -I eval/run.py --verify                         # iddia doğrulayıcı da: yanlış cevapları yakalıyor mu?
 ```
 
 Sonuçlar `/data/llm/runs/eval-*.jsonl` ve `.md`. GPU termal: uzun koşularda VRAM ~95-100°C;

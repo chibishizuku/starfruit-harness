@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import sandbox
+from . import box
 
 
 @dataclass
@@ -103,7 +103,7 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
     bits = 64 if REG64.search(paste) else 32
     tpl = (Path(__file__).parent / "emu_template.py").read_text()
     args = {"bits": bits, "asm": "\n".join(lines)}
-    res = sandbox.run_python(tpl, files={"emu_input.json": json.dumps(args).encode()}, timeout=20)
+    res = box.run(tpl, files={"emu_input.json": json.dumps(args).encode()}, timeout=20)
     if res.exit_code != 0:
         return None
     regs = {m.group(1).lower(): int(m.group(2), 16)
@@ -129,7 +129,7 @@ def triage_files(files: dict[str, bytes]) -> str | None:
         key = hashlib.sha256(data).hexdigest()
         if key not in _TRIAGE_CACHE:
             base = Path(name).name
-            res = sandbox.run_python(f"from pe_triage import triage\nprint(triage({'/work/' + base!r}))",
+            res = box.run(f"from pe_triage import triage\nprint(triage({'/work/' + base!r}))",
                                      files={base: data}, timeout=60)
             _TRIAGE_CACHE[key] = res.stdout.strip() if res.exit_code == 0 else f"triage failed: {res.stderr[-300:]}"
         from . import scans

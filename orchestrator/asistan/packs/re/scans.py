@@ -13,7 +13,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from . import sandbox
+from ...core import sandbox
 
 REFPACK = sandbox.REPO.parent / "refpack" / "src"
 CAPA_RULES = REFPACK / "capa-rules"

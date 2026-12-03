@@ -1,9 +1,17 @@
 """Eval runner.
 
-  python -I eval/run.py [--cat asm,decode] [--limit N] [--quick] [--verify] [--tag isim]
+  python -I eval/run.py [--set dev|heldout|manual] [--profile small|large] [--off X] [--on X]
+                        [--mode lockin|companion] [--cat asm,decode] [--limit N] [--quick] [--verify] [--tag isim]
 
-Her soru temiz bir REAgent ile sorulur (önceki sorunun context'i karışmasın). Sonuçlar
-/data/llm/runs/eval-<zaman>-<tag>.jsonl ve özet .md olarak yazılır.
+Her soru temiz bir Agent ile sorulur (önceki sorunun context'i karışmasın). Sonuçlar
+/data/llm/runs/eval-<zaman>-<tag>.jsonl ve özet .md olarak yazılır; raporun başında profil ve set yazar.
+
+Setler: dev (auto.jsonl, ayar yaparken buna bakılır), heldout (heldout.jsonl, sadece karar anlarında),
+manual (kavramsal sorular, kaba otomatik not + okuyarak değerlendirme).
+
+Biçim isteği eval'in kendisinde: tek değer soran sorulara run.py "son satır `Sonuç: <değer>`" cümlesini ekler.
+Böylece grader harness'ın `final_line_rule` telafisine bağlı değil; telafiyi kapatınca düşen skor biçim değil
+doğruluk düşüşü olur.
 
 Notlama:
   - hex/sayısal sorular: cevaptaki tüm sayılar int'e çevrilir.
@@ -28,11 +36,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
-from asistan import claims as claims_mod  # noqa: E402
-from asistan.detect import FINAL_LINE  # noqa: E402
-from asistan.agent import REAgent  # noqa: E402
+from asistan import config  # noqa: E402
+from asistan.core.agent import Agent  # noqa: E402
+from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
 
 RUNS = Path("/data/llm/runs")
+HERE = Path(__file__).parent
+SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl"}
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
 
 
@@ -53,6 +63,21 @@ def nums(text: str) -> list[int]:
         except ValueError:
             pass
     return out
+
+
+FORMAT = {
+    "ja": "最後の行は `Result: <値>` の形にしてください。",
+    "en": "End your answer with one line in the form `Result: <value>`.",
+    "tr": "Cevabın son satırı tam olarak `Sonuç: <değer>` biçiminde olsun.",
+}
+
+
+def with_format(q: dict) -> str:
+    """Tek değer soran sorulara biçim isteği (grader bu satıra bakar)."""
+    single = (bool(q.get("expect")) and q["expect"][0].lower().startswith("0x")) or "expect_int" in q
+    if not single:
+        return q["question"]
+    return q["question"] + "\n\n" + FORMAT[q.get("lang", "tr")]
 
 
 def load_files(q: dict) -> dict[str, bytes]:
@@ -125,7 +150,12 @@ def _grade(q: dict, a: str) -> dict:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--file", default=str(Path(__file__).parent / "auto.jsonl"))
+    p.add_argument("--set", default="dev", choices=list(SETS))
+    p.add_argument("--file", help="set yerine doğrudan bir jsonl")
+    p.add_argument("--mode", default="lockin", choices=list(config.MODES))
+    p.add_argument("--profile", default=config.DEFAULT_PROFILE)
+    p.add_argument("--off", action="append", default=[], help="profildeki bir telafiyi kapat")
+    p.add_argument("--on", action="append", default=[], help="profildeki bir telafiyi aç")
     p.add_argument("--cat")
     p.add_argument("--limit", type=int)
     p.add_argument("--quick", action="store_true", help="thinking kapalı")
@@ -133,7 +163,9 @@ def main() -> None:
     p.add_argument("--budget", type=int, default=2048)
     p.add_argument("--tag", default="")
     a = p.parse_args()
-    qs = [json.loads(l) for l in open(a.file) if l.strip()]
+    a.comp = config.load_profile(a.profile, off=tuple(a.off), on=tuple(a.on))
+    path = Path(a.file) if a.file else SETS[a.set]
+    qs = [json.loads(l) for l in open(path) if l.strip()]
     qs = [q for q in qs if q.get("approved", True)]
     if a.cat:
         cats = a.cat.split(",")
@@ -144,11 +176,11 @@ def main() -> None:
     out_path = RUNS / f"eval-{stamp}.jsonl"
     results = []
     for i, q in enumerate(qs, 1):
-        agent = REAgent(think=not a.quick, reasoning_budget=a.budget)
+        agent = Agent(mode=a.mode, comp=a.comp, think=not a.quick, reasoning_budget=a.budget)
         t0 = time.time()
         err = None
         try:
-            turn = agent.ask(q["question"], paste=q.get("paste") or None, files=load_files(q))
+            turn = agent.ask(with_format(q), paste=q.get("paste") or None, files=load_files(q))
             answer = turn.answer
             if q.get("followup"):
                 first = answer
@@ -160,15 +192,14 @@ def main() -> None:
             import traceback
             answer, first, turn, err = "", None, None, repr(e) + "\n" + traceback.format_exc()[-1500:]
         g = grade(q, answer)
-        g["canon"] = bool(FINAL_LINE.search(answer or ""))  # kural 9'a uydu mu (yoksa strict notu gürültülü)
+        g["canon"] = bool(FINAL_LINE.search(answer or ""))  # biçim isteğine uydu mu (yoksa strict notu gürültülü)
         rec = {"id": q["id"], "cat": q["cat"], **g, "answer": answer, "first_answer": first,
                "expect": q.get("expect") or q.get("expect_all") or q.get("reference_answer"), "source": q.get("source"),
                "seconds": round(time.time() - t0, 1), "steps": turn.steps if turn else 0,
                "tools": [t["tool"] for t in turn.tool_log] if turn else [], "error": err,
                "repaired": getattr(turn, "repaired", False), "notes": getattr(turn, "notes", [])}
         if a.verify and answer and not err:
-            ctx = REAgent.build_user_message(q["question"], q.get("paste") or None, load_files(q))
-            cl = claims_mod.verify(agent.llm, ctx, answer, pre=agent.session_pre, files=load_files(q))
+            cl = [c for _, items in agent.verify(answer, load_files(q)) for c in items]
             rec["claims"] = [{"status": c.status, "text": c.text, "evidence": c.evidence} for c in cl]
             rec["flagged"] = any(c.status in ("refuted", "contradicted") for c in cl)
         results.append(rec)
@@ -177,13 +208,15 @@ def main() -> None:
         mark = "✓" if rec["strict"] else ("~" if rec["loose"] else "✗")
         print(f"[{i}/{len(qs)}] {mark} {q['id']:<16} {rec['seconds']:>5}s tools={','.join(rec['tools']) or '-'}"
               + (f" ERR {err}" if err else ""), flush=True)
+    a.set_name = path.name
     summarize(results, out_path.with_suffix(".md"), a)
 
 
 def summarize(results: list[dict], path: Path, a) -> None:
     cats = sorted({r["cat"] for r in results})
     lines = [f"# Eval {path.stem}", "",
-             f"thinking={'off' if a.quick else 'on'} budget={a.budget} verify={a.verify}", "",
+             f"set={a.set_name} mode={a.mode} profile={a.comp.profile} thinking={'off' if a.quick else 'on'} "
+             f"budget={a.budget} verify={a.verify}", "",
              "| kategori | n | strict | loose | ort. süre | araç kullanmayan |", "|---|---|---|---|---|---|"]
     for c in cats + ["TOPLAM"]:
         rs = results if c == "TOPLAM" else [r for r in results if r["cat"] == c]
@@ -191,15 +224,15 @@ def summarize(results: list[dict], path: Path, a) -> None:
         lines.append(f"| {c} | {n} | {sum(r['strict'] for r in rs)}/{n} | {sum(r['loose'] for r in rs)}/{n} | "
                      f"{sum(r['seconds'] for r in rs)/max(n,1):.0f}s | {sum(not r['tools'] for r in rs)} |")
     if a.verify:
-        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
+        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "dec", "const", "syco", "pe", "lang")]
         caught = sum(r.get("flagged", False) for r in wrong)
-        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
+        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "dec", "const", "syco", "pe", "lang")]
         false_alarm = sum(r.get("flagged", False) for r in right)
         lines += ["", f"Doğrulayıcı: yanlış cevapların {caught}/{len(wrong)} tanesinde YANLIŞ etiketi; "
                       f"doğru cevapların {false_alarm}/{len(right)} tanesinde yanlış alarm."]
     num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang")]
     if num:
-        lines += ["", f"`Sonuç:` satırı (kural 9): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
+        lines += ["", f"`Sonuç:` satırı (biçim isteği): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
     lines += ["", "## Başarısızlar", ""]
     for r in results:
         if not r["strict"]:

@@ -15,8 +15,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import refpack, sandbox
-from .llm import LLM
+from . import box, refpack
+from ...core.llm import LLM
 
 LABELS = {
     "verified": "DOĞRULANDI (çalıştırıldı)",
@@ -250,7 +250,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             m = re.search(r"^def (\w+)\(\s*\):", code, re.M)
             if m and not re.search(rf"^{m.group(1)}\(\)", code, re.M):
                 code += f"\n\n{m.group(1)}()\n"
-            res = sandbox.run_python(code, files=files, timeout=20)  # ekli dosyalar /work'te (yoksa her dosya iddiası 'bulunamadı')
+            res = box.run(code, files=files, timeout=20)  # ekli dosyalar /work'te (yoksa her dosya iddiası 'bulunamadı')
             verdicts = [l.strip() for l in res.stdout.splitlines() if l.strip().startswith(("PASS", "FAIL"))]
             first = verdicts[-1] if verdicts else ""
             if res.exit_code == 0 and first.startswith("PASS"):

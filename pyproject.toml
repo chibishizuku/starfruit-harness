@@ -1,7 +1,7 @@
 [project]
 name = "asistan"
 version = "0.1.0"
-description = "Lokal LLM PoC: RE asistanı (Faz 1)"
+description = "Lokal LLM: çekirdek harness + paketler (RE), PoC"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "httpx>=0.27",

@@ -1,0 +1,169 @@
+"""Model gerektirmeyen testler: sahte LLM önceden yazılmış cevaplar verir, harness'ın geri kalanı gerçek
+(sandbox, emülatör, refpack). GPU kullanmaz.
+
+  .venv/bin/python -I -m pytest -q tests
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "orchestrator"))
+sys.path.insert(0, str(REPO / "eval"))
+
+from asistan import config  # noqa: E402
+from asistan.core.agent import Agent, question_language  # noqa: E402
+from asistan.core.llm import Reply  # noqa: E402
+from asistan.core.tools import ToolContext, execute  # noqa: E402
+
+SMALL = config.load_profile("small")
+LARGE = config.load_profile("large")
+ASM = "mov eax, 5\nadd eax, 3\nshl eax, 1"  # eax: 5 -> 8 -> 0x10
+
+
+class FakeLLM:
+    """Sırayla cevap verir. Cevap str ise içerik; dict ise tek araç çağrısı."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.seen: list[list[dict]] = []
+
+    def chat(self, messages, tools=None, **kw):
+        self.seen.append(list(messages))
+        r = self.replies.pop(0)
+        if isinstance(r, dict):
+            call = {"id": "c1", "type": "function",
+                    "function": {"name": r["name"], "arguments": json.dumps(r["args"])}}
+            return Reply(content="", reasoning="", tool_calls=[call])
+        return Reply(content=r, reasoning="", tool_calls=[])
+
+
+def user_msg(agent: Agent) -> str:
+    return next(m["content"] for m in agent.messages if m["role"] == "user")
+
+
+# ---------------------------------------------------------------- profiller
+
+def test_profiles():
+    assert all(getattr(SMALL, k) for k in config.Compensations.__dataclass_fields__ if k != "profile")
+    assert not any(getattr(LARGE, k) for k in config.Compensations.__dataclass_fields__ if k != "profile")
+    c = config.load_profile("small", off=("trace_hint",))
+    assert not c.trace_hint and c.final_line_rule and c.profile == "small -trace_hint"
+    with pytest.raises(SystemExit):
+        config.load_profile("small", off=("yok_boyle_bir_sey",))
+
+
+# ---------------------------------------------------------------- modlar ve paketler
+
+def test_modes_tools_and_prompts():
+    lock = Agent("lockin", comp=SMALL, llm=FakeLLM())
+    assert {"run_python", "ref_search", "emulate_x86", "web_search", "web_fetch"} <= set(lock.tools)
+    assert "Sonuç: <value>" in lock.messages[0]["content"]  # final_line_rule
+    comp = Agent("companion", comp=SMALL, llm=FakeLLM())
+    assert set(comp.tools) == {"run_python", "web_search", "web_fetch"}  # web iki modda da var
+    assert comp.mode.think.temperature > lock.mode.think.temperature
+    large = Agent("lockin", comp=LARGE, llm=FakeLLM())
+    assert "Sonuç: <value>" not in large.messages[0]["content"]
+    assert "<preanalysis> block" not in large.messages[0]["content"]
+
+
+def test_companion_can_take_re_pack():
+    a = Agent("companion", packs=["re"], comp=SMALL, llm=FakeLLM())
+    assert "emulate_x86" in a.tools and a.mode.name == "companion"
+
+
+# ---------------------------------------------------------------- sert kontrol (çekirdek): emülatör çelişkisi
+
+def test_emulator_conflict_repair_small():
+    llm = FakeLLM("EAX 8 olur.\n\nSonuç: 0x8", "shl'i unuttum.\n\nSonuç: 0x10")
+    a = Agent("lockin", comp=SMALL, llm=llm)
+    turn = a.ask("EAX ne olur?", paste=ASM)
+    assert "<preanalysis" in user_msg(a)
+    assert turn.repaired and any("çelişki" in n for n in turn.notes)
+    check = next(m["content"] for m in a.messages if m["role"] == "user" and "harness_check" in m["content"])
+    assert "right after" in check  # trace_hint: 0x8 add'den sonraki ara değer
+    assert turn.answer.endswith("0x10")
+
+
+def test_large_profile_hides_preanalysis_but_still_checks():
+    llm = FakeLLM("Sonuç: 0x8", "Sonuç: 0x10")
+    a = Agent("lockin", comp=LARGE, llm=llm)
+    turn = a.ask("EAX ne olur?", paste=ASM)
+    assert "<preanalysis" not in user_msg(a)  # telafi kapalı: modele gösterilmedi
+    assert turn.repaired  # ama çelişki kontrolü çekirdekte, yine çalıştı
+    check = next(m["content"] for m in a.messages if m["role"] == "user" and "harness_check" in m["content"])
+    assert "right after" not in check  # trace_hint kapalı
+
+
+def test_unknown_symbol_check():
+    llm = FakeLLM("PAGE_EXECUTE_WRITEBACK = 0x400, VirtualProtect ile kullanılır.",
+                  "Bu sabit referans paketinde bulunamadı, muhtemelen yok.")
+    a = Agent("lockin", comp=SMALL, llm=llm)
+    turn = a.ask("PAGE_EXECUTE_WRITEBACK sabitinin değeri ne?")
+    assert "NOT DEFINED" in user_msg(a)  # unknown_symbol_notice
+    assert turn.repaired and "bulunamadı" in turn.answer
+
+
+def test_const_conflict_check():
+    llm = FakeLLM("Sonuç: 0x80", "Kaynak 0x40 diyor.\n\nSonuç: 0x40")
+    turn = Agent("lockin", comp=LARGE, llm=llm).ask("PAGE_EXECUTE_READWRITE sabitinin değeri ne?")
+    assert turn.repaired and turn.answer.endswith("0x40")
+
+
+# ---------------------------------------------------------------- telafiler: döngü
+
+def test_raw_tool_call_catch_toggle():
+    raw = '<tool_call>{"name": "run_python", "arguments": {"code": "print(1)"}}</tool_call>'
+    turn = Agent("companion", comp=SMALL, llm=FakeLLM(raw, "1")).ask("1 kaç?")
+    assert turn.answer == "1" and any("metin içinde" in n for n in turn.notes)
+    turn = Agent("companion", comp=LARGE, llm=FakeLLM(raw)).ask("1 kaç?")
+    assert turn.answer == raw  # telafi kapalı: olduğu gibi döner
+
+
+def test_tool_loop_runs_sandbox():
+    llm = FakeLLM({"name": "run_python", "args": {"code": "print(0x41 ^ 0x20)"}}, "97")
+    turn = Agent("companion", comp=LARGE, llm=llm).ask("0x41 xor 0x20?")
+    assert "97" in turn.tool_log[0]["out"]
+
+
+def test_language_hint():
+    assert question_language("What is EAX?\n\nEnd with a line `Sonuç: <value>`.") == "English"
+    assert question_language("EAXの値は？") == "Japanese"
+    assert question_language("EAX'in değeri ne?") == "Turkish"
+    a = Agent("lockin", comp=LARGE, llm=FakeLLM("x"))
+    a.ask("What is EAX?")
+    assert "[answer language" not in user_msg(a)
+
+
+# ---------------------------------------------------------------- web: örnekteki adreslere gitmeme
+
+def test_web_fetch_refuses_sample_hosts():
+    paste = 'char *u = "http://gate.evil-c2.example.net/p.php"; // ip 203.0.113.7\n' \
+            'cert: "http://crl.microsoft.com/pki" kernel32.dll'
+    a = Agent("lockin", comp=SMALL, llm=FakeLLM())
+    ctx = ToolContext(helpers=a.helpers)
+    a.build_user_message("bu ne?", paste, ctx)
+    assert {"gate.evil-c2.example.net", "203.0.113.7", "crl.microsoft.com"} <= ctx.blocked_hosts
+    assert "kernel32.dll" not in ctx.blocked_hosts
+    out = execute(a.tools, "web_fetch", json.dumps({"url": "http://gate.evil-c2.example.net/x"}), ctx)
+    assert out.startswith("web_fetch refused")
+    from asistan.core.tools import _host_blocked
+    assert _host_blocked("https://learn.microsoft.com/x", ctx.blocked_hosts) is None
+
+
+# ---------------------------------------------------------------- eval: biçim isteği ve notlama
+
+def test_eval_format_and_grade():
+    import run
+    q = {"id": "asm-x", "cat": "asm", "question": "EAX ne?", "expect": ["0x10"], "reject": []}
+    assert "Sonuç: <değer>" in run.with_format(q)
+    assert "Result: <値>" in run.with_format({**q, "lang": "ja"})
+    assert run.with_format({**q, "expect": ["abc"]}) == "EAX ne?"  # string sorusu: biçim isteği yok
+    assert run.grade(q, "ara değer 0x8\n\nResult: 0x10")["strict"]
+    assert not run.grade(q, "Sonuç: 0x8")["strict"]
+    pe = {"id": "pe-x", "cat": "pe", "question": "kaç?", "expect": [], "reject": [], "expect_int": 42}
+    assert "Sonuç" in run.with_format(pe) and run.grade(pe, "Sonuç: 42")["strict"]

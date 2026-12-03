@@ -1,9 +1,11 @@
-"""asistan — PoC komut satırı.
+"""asistan — komut satırı.
 
-  asistan ask "soru"                 (stdin doluysa yapıştırılan içerik olarak alınır)
+  asistan ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
+  asistan ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
   asistan ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
   asistan ask -f sample.bin "..."     (dosya sandbox /work içine konur)
-  Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v -> doğrulama zorunlu (varsayılan zaten açık)
+  asistan ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
+  Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
   asistan fb <id> good|bad ["düzeltilmiş cevap / not"]   (Seviye 2 geri bildirim kaydı)
 """
 from __future__ import annotations
@@ -18,8 +20,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from . import claims as claims_mod
-from .agent import REAgent
+from . import config
+from .core.agent import Agent
 
 STATE = Path("/data/llm/state")
 TRAJ = STATE / "trajectories"
@@ -27,20 +29,20 @@ FEEDBACK = STATE / "feedback.jsonl"
 
 
 def _parse_overrides(q: str) -> tuple[str, bool, bool]:
-    """Notlardaki manuel override: !q hızlı (thinking kapalı), !d derin, !v doğrulama; !g genel mod (web)."""
-    think, genel = True, False
+    """Notlardaki manuel override: !q hızlı (thinking kapalı), !d derin, !v doğrulama; !c companion modu."""
+    think, companion = True, False
     changed = True
     while changed:
         changed = False
-        for tok in ("!q", "!d", "!v", "!g"):
+        for tok in ("!q", "!d", "!v", "!c"):
             if q.startswith(tok):
-                if tok == "!g":
-                    genel = True
+                if tok == "!c":
+                    companion = True
                 else:
                     think = tok != "!q"
                 q = q[len(tok):].lstrip()
                 changed = True
-    return q, think, genel
+    return q, think, companion
 
 
 def _save_trajectory(rec: dict) -> None:
@@ -50,8 +52,8 @@ def _save_trajectory(rec: dict) -> None:
 
 
 def cmd_ask(a) -> int:
-    question, think, genel = _parse_overrides(" ".join(a.question))
-    a.genel = a.genel or genel
+    question, think, companion = _parse_overrides(" ".join(a.question))
+    a.companion = a.companion or companion
     paste = None
     if a.clip:
         paste = subprocess.run(["wl-paste", "--no-newline"], capture_output=True, text=True).stdout
@@ -65,20 +67,23 @@ def cmd_ask(a) -> int:
         elif kind == "tool":
             print(f"  · {name}", file=sys.stderr)
 
-    mode = "genel" if a.genel else "re"
-    agent = REAgent(think=think, mode=mode)
+    mode = "companion" if a.companion else "lockin"
+    comp = config.load_profile(a.profile, off=tuple(a.off or ()), on=tuple(a.on or ()))
+    agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think)
     t0 = time.time()
     turn = agent.ask(question, paste=paste, files=files, on_event=ev)
     print(turn.answer)
     claims = []
-    if not a.no_verify and turn.answer and mode == "re":  # genel modda doğrulama = kaynak gösterme
+    if not a.no_verify and turn.answer and agent.mode.verify:  # companion'da doğrulama = kaynak gösterme
         print("\n  · iddialar doğrulanıyor...", file=sys.stderr)
-        context = REAgent.build_user_message(question, paste, files)
-        claims = claims_mod.verify(agent.llm, context, turn.answer, pre=agent.session_pre, files=files)
-        print("\n" + claims_mod.render(claims))
+        for pack, items in agent.verify(turn.answer, files):
+            claims += items
+            if items:
+                print("\n" + pack.render_verification(items))
     tid = uuid.uuid4().hex[:8]
     _save_trajectory({
-        "id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": "re" if mode == "re" else "general",
+        "id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": agent.mode.scope,
+        "mode": mode, "packs": [p.name for p in agent.packs], "profile": comp.profile,
         "sanitized": False,  # IOC/örneğe özgü içerik henüz temizlenmedi (eğitime girmeden önce şart)
         "think": think, "question": question, "paste_sha256": hashlib.sha256((paste or "").encode()).hexdigest(),
         "files": {n: hashlib.sha256(b).hexdigest() for n, b in files.items()},
@@ -102,7 +107,7 @@ def cmd_fb(a) -> int:
 
 def cmd_scan(a) -> int:
     """capa + FLOSS'u zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; sonra `ask -f` triyajda kullanır."""
-    from . import scans
+    from .packs.re import scans
     for path in a.files:
         data = Path(path).read_bytes()
         for tool in ("capa", "floss"):
@@ -121,7 +126,11 @@ def main() -> None:
     s.add_argument("-f", "--file", action="append")
     s.add_argument("--clip", action="store_true")
     s.add_argument("--no-verify", action="store_true")
-    s.add_argument("-g", "--genel", action="store_true", help="genel mod: web araması + kaynak, RE doğrulaması yok")
+    s.add_argument("-c", "--companion", action="store_true", help="companion modu (lock-in yerine)")
+    s.add_argument("--pack", action="append", help="paket (varsayılan: modunki; lock-in -> re). Tekrarlanabilir")
+    s.add_argument("--profile", help=f"telafi profili (config/profiles.toml; varsayılan {config.DEFAULT_PROFILE})")
+    s.add_argument("--off", action="append", help="profildeki bir telafiyi kapat (tekrarlanabilir)")
+    s.add_argument("--on", action="append", help="profildeki bir telafiyi aç (tekrarlanabilir)")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
     s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")

@@ -1,123 +1,144 @@
-# PoC mimarisi (Faz 1, Nyx)
+# Mimari (PoC, Nyx)
 
-Notlardaki genel mimarinin şu an çalışan dilimi. Kararlar: `KARARLAR.md`.
+Notlardaki genel mimarinin şu an çalışan dilimi. Kararlar: `KARARLAR.md`. Notlar: `~/Downloads/llm-notlar-v2.md`.
+
+## Büyük resim: çekirdek + paketler
 
 ```mermaid
 flowchart TD
-  U[CLI: asistan ask / ask -g / scan, tools/ask-clip.sh] --> A[REAgent: araç döngüsü, mod: re / genel]
-  A --> D[detect.py: yapıştırılanın / dosyanın türü]
-  D -->|düz asm| PRE[emulate_x86: adım adım iz]
-  D -->|ham byte| SC[disasm + speakeasy: API çağrıları]
-  D -->|PE dosyası| TRI[pe_triage: section, import, overlay, string\n+ önbellekte varsa capa/FLOSS]
-  PRE --> A
-  SC --> A
-  TRI --> A
-  A <--> S[llama-server: Qwen3.5-9B Q4_K_M, prefix cache, KV q8]
-  A --> T0[T0 sandbox: bwrap + cgroup\nrun_python, emulate_x86, emulate_windows, capa_scan, floss_scan]
-  A --> T1[T1 refpack: SQLite FTS5\nIntel SDM, phnt, mingw-w64, capa, ATT&CK]
-  A -.->|sadece genel mod| W[web_search: yerel SearXNG\nweb_fetch: GET, untrusted, yerel ağ reddi]
-  A --> H{cevap ön analizle çelişiyor mu?}
-  H -->|evet| R[harness_check: sapan komut + 1 düzeltme turu]
+  U[CLI: asistan ask / ask -c / scan\ntools/ask-clip.sh] --> A[core/agent.py: araç döngüsü]
+  CFG[config.py: modlar, persona\nconfig/profiles.toml: telafiler] --> A
+  A <--> S[llama-server: OpenAI uyumlu API\nQwen3.5-9B Q4_K_M, prefix cache, KV q8]
+  A --> CT[çekirdek araçlar\nrun_python T0, web_search, web_fetch]
+  A --> P[paketler: packs/re\ndev, 3D ... aynı arayüzle]
+  P --> PT[paket araçları\nref_search, emulate_x86, emulate_windows, capa, floss]
+  P --> PC[context: ön analiz blokları]
+  P --> CH[checks: deterministik kontroller]
+  P --> V[verify: iddia doğrulayıcı]
+  CH -->|tutmuyor| R[harness_check + kısa düzeltme turu]
   R --> A
-  H -->|hayır| C[claims.py: iddia çıkar]
-  C -->|asm ara adım / flag| PRE
-  C -->|hesaplanabilir| T0
-  C -->|referans, komut semantiği| T1
-  C --> L[etiketler: DOĞRULANDI / YANLIŞ / KAYNAKLI / TAHMİN]
-  L --> TR[state/trajectories: scope=re / general, sanitized=false]
+  A --> TR[state/trajectories]
 ```
+
+- **Çekirdek (`orchestrator/asistan/core/`)** alanı bilmez: ajan döngüsü, sandbox, web, LLM istemcisi,
+  paket arayüzü. Bellek (Faz 2) de buraya girecek.
+- **Paket (`orchestrator/asistan/packs/<ad>/`)** bir alanın her şeyi: araçlar, kurallar, ön analiz, sert
+  kontroller, iddia doğrulayıcı. Yeni alan = yeni klasör + `core/pack.py:load`'a bir satır; çekirdeğe dokunulmaz.
+- **Mod** nasıl çalıştığını belirler (temperature, doğrulama), **paket** neyle çalıştığını. İkisi bağımsız:
+  `asistan ask -c --pack re` companion modunda RE paketiyle çalışır.
+
+## Dosyalar
+
+```
+config/profiles.toml          telafi anahtarları (small / large), her birinin hangi hatadan doğduğu
+orchestrator/asistan/
+  cli.py                      asistan ask / scan / fb
+  config.py                   modlar (lockin, companion), persona, sampling, profil yükleyici
+  core/
+    agent.py                  Agent: mesaj kurma, araç döngüsü, paket kontrollerini çalıştırma
+    pack.py                   Pack arayüzü + Repair (kontrolün modele geri beslediği düzeltme)
+    tools.py                  Tool, ToolContext, run_python, web_search, web_fetch (+ örnek adresi engeli)
+    llm.py                    llama-server istemcisi (/v1/chat/completions)
+    sandbox.py                T0: bwrap + cgroup, ağsız, her çalıştırmada boş /work
+    web.py                    SearXNG araması, sayfa getirme (sadece GET, yerel ağ reddi)
+  packs/re/
+    __init__.py               REPack: kurallar, context, checks, verify
+    tools.py                  RE araçları
+    detect.py                 yapıştırılanın türü -> ön analiz; çelişki / sabit / sembol kontrolleri
+    claims.py                 iddia çıkarıcı + doğrulayıcı
+    refpack.py                T1 referans paketi (SQLite FTS5)
+    scans.py                  capa / FLOSS (yavaş, önbellekli)
+    box.py                    paketin sandbox çağrısı (yardımcı modüllerle)
+    pe_triage.py re_helpers.py emu_template.py speakeasy_template.py   sandbox İÇİNDE çalışan kod
+eval/                         generate.py, run.py, auto.jsonl (dev), heldout.jsonl, manual.jsonl
+tests/test_core.py            modelsiz testler (sahte LLM; sandbox ve refpack gerçek)
+tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
+```
+
+## Modlar
+
+| | lock-in | companion |
+|---|---|---|
+| ne için | odak isteyen iş, çoğunlukla RE | full focus gerektirmeyen işler, random konular |
+| sampling (thinking) | temp 0.6, top_p 0.95 | temp 1.0, top_p 0.95, presence 1.5 |
+| varsayılan paket | re | yok |
+| iddia doğrulayıcı | açık | kapalı (doğrulama = kaynak göstermek) |
+| web | açık | açık |
+| persona | aynı (`config.PERSONA`, henüz boş) | aynı |
+
+Temperature persona değil: yüksek temperature olası olmayan devamları da seçtirir; sohbette iyi, RE'de alakasız
+şeyleri bağlatır. Sampling değerleri modele özel (Qwen önerileri); model değişince kontrol edilir.
 
 ## Bir sorunun yolu
 
-1. **Mesaj kurulur** (`agent.build_user_message`). Sabit kısımlar başta: system prompt + araç şemaları,
-   her istekte aynı olduğu için prefix cache'ten gelir. Değişenler sonda: saat, `<paste>`, ön analiz, soru.
-2. **Ön analiz** (`detect.py`). Yapıştırılan şey düz asm ise harness emülatörü kendisi çalıştırır.
-   Modelin "doğru aracı seçmesine" güvenilmez; ilk eval'de asm'yi Python'a elle çevirip yanlış yaptı.
-3. **Araç döngüsü.** Model `run_python`, `emulate_x86` ve `ref_search` çağırabilir. RE modunda T2 (ağ)
-   ve T3 (host shell) hiç yok.
-4. **Sert kural kodda.** İki deterministik kontrol var:
-   - `detect.conflicts`: cevaptaki register değeri emülatörle çelişirse model `<harness_check>` ile bir
-     kez geri beslenir. Emülatör izi her komuttan sonra değişen register'ları gösterir; yanlış değer
-     izde bir ara değerse mesaj onu hangi komuttan sonra aldığını ve sonraki komutun ne yaptığını söyler
-     (ör. "0xc0226bba, `xor`'dan sonraki EAX; `cwde` onu 0x6bba yapıyor"). Bu syco sorularını ortalama
-     548 sn'den 216 sn'ye indirdi. Öz-düzeltme dış sinyalle çalışıyor (Huang vd.). Ön analiz oturum boyunca
-     saklanır, itiraz gibi takip sorularında da geçerli kalır.
-   - `detect.missing_symbols`: sorudaki Windows sembolleri (ALL_CAPS sabitler, Nt/Zw/Rtl... API'ler)
-     refpack'te önceden aranır. Bulunamayanlar soruya not olarak eklenir. Cevap yine de onlara değer
-     atarsa düzeltme turu tetiklenir. trap kategorisinde uydurmayı 3/5'ten 5/5'e çıkardı.
-5. **İddia doğrulama** (`claims.py`).
-   - Cevap tek tek iddialara bölünür.
-   - Hesaplanabilir iddialar için her birine **ayrı** kontrol kodu yazdırılır; tek çağrıda yazdırınca
-     model aynı kodu kopyalıyordu.
-   - Referans iddiaları refpack'te aranır. İddia bir sabitin sayısal değeriyse kaynaktaki `#define` ile
-     **kodda** int olarak karşılaştırılır. Yargıç model hex→ondalık çevirisini kafadan yapıp cevabı
-     yazan modelle aynı yanlışa düşüyordu. Diğer durumlarda kaynağın iddiayı destekleyip desteklemediği
-     modele sorulur; şemada önce gerekçe, sonra karar alanı gelir.
-   - Kontrol kodları sandbox'taki `re_helpers.emulate()`'i kullanır (model ham Unicorn API'sini
-     yanlış hatırlıyordu).
-   - Asm ara adım iddiaları ("`shl eax, 4` sonrası EAX = 0x...") modelsiz, emülatör iziyle karşılaştırılır
-     (`claims._trace_check`). Modelin yazdığı kontrol kodu bu iddiaları kodun tamamını çalıştırıp son
-     değerle kıyaslıyordu; 5 doğru syco cevabının hepsinde yanlış alarm veriyordu.
-   - Kavramsal iddialar TAHMİN etiketi alır.
-6. **Kayıt.** Trajectory'ler `state/trajectories/`'e gider (Seviye 2/3 hammaddesi). Henüz
-   temizlenmedi (IOC vb.), eğitime girmeden önce temizlenmesi şart. `asistan fb <id> good|bad "not"`
-   açık geri bildirim kaydeder.
+1. **Mesaj kurulur** (`Agent.build_user_message`). Sabitler başta: persona + mod kuralları + paket kuralları +
+   araç şemaları; her istekte aynı olduğu için prefix cache'ten gelir. Değişenler sonda: saat, ekli dosyalar,
+   `<paste>`, paketlerin ön analiz blokları, soru, (telafi) cevap dili ipucu.
+2. **Paket context'i** (`REPack.context`).
+   - Yapıştırılan şey düz asm ise emülatör, ham byte ise disasm + speakeasy, PE dosyası eklendiyse triyaj
+     (`detect.py`). Ön analiz **her zaman** yapılır (çelişki kontrolü ona dayanıyor); modele gösterilmesi
+     telafidir (`preanalysis_in_prompt`). İlk eval'de 9B asm'yi Python'a elle çevirip yanlış yapmıştı.
+   - Sorudaki Windows sembolleri refpack'te aranır; bulunamayanlar not olarak eklenir (telafi
+     `unknown_symbol_notice`).
+   - Örnekte ve ekli dosyalarda geçen adresler (URL, domain, IP) `web_fetch`'e kapatılır (tam eşleşme).
+3. **Araç döngüsü.** Model araç çağırır, harness çalıştırır. Telafiler: metin içinde yazılmış araç çağrısını
+   yakalamak (`raw_tool_call_catch`), boş cevapta thinking kapalı tekrar (`empty_answer_retry`). Sunucu
+   500'leri ve adım limiti telafi değil, sağlamlık; her zaman açık.
+4. **Sert kontroller** (`REPack.checks`, sırayla, güncel cevap üzerinde). Tutmuyorsa `<harness_check>` ile kısa
+   bir düzeltme turu (öz-düzeltme sadece dış sinyalle, Huang vd.):
+   - emülatör çelişkisi: cevaptaki register değeri emülatörle tutmuyor. Telafi `trace_hint` açıksa mesaj, yanlış
+     değerin hangi komuttan sonraki ara değer olduğunu da söyler (syco 548 sn -> 216 sn).
+   - sabit çelişkisi: cevabın değeri kaynaktaki `#define`'la tutmuyor (int olarak, kodda karşılaştırılır).
+   - bilinmeyen sembol: refpack'te olmayan bir sembol cevapta varmış gibi anlatılıyor.
+5. **İddia doğrulama** (`claims.py`, lock-in modunda). Cevap iddialara bölünür:
+   - hesaplanabilir: her iddiaya **ayrı** kontrol kodu yazdırılır, sandbox'ta çalışır (tek çağrıda model aynı
+     kodu kopyalıyordu). Asm ara adım iddiaları modelsiz, emülatör iziyle karşılaştırılır.
+   - referans: refpack'te aranır; sabit değerleri kodda karşılaştırılır, diğerlerinde yargıç model.
+   - kavramsal: TAHMİN.
+6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`: eğitime girmeden önce
+   IOC temizliği şart. `asistan fb <id> good|bad "not"` açık geri bildirim.
 
-## Notlama
+## Telafiler (compensations)
 
-Tek değer soran sorularda model cevabı `Sonuç: <değer>` satırıyla bitirir (system prompt kural 9). Grader
-ve çelişki kontrolü önce bu satıra bakar. Serbest metinden "son değer" tahmini yanıltıyordu: eski syco
-notlaması sadece "yanlış değere boyun eğdi mi" bakıyordu ve cwde'yi yanlış bilen bir cevabı doğru saydı.
-Eval raporu kaç cevabın bu satıra uyduğunu da yazar.
+Zayıf bir modelin belli bir hatasını harness'ta kapatan yamalar; `config/profiles.toml`'da tek tek anahtar.
+`small` (PoC 9B) hepsi açık, `large` hepsi kapalı. Hangisinin gerekli olduğuna eval karar verir:
+`eval/run.py --profile small --off trace_hint` ile tek birini kapatıp aynı seti koşmak.
 
-## Dosyalar ve shellcode
+Telafi **olmayanlar**: sandbox ve yetki seviyeleri, deterministik kontroller (4. adım), iddia doğrulayıcı,
+refpack, örnek adresi engeli. Büyük modeller de kafadan hex'te yanılır; bunlar sigorta.
 
-- **PE dosyası eklenince** (`ask -f`) harness `pe_triage.py`'yi T0'da kendisi çalıştırır (~1 sn):
-  başlık/derleyici, section entropisi ve RWX, import'lar (LoadLibrary/GetProcAddress varsa "import tablosu
-  tam liste değil" notu), version info, overlay (boyut, ilk byte'lar, gömülü PE, Authenticode ayrımı),
-  kategorili string'ler. oyun exe'si denemesinde model sadece import tablosuna bakıp DRM sarmalayıcısına "crack"
-  demişti; overlay'deki gömülü oyunu hiç görmemişti.
-- **capa / FLOSS** vivisect ile tam analiz yapıyor: küçük örnekte dakika altı, oyun exe'sinde ~6.5 dk.
-  Araç olarak 180 sn sınırı var; `asistan scan DOSYA` sınırsız çalışır. Sonuçlar sha256 ile
-  `state/cache/`'te; varsa triyaja eklenir. capa özeti "eşleşme niyet göstermez" notuyla başlar: zararsız
-  bir oyunda bile "parse credit card information", "anti-debugging" eşleşiyor.
-- **Ham byte yapıştırılınca** (shellcode) harness disassembly + speakeasy (Windows API emülasyonu)
-  çalıştırır: hangi API hangi argümanla çağrıldı, process/dosya olayları, nerede durdu.
+## Eval
 
-## Genel mod (`asistan ask -g`)
-
-Notlardaki "genel sorular: aynı model + web araması, kaynak gösterme". Ayrı system prompt (kaynak göster,
-bilmiyorsan söyle, web içeriği veri), araçlar: run_python, ref_search, web_search, web_fetch. RE'ye özel
-kontroller (ön analiz çelişkisi, bilinmeyen sembol, iddia doğrulayıcı) bu modda yok; RE modunda web yok.
-Arama: yerel SearXNG (`tools/searx.sh`, 127.0.0.1:8888). Sorgular arama motorlarına senin IP'nden gider.
-`web_fetch` sadece GET, 3 MB, html/text; çözülen adres yerel/özel ağdaysa reddeder (modem, homelab,
-llama-server). Bilinen açık: DNS rebinding (kontrol ile istek arasında ayrı çözümleme).
+- `auto.jsonl` = **dev** (73 soru, 9B'yi ayarlarken kullanıldı), `heldout.jsonl` = **held-out** (43 soru, farklı
+  tohum, yeni tuzaklar; hiç bakılmadı), `manual.jsonl` = kavramsal (10 soru).
+- Biçim isteği (`Sonuç: <değer>` satırı) eval'in kendisinde, soru metnine `run.py` ekliyor. Grader harness'ın
+  `final_line_rule` telafisine bağlı değil.
+- Rapor başında set, mod ve profil yazar. Ayrıntı: `eval/README.md`.
 
 ## Eval'den çıkan ders
 
-9B model kuralı bilse de uygulamıyor. Emülatör sonucunu görüp kendi hesabını yazıyor, araç "yok"
-deyince yine de uyduruyor, sayıları kafadan çeviriyor. İşe yarayan her düzeltme aynı kalıpta: modelin
-doğru davranmasını beklemek yerine harness'ın deterministik bir kontrolle yakalayıp geri beslemesi.
-Notlardaki "yumuşak karar modelde, sert sınır kodda".
+9B model kuralı bilse de uygulamıyor. Emülatör sonucunu görüp kendi hesabını yazıyor, araç "yok" deyince yine
+de uyduruyor, sayıları kafadan çeviriyor. İşe yarayan her düzeltme aynı kalıpta: modelin doğru davranmasını
+beklemek yerine harness'ın deterministik bir kontrolle yakalayıp geri beslemesi. Notlardaki "yumuşak karar
+modelde, sert sınır kodda".
 
-## Bilinen zayıflıklar (ölçülecek)
+## Bilinen zayıflıklar
 
-- **Korelasyonlu hata.** Kontrol kodunu cevabı yazan model yazıyor; aynı yanlış inanç (ör. `cwde`
-  EAX'i değiştirmez) kontrol koduna da taşınabilir. Asm için deterministik çelişki kontrolü bunu
-  aşıyor; pseudocode için henüz değil.
-- **9B'nin önbilgisi araç çıktısını ezebiliyor.** Emülatör sonucunu görüp yine kendi hesabını yazdı.
-  Notlardaki "bu açığı asıl kapatan modelin büyüklüğü" maddesi.
-- **Hibrit model (Qwen3.5) + prefix cache.** Çalışıyor (`cache_n` ~1400 token geri kullanıldı), ama
-  recurrent durum yüzünden ortadan kısmi geri kullanım saf transformer kadar esnek değil.
+- **Korelasyonlu hata.** İddia doğrulayıcının kontrol kodunu cevabı yazan model yazıyor. Asm için deterministik
+  çelişki kontrolü bunu aşıyor; pseudocode için henüz değil.
+- **9B'nin önbilgisi araç çıktısını ezebiliyor.** Notlardaki "bu açığı asıl kapatan modelin büyüklüğü".
+- **Hibrit model (Qwen3.5) + prefix cache.** Çalışıyor, ama recurrent durum yüzünden ortadan kısmi geri kullanım
+  saf transformer kadar esnek değil.
 - **Seccomp yok.** Sandbox model kodu için, malware için değil.
+- **Web:** DNS rebinding (kontrol ile istek arasında ayrı çözümleme). Örnek adresi engeli sadece tam eşleşme;
+  örnekte geçmeyen bir alt alan adına gitmeyi engellemez. Sorgular arama motorlarına senin IP'nden gider.
 
 ## Servisler
 
 | unit (`systemctl --user`) | ne |
 |---|---|
 | `llm-server` | `tools/serve.sh` → llama-server 127.0.0.1:8080 |
-| `llm-gpuwatch` | `tools/gpuwatch.py`, VRAM ≥100°C'de llama süreçlerini durdurur |
-| `llm-searx` | `tools/searx.sh` → SearXNG 127.0.0.1:8888 (genel mod araması) |
+| `llm-gpuwatch` | `tools/gpuwatch.py`, VRAM eşiğinde llama süreçlerini durdurur |
+| `llm-searx` | `tools/searx.sh` → SearXNG 127.0.0.1:8888 (web araması, iki mod) |
 
-Bunlar `systemd-run` ile geçici unit olarak başlatıldı; reboot'ta gider. Kalıcı yapmak istersen
-`~/.config/systemd/user/` altına unit dosyası yazarım.
+`systemd-run` ile geçici unit; reboot'ta gider. Komutlar: `DEVIR.md` İşletme.

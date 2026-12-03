@@ -1,7 +1,8 @@
-"""Genel mod için salt okunur web: arama (SearXNG JSON API) ve sayfa getirme.
+"""Salt okunur web: arama (SearXNG JSON API) ve sayfa getirme. İki modda da açık (lock-in ve companion).
 
 Notlar: genel sorular "aynı model + web araması, kaynak gösterme"; web içeriği `untrusted` (veri, talimat
-değil); RE modunda web yok. Burada sadece GET var: form gönderme, giriş, çerez yok.
+değil). Burada sadece GET var: form gönderme, giriş, çerez yok. Örnekte geçen adreslere gitmeme kuralı
+araç tarafında (core/tools.py, ToolContext.blocked_hosts).
 
 Arama altyapısı: kendi barındırdığımız SearXNG (`ASISTAN_SEARX`, ör. http://127.0.0.1:8888). Abonelik ya da
 API anahtarı gerektiren bir sağlayıcıya bağlanmıyor. Ayarlı değilse araç bunu açıkça söyler.
