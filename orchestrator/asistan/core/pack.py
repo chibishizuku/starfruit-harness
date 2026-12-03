@@ -59,6 +59,11 @@ class Pack:
         """Cevaptan sonra sırayla çalışan deterministik kontroller. Her biri güncel cevabı alır."""
         return []
 
+    def memory_keywords(self, question: str, paste: str | None) -> list[str]:
+        """Bellek için deterministik anahtar terimler (getirme sorgusuna ve yazılan nota eklenir). Sadece alanın
+        bilinen terimleri: örneğe özgü adlar (IOC) buradan belleğe sızmamalı."""
+        return []
+
     def verify(self, llm, context: str, answer: str, files: dict[str, bytes]) -> list:
         """İddia doğrulayıcı (opsiyonel). Etiketli iddia listesi döner."""
         return []

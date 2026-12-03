@@ -50,6 +50,11 @@ def sample_hosts(paste: str | None, files: dict[str, bytes]) -> set[str]:
     return out
 
 
+# Refpack'te sembol olarak da geçen sıradan kelimeler (mingw'de "Lock", "Status" gibi): anahtar sayılmaz.
+COMMON = {"lock", "status", "value", "data", "size", "type", "this", "that", "the", "and", "for", "what", "eax",
+          "ebx", "ecx", "edx", "esi", "edi", "esp", "ebp", "rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rsp", "rbp"}
+
+
 class REPack(Pack):
     name = "re"
 
@@ -133,6 +138,24 @@ class REPack(Pack):
             message=(f"{', '.join(sc)} is not defined in phnt or the mingw-w64 Windows headers, but your answer "
                      "describes it as if it exists. Unless you can cite a source, say clearly that it was not "
                      "found and may not exist, and name the real, similar constants or APIs if helpful."))
+
+    # ------------------------------------------------------------ bellek
+
+    def memory_keywords(self, question: str, paste: str | None) -> list[str]:
+        """Soruda ve yapıştırmada geçen, refpack'te TAM sembol olarak tanımlı terimler: x86 komutları (Intel SDM),
+        Windows API / sabitleri (phnt, mingw). Refpack'te olmayan her ad (sub_401000, örneğin kendi fonksiyonları)
+        dışarıda kalır: belleğe örneğe özgü bir şey girmez."""
+        from . import refpack
+        out = []
+        for tok in dict.fromkeys(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]{2,}\b", f"{question}\n{paste or ''}")):
+            if len(out) >= 8 or tok.lower() in COMMON:
+                continue
+            for h in refpack.search(tok, limit=2, sources=["sdm", "phnt", "mingw"]):
+                sym = next((x for x in h.symbols.split() if x.lower() == tok.lower()), None)
+                if sym:
+                    out.append(sym)
+                    break
+        return out[:8]
 
     # ------------------------------------------------------------ iddia doğrulayıcı
 

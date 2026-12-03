@@ -64,11 +64,11 @@ NODES = [
     ("queue", "core", FUTURE, "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır"),
     ("compress", "core", FUTURE, "**Context sıkıştırma**\nuzun görevde hedef + son adımlar korunur"),
     # ---- bellek
-    ("l1", "mem", FUTURE, "**L1 ham kayıt -> L2 özet**\nsüre dolunca özet, ham silinir\nre oturumu: sadece tek satırlık not"),
+    ("l1", "mem", PARTIAL, "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme"),
     ("l3", "mem", FUTURE, "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**"),
-    ("scope", "mem", FUTURE, "**Kapsam etiketleri**\nre, personal, sensitive, general, untrusted\nuntrusted L3'e yükselmez"),
-    ("retr", "mem", FUTURE, "**Getirme**\nyakınlık + önem + benzerlik\ndinamik notlar sona (cache bozulmasın)"),
-    ("forget", "mem", FUTURE, "**Kullanıcı kontrolleri**\nbelleği listele/düzenle, unut (KV, indeks,\neğitim verisi dahil)"),
+    ("scope", "mem", PARTIAL, "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez"),
+    ("retr", "mem", PARTIAL, "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği"),
+    ("forget", "mem", PARTIAL, "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot"),
     # ---- paketler
     ("re", "pk", OK, "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan\n+ run_python yardımcıları"),
     ("recontext", "pk", OK, "**RE context: ön analiz**\nasm -> emülatör, byte -> speakeasy,\nPE -> triyaj (her zaman; gösterim telafi)"),

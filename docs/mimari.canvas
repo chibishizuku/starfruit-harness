@@ -37,6 +37,15 @@
    "height": 836
   },
   {
+   "id": "now-g-mem",
+   "type": "group",
+   "label": "Bellek (çekirdek, iki mod ortak)",
+   "x": 420,
+   "y": 1468,
+   "width": 400,
+   "height": 920
+  },
+  {
    "id": "now-g-core",
    "type": "group",
    "label": "Çekirdek  orchestrator/asistan/core/",
@@ -163,6 +172,46 @@
    "y": 1222,
    "width": 340,
    "height": 132
+  },
+  {
+   "id": "now-l1",
+   "type": "text",
+   "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
+   "x": 450,
+   "y": 1518,
+   "width": 340,
+   "height": 228,
+   "color": "2"
+  },
+  {
+   "id": "now-scope",
+   "type": "text",
+   "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
+   "x": 450,
+   "y": 1770,
+   "width": 340,
+   "height": 180,
+   "color": "2"
+  },
+  {
+   "id": "now-retr",
+   "type": "text",
+   "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
+   "x": 450,
+   "y": 1974,
+   "width": 340,
+   "height": 180,
+   "color": "2"
+  },
+  {
+   "id": "now-forget",
+   "type": "text",
+   "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
+   "x": 450,
+   "y": 2178,
+   "width": 340,
+   "height": 180,
+   "color": "2"
   },
   {
    "id": "now-re",
@@ -357,8 +406,7 @@
    "x": 2500,
    "y": 2020,
    "width": 400,
-   "height": 740,
-   "color": "1"
+   "height": 1028
   },
   {
    "id": "fin-g-core",
@@ -661,19 +709,19 @@
   {
    "id": "fin-l1",
    "type": "text",
-   "text": "**L1 ham kayıt -> L2 özet**\nsüre dolunca özet, ham silinir\nre oturumu: sadece tek satırlık not",
+   "text": "**Bellek v0** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\n(IOC taraması; geçmişe dönük soru not yazmaz)\ncompanion: L1 ham kayıt 14 gün\nYOK: L1 -> L2 özetleme, gece birleştirme",
    "x": 2530,
    "y": 2070,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 228,
+   "color": "2"
   },
   {
    "id": "fin-l3",
    "type": "text",
    "text": "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**",
    "x": 2530,
-   "y": 2202,
+   "y": 2322,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -681,32 +729,32 @@
   {
    "id": "fin-scope",
    "type": "text",
-   "text": "**Kapsam etiketleri**\nre, personal, sensitive, general, untrusted\nuntrusted L3'e yükselmez",
+   "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 2530,
-   "y": 2310,
+   "y": 2430,
    "width": 340,
-   "height": 132,
-   "color": "1"
+   "height": 180,
+   "color": "2"
   },
   {
    "id": "fin-retr",
    "type": "text",
-   "text": "**Getirme**\nyakınlık + önem + benzerlik\ndinamik notlar sona (cache bozulmasın)",
+   "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 2530,
-   "y": 2466,
+   "y": 2634,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 180,
+   "color": "2"
   },
   {
    "id": "fin-forget",
    "type": "text",
-   "text": "**Kullanıcı kontrolleri**\nbelleği listele/düzenle, unut (KV, indeks,\neğitim verisi dahil)",
+   "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 2530,
-   "y": 2598,
+   "y": 2838,
    "width": 340,
-   "height": 132,
-   "color": "1"
+   "height": 180,
+   "color": "2"
   },
   {
    "id": "fin-re",
@@ -1111,6 +1159,35 @@
    "toSide": "top"
   },
   {
+   "id": "now-e35",
+   "fromNode": "now-agent",
+   "fromSide": "bottom",
+   "toNode": "now-l1",
+   "toSide": "top",
+   "label": "getir / yaz"
+  },
+  {
+   "id": "now-e37",
+   "fromNode": "now-scope",
+   "fromSide": "bottom",
+   "toNode": "now-retr",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e38",
+   "fromNode": "now-retr",
+   "fromSide": "top",
+   "toNode": "now-agent",
+   "toSide": "bottom"
+  },
+  {
+   "id": "now-e39",
+   "fromNode": "now-forget",
+   "fromSide": "top",
+   "toNode": "now-l1",
+   "toSide": "bottom"
+  },
+  {
    "id": "now-e44",
    "fromNode": "now-agent",
    "fromSide": "right",
@@ -1444,8 +1521,7 @@
    "fromSide": "bottom",
    "toNode": "fin-l1",
    "toSide": "top",
-   "label": "getir / yaz",
-   "color": "1"
+   "label": "getir / yaz"
   },
   {
    "id": "fin-e36",
@@ -1460,24 +1536,21 @@
    "fromNode": "fin-scope",
    "fromSide": "bottom",
    "toNode": "fin-retr",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e38",
    "fromNode": "fin-retr",
    "fromSide": "top",
    "toNode": "fin-agent",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e39",
    "fromNode": "fin-forget",
    "fromSide": "top",
    "toNode": "fin-l1",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e40",

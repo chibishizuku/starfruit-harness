@@ -41,6 +41,9 @@ class FakeLLM:
             return Reply(content="", reasoning="", tool_calls=[call])
         return Reply(content=r, reasoning="", tool_calls=[])
 
+    def json(self, messages, schema, **kw):  # gerçek LLM.json gibi: chat + json.loads
+        return json.loads(self.chat(messages, json_schema=schema, **kw).content)
+
 
 def user_msg(agent: Agent) -> str:
     return next(m["content"] for m in agent.messages if m["role"] == "user")

@@ -6,7 +6,8 @@ Bir sorunun yolu:
   2. Araç döngüsü: model araç çağırır, harness çalıştırır, sonuç geri eklenir.
   3. Paketlerin deterministik kontrolleri: cevap tutmuyorsa <harness_check> ile kısa bir düzeltme turu.
      Öz-düzeltme sadece dış sinyalle (Huang vd. 2024).
-Telafiler (config/profiles.toml) burada `self.comp` olarak okunur.
+Telafiler (config/profiles.toml) burada `self.comp` olarak okunur. Bellek (core/memory.py) verilirse soruyla
+ilgili eski notlar mesajın sonuna eklenir; eval'de verilmez (her soru temiz başlar).
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ import httpx
 
 from .. import config
 from .llm import LLM, Reply
+from .memory import Memory
 from .pack import Pack, load as load_pack
 from .tools import WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, run_python_tool
 
@@ -35,6 +37,7 @@ class Turn:
     timings: list[dict] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     repaired: bool = False
+    recalled: list[int] = field(default_factory=list)  # getirilen bellek kayıtları
 
 
 TR_HINT = re.compile(r"[çğıöşüÇĞİÖŞÜ]|(?i:\b(?:ne|bu|mı|mi|mu|nedir|nasıl|neden|hangi|var|yok|olur|ver|değil)\b)")  # re.I tamamına değil: ı/İ ~ i eşleşmesin
@@ -54,8 +57,9 @@ def question_language(q: str) -> str:
 class Agent:
     def __init__(self, mode: str = "lockin", packs: list[str] | None = None,
                  comp: config.Compensations | None = None, llm: LLM | None = None, think: bool = True,
-                 max_steps: int = 10, reasoning_budget: int = 2048):
+                 max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None):
         self.mode = config.MODES[mode]
+        self.memory = memory
         self.comp = comp or config.load_profile()
         self.llm = llm or LLM()
         self.think = think
@@ -74,13 +78,15 @@ class Agent:
         system = "\n\n".join(s for s in [config.PERSONA, self.mode.system, *(p.system_rules() for p in self.packs)] if s)
         self.messages: list[dict] = [{"role": "system", "content": system}]
         self.last_user_message = ""
+        self.last_keywords: list[str] = []  # paketlerin deterministik bellek anahtarları (son soru)
         tool_names = "|".join(map(re.escape, self.tools))
         self._raw_tool_call = re.compile(
             rf"<tool(?:_call)?>|<function=|<parameter[ =>]|^\s*\{{\s*\"name\"\s*:\s*\"(?:{tool_names})\"", re.M)
 
     # ------------------------------------------------------------ mesaj
 
-    def build_user_message(self, question: str, paste: str | None, ctx: ToolContext) -> str:
+    def build_user_message(self, question: str, paste: str | None, ctx: ToolContext,
+                           memory_block: str = "") -> str:
         parts = [f"[time: {datetime.now():%Y-%m-%d %H:%M}]"]
         if ctx.files:
             parts.append("Attached files in sandbox /work: " + ", ".join(
@@ -89,6 +95,8 @@ class Agent:
             parts.append(f"<paste>\n{paste}\n</paste>")
         for p in self.packs:
             parts += p.context(question, paste, ctx)
+        if memory_block:
+            parts.append(memory_block)
         parts.append(question)
         if self.comp.answer_language_hint:
             hint = f"[answer language: {question_language(question)}; keep technical terms in English"
@@ -187,9 +195,15 @@ class Agent:
             on_event=None) -> Turn:
         ctx = ToolContext(files=files or {}, helpers=self.helpers)
         t0 = time.time()
-        self.last_user_message = self.build_user_message(question, paste, ctx)
-        self.messages.append({"role": "user", "content": self.last_user_message})
         turn = Turn(question=question, answer="")
+        block = ""
+        self.last_keywords = list(dict.fromkeys(k for p in self.packs for k in p.memory_keywords(question, paste)))
+        if self.memory is not None:
+            found = self.memory.recall(self.mode.name, " ".join([question, *self.last_keywords]))
+            turn.recalled = [e.id for e in found]
+            block = Memory.block(found, question)
+        self.last_user_message = self.build_user_message(question, paste, ctx, block)
+        self.messages.append({"role": "user", "content": self.last_user_message})
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)
         # Sert kural kodda: paketlerin deterministik kontrolleri, sırayla, güncel cevap üzerinde.
         for p in self.packs:

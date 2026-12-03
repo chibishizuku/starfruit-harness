@@ -21,7 +21,7 @@ flowchart TD
 ```
 
 - **Çekirdek (`orchestrator/asistan/core/`)** alanı bilmez: ajan döngüsü, sandbox, web, LLM istemcisi,
-  paket arayüzü. Bellek (Faz 2) de buraya girecek.
+  paket arayüzü, bellek.
 - **Paket (`orchestrator/asistan/packs/<ad>/`)** bir alanın her şeyi: araçlar, kurallar, ön analiz, sert
   kontroller, iddia doğrulayıcı. Yeni alan = yeni klasör + `core/pack.py:load`'a bir satır; çekirdeğe dokunulmaz.
 - **Mod** nasıl çalıştığını belirler (temperature, doğrulama), **paket** neyle çalıştığını. İkisi bağımsız:
@@ -39,6 +39,7 @@ orchestrator/asistan/
     pack.py                   Pack arayüzü + Repair (kontrolün modele geri beslediği düzeltme)
     tools.py                  Tool, ToolContext, run_python, web_search, web_fetch (+ örnek adresi engeli)
     llm.py                    llama-server istemcisi (/v1/chat/completions)
+    memory.py                 bellek v0: not / ham kayıt, kapsam, getirme, unut
     sandbox.py                T0: bwrap + cgroup, ağsız, her çalıştırmada boş /work
     web.py                    SearXNG araması, sayfa getirme (sadece GET, yerel ağ reddi)
   packs/re/
@@ -51,7 +52,7 @@ orchestrator/asistan/
     box.py                    paketin sandbox çağrısı (yardımcı modüllerle)
     pe_triage.py re_helpers.py emu_template.py speakeasy_template.py   sandbox İÇİNDE çalışan kod
 eval/                         generate.py, run.py, auto.jsonl (dev), heldout.jsonl, manual.jsonl
-tests/test_core.py            modelsiz testler (sahte LLM; sandbox ve refpack gerçek)
+tests/                        modelsiz testler (sahte LLM; sandbox, refpack ve SQLite gerçek)
 tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
 ```
 
@@ -97,6 +98,24 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
    - kavramsal: TAHMİN.
 6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`: eğitime girmeden önce
    IOC temizliği şart. `asistan fb <id> good|bad "not"` açık geri bildirim.
+
+## Bellek v0 (`core/memory.py`, `state/memory.sqlite`)
+
+Çekirdekte, iki mod ortak. CLI'de açık (`--no-memory` ile kapanır), eval'de kapalı (her soru temiz başlar).
+
+- **lock-in:** ham kayıt belleğe hiç girmez. Soru bitince model tek satırlık kavramsal not + anahtar terimler
+  yazar; paket de deterministik anahtar ekler (RE: yapıştırmada / soruda geçen ve refpack'te TAM sembol olan
+  komut ve API adları; örneğe özgü adlar giremez). Not IOC / kod taramasından geçmezse kaydedilmez.
+- **companion:** soru + cevap L1 ham kayıt, 14 gün, scope=personal (lock-in görmez).
+- **Getirme:** FTS5 (soru + paket anahtarları) + yakınlık + önem, en fazla 3 kayıt; `<memory>` bloğu olarak
+  sorudan önce, sabit önekten sonra (cache bozulmaz). "Bu satırlar hatırlanan her şey, ayrıntı uydurma" notuyla.
+- **Dürüstlük kuralı (sert):** soru geçmişe dönükse ("geçen sefer", "hatırla", "last time", "前回") ve not
+  bulunamadıysa harness "eşleşen not yok, hatırlamadığını söyle" bloğu ekler; böyle sorular yeni not da yazmaz.
+  PoC'de 9B, hiç not getirilmemişken "geçen seferki analizlerin özeti" diye bir oturum uydurmuştu; bir de
+  hiç yaşanmamış bir konuşma hakkındaki soru sahte bir "TLS callback'ler" notu üretmişti.
+- **Unut:** `asistan mem forget ID` kaydı, FTS indeksini ve kaynak trajectory + geri bildirim satırlarını siler.
+- **Yok:** L1 -> L2 özetleme, gece birleştirme / çelişki işaretleme, L3/L4 yazımı, embedding'ler, sensitive'i
+  "sen açınca" getirme, KV snapshot geçersiz kılma (snapshot henüz yok).
 
 ## Telafiler (compensations)
 

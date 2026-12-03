@@ -88,3 +88,19 @@ speakeasy aracı → genel mod + web.
 - **Kavramsal eval cevapları:** Yuzuru'nun isteğiyle Claude yazdı, refpack'e karşı kontrol edildi (`drafted_by`).
 - Eski hata: eval raporundaki doğrulayıcı istatistiği `decode` kategorisini arıyordu, kategori adı `dec`;
   decode soruları o satıra hiç girmiyordu. Düzeltildi.
+
+## 2026-12-03 gece: bellek v0
+
+- Paketlerden sonra en uygun parça bellek seçildi (Yuzuru: "en uygun gördüğün alandan devam"): çekirdekte, iki
+  mod ortak; otonomi ve öğrenme ona dayanıyor. Eval'de kapalı.
+- Notlardaki tasarımdan alınanlar: re'de ham kayıt yok, tek satırlık not; IOC/kod girmez; kapsam filtresi;
+  sensitive kendiliğinden getirilmez; dinamik notlar mesajın sonunda; unut = kayıt + türetilmişler + trajectory.
+- Modelle denemede çıkan iki sorun ve kodda çözümü: (1) not yokken geçmiş oturum uydurma -> "eşleşen not yok"
+  bloğu; (2) geçmişe dönük sorudan sahte not -> bu sorular not yazmaz. Anahtar kelime eşleşmesi (cmpxchg ile
+  InterlockedCompareExchange) modelin seçtiği terimlere bırakılamadı -> paket deterministik anahtar ekliyor.
+- Kapsam ayrımı L1 için temkinli: companion ham kaydı scope=personal (lock-in görmez). Sınıflandırma yok.
+- Gözlem (düzeltilmedi): 9B, `lock cmpxchg` açıklamasında karşılaştırmayı ECX ile yapıyor dedi (EAX olmalı).
+  Kontrol akışı (`jnz`) olduğu için ön analiz emülatörü çalışmadı; `!q --no-verify` ile doğrulayıcı da kapalıydı.
+  Bilinen açık: kontrol akışlı asm ön analize girmiyor.
+- Notlara eklendi: REA (github.com/morluto/rea) incelemesi; kanıt ID'si ve "kapsam tam mı" fikirleri RE paketi
+  için aday.

@@ -7,6 +7,9 @@
   asistan ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
   Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
   asistan fb <id> good|bad ["düzeltilmiş cevap / not"]   (Seviye 2 geri bildirim kaydı)
+  asistan mem list [--scope re]      bellekteki kayıtlar
+  asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
+  asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
 """
 from __future__ import annotations
 
@@ -22,8 +25,9 @@ from pathlib import Path
 
 from . import config
 from .core.agent import Agent
+from .core.memory import STATE as MEMORY_STATE, Memory
 
-STATE = Path("/data/llm/state")
+STATE = MEMORY_STATE  # ASISTAN_STATE ile değiştirilebilir (testler)
 TRAJ = STATE / "trajectories"
 FEEDBACK = STATE / "feedback.jsonl"
 
@@ -69,7 +73,8 @@ def cmd_ask(a) -> int:
 
     mode = "companion" if a.companion else "lockin"
     comp = config.load_profile(a.profile, off=tuple(a.off or ()), on=tuple(a.on or ()))
-    agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think)
+    memory = None if a.no_memory else Memory()
+    agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think, memory=memory)
     t0 = time.time()
     turn = agent.ask(question, paste=paste, files=files, on_event=ev)
     print(turn.answer)
@@ -89,7 +94,14 @@ def cmd_ask(a) -> int:
         "files": {n: hashlib.sha256(b).hexdigest() for n, b in files.items()},
         "messages": agent.messages, "tool_log": turn.tool_log,
         "claims": [c.__dict__ for c in claims], "steps": turn.steps, "seconds": round(time.time() - t0, 1),
+        "recalled": turn.recalled,
     })
+    if memory is not None:
+        used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
+        if turn.recalled:
+            print(f"  · bellekten getirildi: {turn.recalled}", file=sys.stderr)
+        print("  · " + memory.record_turn(agent.llm, mode, question, turn.answer, used_web, tid,
+                                                 keywords=agent.last_keywords), file=sys.stderr)
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
     print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
@@ -102,6 +114,22 @@ def cmd_fb(a) -> int:
         f.write(json.dumps({"id": a.id, "verdict": a.verdict, "note": " ".join(a.note),
                             "time": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
     print("kaydedildi")
+    return 0
+
+
+def cmd_mem(a) -> int:
+    mem = Memory()
+    if a.action == "list":
+        for e in mem.list(scope=a.scope):
+            print(f"#{e.id:<4} {e.layer} {e.created[:16]} {e.scope:<8} imp={e.importance}"
+                  f"{' untrusted' if e.untrusted else ''}  {e.text.splitlines()[0][:110]}")
+        return 0
+    ids = [int(x) for x in a.ids]
+    if not ids:
+        print("hangi kayıtlar? ör. asistan mem forget 12 15", file=sys.stderr)
+        return 2
+    for line in mem.forget(ids):
+        print(line)
     return 0
 
 
@@ -131,8 +159,14 @@ def main() -> None:
     s.add_argument("--profile", help=f"telafi profili (config/profiles.toml; varsayılan {config.DEFAULT_PROFILE})")
     s.add_argument("--off", action="append", help="profildeki bir telafiyi kapat (tekrarlanabilir)")
     s.add_argument("--on", action="append", help="profildeki bir telafiyi aç (tekrarlanabilir)")
+    s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz/yazılmaz")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
+    s = sub.add_parser("mem", help="bellek: list / forget")
+    s.add_argument("action", choices=["list", "forget"])
+    s.add_argument("ids", nargs="*")
+    s.add_argument("--scope")
+    s.set_defaults(fn=cmd_mem)
     s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
     s.add_argument("files", nargs="+")
     s.set_defaults(fn=cmd_scan)
