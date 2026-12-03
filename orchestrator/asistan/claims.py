@@ -74,7 +74,7 @@ CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE 
 - Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
 - Run at top level (no uncalled functions). Libraries: capstone, keystone, z3.
 - For any claim about assembly results, use the helper instead of the Unicorn API:
-  `from re_helpers import emulate; regs = emulate(asm_text, bits=32)` -> dict like {"eax": int, ..., "eflags": int}.
+  `from re_helpers import emulate; regs = emulate(asm_text, bits=32)` -> dict like {{"eax": int, ..., "eflags": int}}.
 
 CONTEXT:
 {context}
@@ -122,6 +122,30 @@ def _looks_like_real_check(code: str) -> bool:
     return len(ops) >= 1 and len(body.splitlines()) >= 2
 
 
+DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)\s+\(?\s*(0x[0-9A-Fa-f]+|\d+)[uUlL]*\s*\)?\s*(?:/[/*].*)?$", re.M)
+CLAIM_NUM = re.compile(r"(?<![\w.:])(0x[0-9A-Fa-f]+|\d{2,})(?!\w)(?!\.\d)")
+
+
+def _numeric_check(text: str, query: str, hits) -> "Claim | None":
+    """İddia bir sembolün değerini söylüyorsa, kaynaktaki #define ile int olarak karşılaştır (LLM'siz).
+    Yargıç modeli de hex->ondalık çeviriyi kafadan yapıp aynı yanlışa düşüyordu (korelasyonlu hata)."""
+    sym = query.strip()
+    for h in hits:
+        for m in DEFINE.finditer(h.body):
+            if m.group(1) != sym:
+                continue
+            true_val = int(m.group(2), 0)
+            nums = [int(n, 0) for n in CLAIM_NUM.findall(text.replace(sym, ""))]
+            if not nums:
+                return None
+            if all(n == true_val for n in nums):
+                return Claim(text, "reference", "sourced", f"{h.cite()}: #define {sym} {m.group(2)} (sayısal eşleşme)")
+            wrong = [n for n in nums if n != true_val]
+            return Claim(text, "reference", "contradicted",
+                         f"{h.cite()}: #define {sym} {m.group(2)} = {true_val}; iddiadaki {wrong} tutmuyor")
+    return None
+
+
 def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
     try:
         data = llm.json([{"role": "user", "content": EXTRACT_PROMPT.format(context=context[:12000],
@@ -160,6 +184,10 @@ def verify(llm: LLM, context: str, answer: str) -> list[Claim]:
             hits = refpack.search(c["ref_query"], limit=3)
             if not hits:
                 out.append(Claim(text, kind, "guess", f"referansta yok: {c['ref_query']}"))
+                continue
+            det = _numeric_check(text, c["ref_query"], hits)
+            if det is not None:
+                out.append(det)
                 continue
             srcs = "\n\n".join(f"[{i}] {h.cite()}\n{h.body[:1500]}" for i, h in enumerate(hits))
             try:
