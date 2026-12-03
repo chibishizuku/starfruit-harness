@@ -21,6 +21,18 @@ PROFILES_FILE = REPO / "config" / "profiles.toml"
 DEFAULT_PROFILE = os.environ.get("ASISTAN_PROFILE", "small")
 CTX_TOKENS = int(os.environ.get("LLM_CTX", "32768"))  # tools/serve.sh -c ile aynı olmalı
 
+FEATURES_FILE = REPO / "config" / "features.toml"
+
+
+def features() -> dict:
+    """config/features.toml: altyapısı hazır, varsayılan kapalı özellikler. Her çağrıda okunur (açınca hemen)."""
+    return tomllib.loads(FEATURES_FILE.read_text())
+
+
+def feature_on(name: str) -> bool:
+    return bool(features().get(name, {}).get("enabled", False))
+
+
 PERSONA_FILE = REPO / "config" / "persona.md"
 
 

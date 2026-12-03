@@ -1,0 +1,57 @@
+# Altyapısı hazır, varsayılan KAPALI özellikler. Hedef sunucuda / Mac Studio'da açılır.
+# Her biri bağımsız; açmadan önce yorumlarındaki önkoşula bak. `asistan features` hepsinin durumunu gösterir.
+
+# ---------------------------------------------------------------- öğrenme (notlar: Seviye 2-3, Fine-tune)
+[learning]
+enabled = false
+# Kişisel kapsamlar (companion: personal/general) eğitime ancak eğitim YERELSE girer (notlar: kişisel konuşma
+# kiralık GPU'ya gitmez). "rented" iken bu ayar ne olursa olsun kişisel veri dışarıda kalır.
+location = "rented"            # "rented" (kiralık GPU) | "local" (Mac'te MLX, kendi makinen)
+allow_personal_data = false
+
+[learning.star]                # model kendi verisini üretir: cevabı deterministik kontrol edilen görevler
+seed_start = 100000            # dev (1203) ve held-out (7919) tohumlarından uzak; aynı soru çıkarsa atılır
+tasks_per_run = 50
+profile = "large"              # hedef modelde telafiler kapalı başla
+
+[learning.train]
+backend = "trl"                # "trl" (transformers + peft + trl, CUDA sunucu) | "mlx" (mlx-lm, Mac)
+base_model = ""                # HF model kimliği ya da yerel yol; GGUF'un üretildiği modelle AYNI olmalı
+method = "sft"                 # "sft" (STaR + iyi cevaplar) | "dpo" (düzeltme çiftleri: tarz/davranış)
+lora_r = 16
+lora_alpha = 32
+lora_dropout = 0.05
+learning_rate = 1e-4
+epochs = 2
+max_seq_len = 8192
+replay_dataset = ""            # genel veri (jsonl, messages biçimi): unutmayı azaltır (notlar: replay)
+replay_ratio = 0.3
+# Her eğitim zaten birikmiş TÜM veriyle base'den sıfırdan (üst üste adapter eklenmez): notlardaki önlemin en basit hâli.
+
+[learning.gate]                # notlar: "her eğitimden önce/sonra golden set + rollback"
+eval_set = "heldout"
+max_regression = 0             # held-out strict'te izin verilen düşüş (soru sayısı)
+
+# ---------------------------------------------------------------- stateful oturum (KV snapshot)
+[kv_snapshot]
+enabled = false                # `asistan chat` oturumu kapanınca slot KV'si diske, devamında geri yüklenir
+# Snapshot modele bağlı: sunucudaki model değiştiyse snapshot atılır, oturum metinden yeniden kurulur.
+# `asistan mem forget` bütün snapshot'ları siler (unutulan bilgi KV'den geri gelmesin).
+
+# ---------------------------------------------------------------- yetki seviyeleri
+[t2]                           # ağlı shell (modelin kendi home'u + internet)
+enabled = false
+lan_isolated = false           # ÖNKOŞUL: makine kendi VLAN'ında / VM'de, ev ağına (Nyx, router) erişemiyor.
+                               # true yapmadan t2 açılmaz: ağ izolasyonunu harness değil ağ/VM sağlar.
+modes = ["companion"]          # lock-in'de örnekten gelen talimatla dışarı bağlantı riski: varsayılan kapalı
+
+[t3]                           # host shell: her komut SENİN onayınla (sadece etkileşimli oturumda)
+enabled = false
+snapshot_command = ""          # onaylanan her komuttan önce çalışır (ör. "sudo btrfs subvolume snapshot ...")
+                               # boşsa komut snapshot'sız çalışır (uyarıyla)
+
+# ---------------------------------------------------------------- arayüzler
+[web_api]                      # `asistan web`: basit HTTP API + sayfa, token'lı
+enabled = false
+host = "127.0.0.1"             # WireGuard arayüzünün IP'si yapılırsa uzaktan erişilir (WireGuard ayrı kurulur)
+port = 8765

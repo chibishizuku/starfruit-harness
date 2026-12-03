@@ -6,7 +6,8 @@
   asistan ask -f sample.bin "..."     (dosya sandbox /work içine konur)
   asistan ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
   Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
-  asistan fb <id> good|bad ["düzeltilmiş cevap / not"]   (Seviye 2 geri bildirim kaydı)
+  asistan fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
+  asistan learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
   asistan mem list [--scope re]      bellekteki kayıtlar
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
   asistan mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
@@ -116,11 +117,10 @@ def cmd_ask(a) -> int:
 
 
 def cmd_fb(a) -> int:
-    STATE.mkdir(parents=True, exist_ok=True)
-    with open(FEEDBACK, "a") as f:
-        f.write(json.dumps({"id": a.id, "verdict": a.verdict, "note": " ".join(a.note),
-                            "time": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
-    print("kaydedildi")
+    """Seviye 2: açık geri bildirim. `--fix` ile (kötü cevap, düzeltilmiş cevap) çifti -> DPO verisi."""
+    from .learning import data
+    rec = data.record_feedback(a.id, a.verdict, " ".join(a.note), a.fix or "")
+    print("kaydedildi" + (" (düzeltme çifti)" if rec.get("pair") else ""))
     return 0
 
 
@@ -230,6 +230,37 @@ def cmd_skill(a) -> int:
     return 0
 
 
+def cmd_learn(a) -> int:
+    from .learning import adapters, star, train
+    on = config.feature_on("learning")
+    if a.action == "status":
+        print(f"öğrenme hattı: {'AÇIK' if on else 'kapalı'} (config/features.toml [learning])")
+        print(f"etkin adapter: {adapters.active() or '-'}")
+        for name, m in adapters.listing():
+            print(f"  {name:<28} {m.get('status', '?'):<14} örnek={m.get('examples', '?')} kapı={m.get('gate', {}).get('adapter', '-')}")
+        return 0
+    if a.action == "train" and a.dry_run:
+        print(json.dumps(train.run(a.name, dry_run=True), ensure_ascii=False, indent=1))
+        return 0
+    if not on:
+        print("öğrenme hattı kapalı: config/features.toml [learning] enabled = true (sadece `status` ve "
+              "`train --dry-run` kapalıyken çalışır)", file=sys.stderr)
+        return 2
+    if a.action == "star":
+        print(json.dumps(star.run(n=a.n), ensure_ascii=False))
+    elif a.action == "train":
+        print(json.dumps(train.run(a.name), ensure_ascii=False, indent=1))
+    elif a.action == "convert":
+        print(json.dumps(adapters.convert(a.name), ensure_ascii=False, indent=1))
+    elif a.action == "gate":
+        print(json.dumps(adapters.gate(a.name), ensure_ascii=False))
+    elif a.action == "activate":
+        print("etkin:", adapters.activate(None if a.name in (None, "none") else a.name), "(sunucuyu yeniden başlat)")
+    elif a.action == "rollback":
+        print("etkin:", adapters.rollback(), "(sunucuyu yeniden başlat)")
+    return 0
+
+
 def cmd_sanitize(a) -> int:
     from .core.sanitize import sanitize_dir
     scopes = tuple(a.scope or ["re"])
@@ -285,6 +316,12 @@ def main() -> None:
     s.add_argument("-d", "--days", type=int, default=1)
     s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajlar da")
     s.set_defaults(fn=cmd_journal)
+    s = sub.add_parser("learn", help="öğrenme hattı (varsayılan kapalı): status/star/train/convert/gate/activate/rollback")
+    s.add_argument("action", choices=["status", "star", "train", "convert", "gate", "activate", "rollback"])
+    s.add_argument("name", nargs="?")
+    s.add_argument("-n", type=int, help="STaR görev sayısı")
+    s.add_argument("--dry-run", action="store_true", help="train: veriyi ve ayarları doğrula, eğitme")
+    s.set_defaults(fn=cmd_learn)
     s = sub.add_parser("skill", help="skill'ler: list / drafts / approve AD")
     s.add_argument("action", choices=["list", "drafts", "approve"])
     s.add_argument("name", nargs="?")
@@ -304,6 +341,7 @@ def main() -> None:
     s.add_argument("id")
     s.add_argument("verdict", choices=["good", "bad"])
     s.add_argument("note", nargs="*")
+    s.add_argument("--fix", help="doğru cevap: (kötü, düzeltilmiş) çifti olarak saklanır (DPO)")
     s.set_defaults(fn=cmd_fb)
     a = p.parse_args()
     sys.exit(a.fn(a))
