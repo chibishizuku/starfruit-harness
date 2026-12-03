@@ -1,6 +1,7 @@
 """asistan — komut satırı.
 
   asistan ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
+  asistan chat [-l] [--resume ID|last]   süren konuşma (companion; -l lock-in), kaydet/devam, KV snapshot
   asistan ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
   asistan ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
   asistan ask -f sample.bin "..."     (dosya sandbox /work içine konur)
@@ -113,6 +114,56 @@ def cmd_ask(a) -> int:
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
     print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
+    return 0
+
+
+def cmd_chat(a) -> int:
+    """Süren konuşma. Komutlar: /exit (kaydet, çık), /paste (yapıştır; tek satırda EOF ile biter), /notes."""
+    from . import autonomy
+    from .core import session
+    mode = "lockin" if a.lockin else "companion"
+    comp = config.load_profile(a.profile)
+    memory = None if a.no_memory else Memory()
+    agent = Agent(mode=mode, packs=a.pack, comp=comp, memory=memory)
+    sid = session.new_id()
+    if a.resume:
+        saved = session.load(a.resume)
+        sid = saved["id"]
+        session.restore_into(agent, saved)
+        print(f"oturum {sid} devam ediyor ({len(saved['messages'])} mesaj); {session.restore(sid)}", file=sys.stderr)
+    print(f"[{mode} · oturum {sid} · /exit ile çık]", file=sys.stderr)
+    while True:
+        try:
+            line = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            line = "/exit"
+        if not line:
+            continue
+        if line == "/exit":
+            break
+        if line == "/notes":
+            print(agent.notes or "(not yok)")
+            continue
+        paste = None
+        if line == "/paste":
+            buf = []
+            while (l := input()) != "EOF":
+                buf.append(l)
+            paste, line = "\n".join(buf), input("soru> ").strip()
+        autonomy.touch_user_active()
+        turn = agent.ask(line, paste=paste, on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
+        print(turn.answer + "\n")
+        tid = uuid.uuid4().hex[:8]
+        _save_trajectory({"id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": agent.mode.scope,
+                          "mode": mode, "packs": [p.name for p in agent.packs], "profile": comp.profile,
+                          "sanitized": False, "session": sid, "question": line, "messages": agent.messages,
+                          "tool_log": turn.tool_log, "claims": [], "steps": turn.steps, "recalled": turn.recalled})
+        if memory is not None:
+            used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
+            print("  · " + memory.record_turn(agent.llm, mode, line, turn.answer, used_web, tid,
+                                              keywords=agent.last_keywords), file=sys.stderr)
+    session.save(sid, agent)
+    print(f"oturum kaydedildi: {sid} (devam: asistan chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
     return 0
 
 
@@ -334,6 +385,13 @@ def main() -> None:
     s.add_argument("ids", nargs="*")
     s.add_argument("--scope")
     s.set_defaults(fn=cmd_mem)
+    s = sub.add_parser("chat", help="süren konuşma (varsayılan companion); --resume ID|last")
+    s.add_argument("-l", "--lockin", action="store_true")
+    s.add_argument("--resume")
+    s.add_argument("--pack", action="append")
+    s.add_argument("--profile")
+    s.add_argument("--no-memory", action="store_true")
+    s.set_defaults(fn=cmd_chat)
     s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
     s.add_argument("files", nargs="+")
     s.set_defaults(fn=cmd_scan)

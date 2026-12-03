@@ -297,6 +297,9 @@ class Memory:
                 n += _drop_jsonl_lines([STATE / "feedback.jsonl"], row[0])
                 msg += f", kaynak {row[0]} ({n} satır trajectory/geri bildirim) silindi"
             done.append(msg)
+        if any("silindi" in d for d in done):  # notlar: unutulan bilgi KV'den / oturum metninden geri gelmesin
+            from . import session
+            done.append(f"oturum dosyaları ve KV snapshot'ları silindi ({session.forget_all()})")
         return done
 
 

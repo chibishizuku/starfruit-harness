@@ -1,0 +1,122 @@
+"""Süren konuşma (`asistan chat`) ve KV snapshot (notlar: Stateful kararı; varsayılan KAPALI: features.toml [kv_snapshot]).
+
+Oturum metni her zaman kaydedilir (state/sessions/<id>.json): devam etmek için tek gereken bu. KV snapshot sadece
+HIZ içindir (notlar: "stateful = cache yönetimi, süreklilik bellekten gelir"): uzun geçmişi devamında yeniden
+işlememek. Kurallar (notlar: edge case'ler):
+  - snapshot modele bağlı: sunucudaki model (yol + boyut) değiştiyse atılır, oturum metinden yeniden kurulur
+  - `asistan mem forget` bütün snapshot'ları ve oturum dosyalarını siler (unutulan bilgi KV'den geri gelmesin)
+  - bozuk / eksik snapshot: atılır, metinden devam (işler tekrar çalıştırılabilir)
+Sunucu tek slot (-np 1): slot 0. Dosyalar llama-server'ın --slot-save-path'inde (state/slots).
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+
+from .. import config
+from . import memory
+
+SERVER = "http://127.0.0.1:8080"
+
+
+def sessions_dir() -> Path:
+    d = memory.STATE / "sessions"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def slots_dir() -> Path:
+    return memory.STATE / "slots"
+
+
+def new_id() -> str:
+    return f"{datetime.now():%Y%m%d-%H%M%S}"
+
+
+def save(sid: str, agent) -> Path:
+    p = sessions_dir() / f"{sid}.json"
+    p.write_text(json.dumps({"id": sid, "mode": agent.mode.name, "packs": [x.name for x in agent.packs],
+                             "messages": agent.messages[1:], "notes": agent.notes, "last_paste": agent.last_paste,
+                             "saved": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False))
+    return p
+
+
+def load(sid: str) -> dict:
+    if sid == "last":
+        files = sorted((p for p in sessions_dir().glob("*.json") if not p.name.endswith(".kv.json")),
+                       key=lambda p: p.stat().st_mtime)
+        if not files:
+            raise FileNotFoundError("kayıtlı oturum yok")
+        sid = files[-1].stem
+    return json.loads((sessions_dir() / f"{sid}.json").read_text())
+
+
+def restore_into(agent, saved: dict) -> None:
+    """System prompt GÜNCEL olanı kalır (persona değişmiş olabilir); konuşma kaydedilenden."""
+    agent.messages = [agent.messages[0], *saved["messages"]]
+    agent.notes = saved.get("notes", "")
+    agent.last_paste = saved.get("last_paste", "")
+
+
+# ---------------------------------------------------------------- KV snapshot
+
+def _model_identity(http) -> str:
+    props = http.get(f"{SERVER}/props", timeout=5).json()
+    path = props.get("model_path") or props.get("default_generation_settings", {}).get("model", "")
+    size = Path(path).stat().st_size if path and Path(path).exists() else 0
+    return f"{path}:{size}"
+
+
+def _safe(sid: str) -> str:
+    return re.sub(r"[^\w.-]", "_", sid)
+
+
+def snapshot(sid: str, http=None) -> str:
+    if not config.feature_on("kv_snapshot"):
+        return "kv snapshot kapalı"
+    http = http or httpx.Client()
+    try:
+        r = http.post(f"{SERVER}/slots/0?action=save", json={"filename": f"{_safe(sid)}.bin"}, timeout=120)
+        r.raise_for_status()
+        (sessions_dir() / f"{sid}.kv.json").write_text(json.dumps({"model": _model_identity(http),
+                                                                     "time": datetime.now().isoformat()}))
+        return f"kv kaydedildi ({r.json().get('n_saved', '?')} token)"
+    except Exception as e:
+        return f"kv kaydedilemedi ({e.__class__.__name__}); oturum metni kayıtlı"
+
+
+def restore(sid: str, http=None) -> str:
+    if not config.feature_on("kv_snapshot"):
+        return "kv snapshot kapalı"
+    meta_p = sessions_dir() / f"{sid}.kv.json"
+    if not meta_p.exists():
+        return "kv yok; metinden kuruluyor"
+    http = http or httpx.Client()
+    try:
+        if json.loads(meta_p.read_text())["model"] != _model_identity(http):
+            drop_snapshot(sid)
+            return "model değişmiş: kv atıldı, metinden kuruluyor"
+        r = http.post(f"{SERVER}/slots/0?action=restore", json={"filename": f"{_safe(sid)}.bin"}, timeout=120)
+        r.raise_for_status()
+        return f"kv geri yüklendi ({r.json().get('n_restored', '?')} token)"
+    except Exception as e:
+        drop_snapshot(sid)
+        return f"kv geri yüklenemedi ({e.__class__.__name__}): atıldı, metinden kuruluyor"
+
+
+def drop_snapshot(sid: str) -> None:
+    (sessions_dir() / f"{sid}.kv.json").unlink(missing_ok=True)
+    (slots_dir() / f"{_safe(sid)}.bin").unlink(missing_ok=True)
+
+
+def forget_all() -> int:
+    """Unut komutu: bütün KV snapshot'ları ve oturum dosyaları. Kalıcı olan bellek ve trajectory'ler (orada silinir)."""
+    n = 0
+    for p in [*sessions_dir().glob("*.json"), *(slots_dir().glob("*.bin") if slots_dir().exists() else [])]:
+        p.unlink(missing_ok=True)
+        n += 1
+    return n
