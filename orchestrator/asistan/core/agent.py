@@ -152,6 +152,33 @@ class Agent:
         turn.steps += 1
         return rep.content.strip()
 
+    # ------------------------------------------------------------ context sıkıştırma
+
+    KEEP_RECENT = 6          # son N mesaj hiç kısaltılmaz (son adımlar)
+    COMPRESS_AT = 0.6        # tahmini prompt context'in bu oranını geçince (cevap + düşünme payı kalsın)
+
+    def _estimate_tokens(self) -> int:
+        return len(json.dumps(self.messages, ensure_ascii=False)) // 3  # kaba ve temkinli (kod, TR, hex)
+
+    def _compress(self, turn: Turn) -> None:
+        """Notlar: "context uzun görev ortasında doluyor -> sıkıştırma; görevin hedefi ve son adımlar korunur".
+        Deterministik: eski ARAÇ çıktıları baş + son kısmına indirilir. System prompt, kullanıcı mesajları (hedef)
+        ve son KEEP_RECENT mesaj aynen kalır; mesaj yapısı (araç çağrısı -> araç cevabı) bozulmaz. Sıkıştırılan
+        noktadan sonrası prefix cache'ten gelmez (bilinçli bedel)."""
+        limit = int(config.CTX_TOKENS * self.COMPRESS_AT)
+        if self._estimate_tokens() <= limit:
+            return
+        old = self.messages[1:-self.KEEP_RECENT] if len(self.messages) > self.KEEP_RECENT + 1 else []
+        for keep_head, keep_tail in ((1200, 400), (300, 150)):
+            for m in old:
+                c = m.get("content") or ""
+                if m["role"] == "tool" and len(c) > keep_head + keep_tail + 200:
+                    m["content"] = (c[:keep_head] + f"\n...[harness: {len(c) - keep_head - keep_tail} characters "
+                                    "elided to save context; call the tool again if you need them]...\n" + c[-keep_tail:])
+            if self._estimate_tokens() <= limit:
+                break
+        turn.notes.append(f"context sıkıştırıldı (~{self._estimate_tokens()} token)")
+
     def _harness_check(self, text: str) -> None:
         self.messages.append({"role": "user", "content": f"<harness_check>{text}</harness_check>"})
 
@@ -159,6 +186,7 @@ class Agent:
 
     def _loop(self, turn: Turn, ctx: ToolContext, on_event, max_steps: int) -> str:
         for _ in range(max_steps):
+            self._compress(turn)
             try:
                 rep = self._step()
             except httpx.HTTPStatusError as e:

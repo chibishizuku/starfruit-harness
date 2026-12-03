@@ -342,3 +342,24 @@ def test_skills_index_and_tool(tmp_path, monkeypatch):
     assert "my-trick" not in Agent("lockin", comp=LARGE, llm=FakeLLM()).skills
     skills.approve("my-trick")
     assert "my-trick" in Agent("lockin", comp=LARGE, llm=FakeLLM()).skills
+
+
+# ---------------------------------------------------------------- context sıkıştırma
+
+def test_context_compression_keeps_goal_and_recent(monkeypatch):
+    from asistan import config as cfg
+    monkeypatch.setattr(cfg, "CTX_TOKENS", 8000)
+    big = "print('A' * 30000)"
+    calls = [{"name": "run_python", "args": {"code": big}} for _ in range(4)]
+    llm = FakeLLM(*calls, "bitti")
+    a = Agent("companion", comp=LARGE, llm=llm)
+    turn = a.ask("Uzun bir görev: hedefim X'i bulmak.")
+    assert any("sıkıştırıldı" in n for n in turn.notes)
+    last_prompt = llm.seen[-1]
+    assert last_prompt[1]["content"].endswith("Uzun bir görev: hedefim X'i bulmak.")  # hedef aynen
+    tools = [m for m in last_prompt if m["role"] == "tool"]
+    assert "elided" in tools[0]["content"] and "elided" not in tools[-1]["content"]  # eski kısaldı, son aynen
+    roles = [m["role"] for m in last_prompt]
+    for i, r in enumerate(roles):  # her araç cevabından önce araç çağıran bir assistant mesajı
+        if r == "tool":
+            assert roles[i - 1] in ("assistant", "tool")
