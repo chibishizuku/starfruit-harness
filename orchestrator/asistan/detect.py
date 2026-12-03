@@ -19,6 +19,7 @@ class PreAnalysis:
     text: str
     registers: dict[str, int] = field(default_factory=dict)  # emülasyon sonrası değişen register'lar
     steps: list[tuple[str, dict[str, int]]] = field(default_factory=list)  # (komut, değiştirdiği register'lar)
+    flags: dict[str, int] = field(default_factory=dict)  # son durumdaki CF/ZF/SF/OF/PF
 
     def locate(self, reg: str, value: int) -> str | None:
         """Yanlış son değer izde bir ara değerse: o değeri hangi komuttan sonra aldığını ve sonra ne olduğunu söyle."""
@@ -79,7 +80,8 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
     for m in re.finditer(r"^\s+0x[0-9a-f]+: ([^;\n]*?)\s*(?:; (.*))?$", res.stdout, re.M):
         steps.append((m.group(1), {k: int(v, 16) for k, v in re.findall(r"(\w+)=(0x[0-9a-f]+)", m.group(2) or "")}))
     return PreAnalysis(text=(f"<preanalysis tool=\"emulate_x86\" bits={bits} note=\"run by the harness on the pasted code; "
-            f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs, steps=steps)
+            f"registers start at 0 unless set by the code\">\n{res.stdout.strip()}\n</preanalysis>"), registers=regs, steps=steps,
+                       flags={k: int(v) for k, v in re.findall(r"\b([CPZSO]F)=([01])", res.stdout)})
 
 
 FINAL = re.compile(r"(?:final|sonuç|son değer|cevap|result)[^\n0-9]{0,40}?(0x[0-9a-fA-F]+)", re.I)

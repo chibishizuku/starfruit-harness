@@ -47,7 +47,7 @@ EXTRACT_SCHEMA = {
     "required": ["claims"],
 }
 
-EXTRACT_PROMPT = """Extract the testable factual claims from the ANSWER below (max 8, most important first). Each claim must be ONE specific, checkable statement with its concrete values (e.g. "the decoded string is 'abc'", "EAX is 0x10 after the snippet"). Skip filler and restatements of the question.
+EXTRACT_PROMPT = """Extract the testable factual claims from the ANSWER below (max 8, most important first). Each claim must be ONE specific, checkable statement with its concrete values (e.g. "the decoded string is 'abc'", "EAX is 0x10 after the snippet"). Skip filler and restatements of the question. Skip statements about where the answer's information came from (file names, line numbers, citations).
 
 kind:
 - "computable": can be decided by running code on the inputs present in CONTEXT (byte values, arithmetic, XOR/decoding results, register values after instructions, disassembly of given bytes, array lengths, hashes). The value of a NAMED Windows constant/flag/struct offset is never computable: it is "reference", even if the answer derived it with arithmetic.
@@ -70,7 +70,7 @@ CHECK_SCHEMA = {
 
 CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE claim, and nothing else.
 - Recompute the relevant value from the original inputs in CONTEXT. Respect every detail of the inputs (call arguments, lengths, types, widths, signedness).
-- Compare the recomputed value with the specific value stated in the CLAIM. Compare numbers as integers (0x08 == 0x8 == 8), never as strings; compare strings exactly.
+- Compare the recomputed value with the specific value stated in the CLAIM. Compare numbers as integers (0x08 == 0x8 == 8), never as strings; compare strings exactly. Compare byte sequences as lists of ints (e.g. `list(data) == [0x47, 0x65]`); if the CLAIM is about a decoded string, decode only as many bytes as the code in CONTEXT actually processes.
 - Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
 - Run at top level (no uncalled functions). Libraries: capstone, keystone, z3.
 - For any claim about assembly results, use the helper instead of the Unicorn API:
@@ -173,12 +173,22 @@ def _reg_value(state: dict[str, int], reg: str) -> int | None:
     return None
 
 
+FLAG_CLAIM = re.compile(r"\b([CZSOP]F)\b[^.\n]{0,25}?(?:=\s*|\bis\s+|\bflag(?:\s+value)?\s+is\s+|:\s*)(?:([01])\b|(set|clear|cleared))", re.I)
+
+
 def _trace_check(text: str, pre) -> "Claim | None":
     """Asm ara adım iddiası ("`shl eax, 4` sonrası EAX = 0x..") -> ön analiz iziyle LLM'siz karşılaştır.
     Model yazdığı kontrol kodlarında ara adım iddiasını kodun tamamını çalıştırıp son değerle kıyaslıyordu."""
     from .detect import MNEMONICS
     if not pre or not getattr(pre, "steps", None):
         return None
+    fm = FLAG_CLAIM.search(text)
+    if fm and pre.flags and not re.search(r"\b(?:after|sonra)\b.{0,40}`", text, re.I):
+        f = fm.group(1).upper()
+        said = int(fm.group(2) or {"set": 1, "1": 1}.get((fm.group(3) or "").lower(), 0))
+        if f in pre.flags:
+            st = "verified" if pre.flags[f] == said else "refuted"
+            return Claim(text, "computable", st, f"emülatör: son durumda {f}={pre.flags[f]}, iddia {f}={said}")
     cand = re.compile(rf"\b(?:{MNEMONICS})\b(?:[ \t]+[\w\[\]+*-]+(?:[ \t]*,[ \t]*[\w\[\]+*-]+)*)?", re.I)
     states, cur = [], {}
     for _, ch in pre.steps:
@@ -193,10 +203,12 @@ def _trace_check(text: str, pre) -> "Claim | None":
     if not match_idx:
         return None
     rest = text[:used.start()] + " " + text[used.end():]
-    vals = re.findall(r"0x[0-9a-fA-F]+", rest)
+    operands = {int(t, 16) for t in re.findall(r"0x[0-9a-fA-F]+", used.group(0))}
+    vals = [int(v, 16) for v in re.findall(r"0x[0-9a-fA-F]+", rest)]
+    vals = [v for v in vals if v not in operands]  # "`add eax, 0x9e7` adds 0x9E7" -> operand, iddia değil
     if not vals:
         return None
-    claimed = int(vals[-1], 16)
+    claimed = vals[-1]
     regs = re.findall(r"\b(r[a-d]x|e[a-d]x|[a-d][xlh]|e[sd]i|e[bs]p|r[sd]i|r[bs]p|r\d{1,2}[dwb]?)\b", rest, re.I)
     ins_ops = used.group(0).split(None, 1)
     reg = (regs[-1] if regs else (ins_ops[1].split(",")[0].strip() if len(ins_ops) > 1 else "")).lower()

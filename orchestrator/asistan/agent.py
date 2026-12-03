@@ -6,13 +6,18 @@ Değişen kısımlar (saat, yapıştırılan içerik, soru) en sonda, kullanıc�
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import httpx
+
 from .detect import PreAnalysis, conflicts, missing_symbols, preanalyze, symbol_conflicts
 from .llm import LLM, Reply
 from .tools import TOOL_SPECS, ToolContext, execute
+
+RAW_TOOL_CALL = re.compile(r"<tool(?:_call)?>|<function=|<parameter[ =>]|^\s*\{\s*\"name\"\s*:\s*\"(?:run_python|emulate_x86|ref_search)\"", re.M)
 
 RE_SYSTEM = """You are a reverse-engineering assistant for a single user, a junior malware analyst who is learning. The biggest risk is that she learns something wrong from you. Accuracy beats speed and beats sounding confident.
 
@@ -82,11 +87,32 @@ class REAgent:
 
     def _loop(self, turn: Turn, ctx: ToolContext, on_event, max_steps: int) -> str:
         for _ in range(max_steps):
-            rep = self._step()
+            try:
+                rep = self._step()
+            except httpx.HTTPStatusError as e:
+                # llama-server araç argümanını JSON olarak parse edemeyince 500 döner. Görülen sebep: model
+                # itiraz baskısında run_python kodunun içinde aynı yorum bloğunu token limitine kadar tekrarladı.
+                if e.response.status_code != 500:
+                    raise
+                turn.steps += 1
+                turn.notes.append("bozuk araç çağrısı (sunucu 500): modele geri bildirildi")
+                self.messages.append({"role": "user", "content": (
+                    "<harness_check>Your last tool call could not be parsed: its arguments were cut off, "
+                    "probably because they were too long or repeated themselves. If you still need a tool, "
+                    "call it again with short code and no long comments. Otherwise write your final answer."
+                    "</harness_check>")})
+                continue
             turn.timings.append(rep.timings)
             if rep.reasoning:
                 turn.reasoning.append(rep.reasoning)
             turn.steps += 1
+            if not rep.tool_calls and RAW_TOOL_CALL.search(rep.content or ""):
+                # Model araç çağrısını yanlış biçimde düz metin olarak yazdı; parser yakalamadı.
+                turn.notes.append("metin içinde araç çağrısı: modele geri bildirildi")
+                self.messages.append({"role": "user", "content": (
+                    "<harness_check>You wrote a tool call as plain text, so it was not executed. Use the "
+                    "function-calling interface to call the tool, or write your final answer.</harness_check>")})
+                continue
             if not rep.tool_calls:
                 content = rep.content.strip()
                 if not content:
