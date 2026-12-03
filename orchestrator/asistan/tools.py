@@ -116,6 +116,27 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "emulate_windows",
+            "description": (
+                "Emulate Windows code with speakeasy (Mandiant): shellcode bytes or an attached PE file. Reports "
+                "the Windows API calls with arguments, process/file/registry/network events, dynamically "
+                "executed code and where emulation stopped. Use it for shellcode or code that calls Windows APIs "
+                "(PEB walking, API hashing, injection). It is emulation, not real Windows: unmodelled APIs can "
+                "stop it early, and large programs (games, installers) will not get far."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "code_hex": {"type": "string", "description": "shellcode bytes as hex"},
+                    "file": {"type": "string", "description": "or: name of an attached PE file"},
+                    "arch": {"type": "string", "enum": ["x86", "amd64"]},
+                },
+            },
+        },
+    },
 ]
 
 
@@ -123,6 +144,25 @@ TOOL_SPECS = [
 class ToolContext:
     files: dict[str, bytes] = field(default_factory=dict)
     log: list[dict] = field(default_factory=list)
+
+
+def run_speakeasy(args: dict, files: dict[str, bytes], timeout: int = 90) -> str:
+    tpl = (Path(__file__).parent / "speakeasy_template.py").read_text()
+    inp = {"arch": args.get("arch", "x86"), "max_api": 150}
+    send = {}
+    if args.get("file"):
+        fname = Path(args["file"]).name
+        data = next((b for n, b in files.items() if Path(n).name == fname), None)
+        if data is None:
+            return f"no attached file named {fname!r}"
+        inp["file"], send[fname] = fname, data
+    elif args.get("code_hex"):
+        inp["code_hex"] = args["code_hex"]
+    else:
+        return "give code_hex or file"
+    send["se_input.json"] = json.dumps(inp).encode()
+    res = sandbox.run_python(tpl, files=send, timeout=timeout, memory="3G")
+    return res.for_model()
 
 
 def execute(name: str, args_json: str, ctx: ToolContext) -> str:
@@ -156,6 +196,10 @@ def execute(name: str, args_json: str, ctx: ToolContext) -> str:
                        "matches for other symbols. Do not attribute their values to it; it may not exist.\n\n"
                        + out)
         ctx.log.append({"tool": name, "query": args.get("query"), "hits": [h.cite() for h in hits]})
+        return out
+    if name == "emulate_windows":
+        out = run_speakeasy(args, ctx.files)
+        ctx.log.append({"tool": name, "args": {k: str(v)[:200] for k, v in args.items()}, "out": out[:2000]})
         return out
     if name in ("capa_scan", "floss_scan"):
         fname = Path(args.get("file", "")).name

@@ -62,12 +62,44 @@ def asm_lines(paste: str) -> list[str] | None:
     return clean
 
 
+HEX_TOKEN = re.compile(r"(?:0x|\\x)?([0-9a-fA-F]{2})(?![0-9a-fA-F])")
+
+
+def hex_bytes(paste: str) -> bytes | None:
+    """`\\x31\\xc9...`, `31 c9 64 ...`, `0x31, 0xc9` ya da düz hex dizisi -> bytes (en az 16 byte)."""
+    t = re.sub(r"(?m)^\s*(?:unsigned\s+)?char\s+\w+\[\]\s*=\s*|[\"';{}]|\s*//.*$", " ", paste)
+    compact = re.sub(r"\s+", "", t)
+    if re.fullmatch(r"(?:[0-9a-fA-F]{2}){16,}", compact):
+        return bytes.fromhex(compact)
+    toks = HEX_TOKEN.findall(t)
+    rest = HEX_TOKEN.sub("", t)
+    if len(toks) >= 16 and not re.search(r"[g-zG-Z]", rest.replace("x", "").replace("X", "")):
+        return bytes(int(x, 16) for x in toks)
+    return None
+
+
+def preanalyze_bytes(code: bytes) -> PreAnalysis | None:
+    """Ham byte (shellcode) -> disassembly + speakeasy (Windows API emülasyonu)."""
+    from .tools import run_speakeasy
+    import capstone
+    amd64 = b"\x65\x48\x8b" in code or b"\x65\x4c\x8b" in code  # gs: tabanlı PEB erişimi -> 64-bit
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64 if amd64 else capstone.CS_MODE_32)
+    dis = [f"  {i.address:#06x}: {i.mnemonic} {i.op_str}".rstrip() for i in md.disasm(code, 0)]
+    shown = dis[:80] + ([f"  ... (+{len(dis) - 80} instructions)"] if len(dis) > 80 else [])
+    se = run_speakeasy({"code_hex": code.hex(), "arch": "amd64" if amd64 else "x86"}, {}, timeout=60)
+    return PreAnalysis(text=(f"<preanalysis tool=\"disasm+emulate_windows\" note=\"the paste looks like raw bytes "
+            f"({len(code)} bytes); the harness disassembled it as {'x64' if amd64 else 'x86'} (linear sweep from offset 0: "
+            "data mixed into code disassembles as garbage) and ran it in speakeasy\">\n"
+            "disassembly:\n" + "\n".join(shown) + "\n\n" + se + "\n</preanalysis>"))
+
+
 def preanalyze(paste: str | None) -> PreAnalysis | None:
     if not paste:
         return None
     lines = asm_lines(paste)
     if not lines:
-        return None
+        code = hex_bytes(paste)
+        return preanalyze_bytes(code) if code else None
     bits = 64 if REG64.search(paste) else 32
     tpl = (Path(__file__).parent / "emu_template.py").read_text()
     args = {"bits": bits, "asm": "\n".join(lines)}

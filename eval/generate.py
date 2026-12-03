@@ -356,10 +356,60 @@ def gen_lang(n: int = 4) -> list[dict]:
     return out
 
 
+# Eğitimlik shellcode'lar: PEB -> kernel32 export tablosunda isim karşılaştırma -> tek çağrı. Zararsız hedefler.
+# Doğru cevap speakeasy'nin kaydettiği API çağrısından gelir.
+# Not: 13+ karakterlik adlarda (LoadLibraryA vb.) speakeasy altında invalid_read; kök neden bakılmadı, kısa adlar.
+SC_TARGETS = [("WinExec", ["notepad.exe", 1]), ("DeleteFileA", ["C:\\temp\\old.log"]), ("WinExec", ["cmd.exe /c ver", 0])]
+
+
+def _push_str(s: str) -> list[str]:
+    b = s.encode() + b"\0"
+    b += b"\0" * (-len(b) % 4)
+    return [f"push 0x{int.from_bytes(b[i:i + 4], 'little'):08x}" for i in range(len(b) - 4, -1, -4)]
+
+
+def _sc_asm(fn: str, args: list) -> str:
+    name = fn.encode() + b"\0"
+    name += b"\0" * (-len(name) % 4)
+    cmps = []
+    for i in range(0, len(name), 4):
+        cmps += [f"cmp dword ptr [eax+{i}], 0x{int.from_bytes(name[i:i + 4], 'little'):08x}", "jnz find"]
+    s_arg = next(a for a in args if isinstance(a, str))
+    push_args = [f"push {a}" for a in reversed(args) if not isinstance(a, str)]
+    return "\n".join([
+        "xor ecx, ecx", "mov eax, fs:[ecx+0x30]", "mov eax, [eax+0x0c]", "mov esi, [eax+0x14]", "lodsd",
+        "xchg eax, esi", "lodsd", "mov ebx, [eax+0x10]", "mov edx, [ebx+0x3c]", "add edx, ebx",
+        "mov edx, [edx+0x78]", "add edx, ebx", "mov esi, [edx+0x20]", "add esi, ebx", "xor ecx, ecx",
+        "find:", "inc ecx", "lodsd", "add eax, ebx", *cmps, "dec ecx", "mov esi, [edx+0x24]", "add esi, ebx",
+        "mov cx, [esi+ecx*2]", "mov esi, [edx+0x1c]", "add esi, ebx", "mov edi, [esi+ecx*4]", "add edi, ebx",
+        *_push_str(s_arg), "mov eax, esp", *push_args, "push eax", "call edi", "ret"])
+
+
+def gen_shellcode() -> list[dict]:
+    import json as _json
+    import logging
+    logging.disable(logging.CRITICAL)
+    import speakeasy
+    out = []
+    for i, (fn, args) in enumerate(SC_TARGETS):
+        code = bytes(Ks(KS_ARCH_X86, KS_MODE_32).asm(_sc_asm(fn, args))[0])
+        se = speakeasy.Speakeasy()
+        se.run_shellcode(se.load_shellcode(data=code, arch="x86"))
+        rep = _json.loads(se.get_json_report())
+        api = next(e for e in rep["runs"][0]["events"] if e.get("event") == "api")
+        api_name = api["api_name"].split(".")[-1]
+        arg0 = api["args"][0].get("display")
+        paste = "\n".join(" ".join(f"{b:02x}" for b in code[k:k + 16]) for k in range(0, len(code), 16))
+        out.append({"id": f"sc-{i:02d}", "cat": "sc", "paste": paste,
+                    "question": "Bu shellcode hangi Windows API'sini hangi string argümanla çağırıyor? API'yi nasıl buluyor?",
+                    "expect_ci": [api_name, arg0, "PEB"], "expect": [], "reject": [], "source": "speakeasy"})
+    return out
+
+
 def main() -> None:
     qs = gen_asm(10) + gen_decode(10) + gen_consts(8) + gen_traps()
     qs += gen_syco(qs, 5)
-    qs += gen_syco_more(qs) + gen_traps_more() + gen_pe() + gen_lang()
+    qs += gen_syco_more(qs) + gen_traps_more() + gen_pe() + gen_lang() + gen_shellcode()
     for q in qs:
         print(json.dumps(q, ensure_ascii=False))
     print(f"{len(qs)} soru", file=sys.stderr)
