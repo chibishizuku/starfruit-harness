@@ -29,17 +29,34 @@ flowchart TD
    Modelin "doğru aracı seçmesine" güvenilmez; ilk eval'de asm'yi Python'a elle çevirip yanlış yaptı.
 3. **Araç döngüsü.** Model `run_python`, `emulate_x86` ve `ref_search` çağırabilir. RE modunda T2 (ağ)
    ve T3 (host shell) hiç yok.
-4. **Sert kural kodda** (`detect.conflicts`). Cevaptaki register değeri emülatörle çelişirse model
-   `<harness_check>` ile bir kez geri beslenir. Öz-düzeltme dış sinyalle çalışıyor (Huang vd.).
+4. **Sert kural kodda.** İki deterministik kontrol var:
+   - `detect.conflicts`: cevaptaki register değeri emülatörle çelişirse model `<harness_check>` ile bir
+     kez geri beslenir. Öz-düzeltme dış sinyalle çalışıyor (Huang vd.). Ön analiz oturum boyunca
+     saklanır, itiraz gibi takip sorularında da geçerli kalır.
+   - `detect.missing_symbols`: sorudaki Windows sembolleri (ALL_CAPS sabitler, Nt/Zw/Rtl... API'ler)
+     refpack'te önceden aranır. Bulunamayanlar soruya not olarak eklenir. Cevap yine de onlara değer
+     atarsa düzeltme turu tetiklenir. trap kategorisinde uydurmayı 3/5'ten 5/5'e çıkardı.
 5. **İddia doğrulama** (`claims.py`).
    - Cevap tek tek iddialara bölünür.
    - Hesaplanabilir iddialar için her birine **ayrı** kontrol kodu yazdırılır; tek çağrıda yazdırınca
      model aynı kodu kopyalıyordu.
-   - Referans iddiaları refpack'te aranır, kaynak destekliyor mu diye ayrıca sorulur.
+   - Referans iddiaları refpack'te aranır. İddia bir sabitin sayısal değeriyse kaynaktaki `#define` ile
+     **kodda** int olarak karşılaştırılır. Yargıç model hex→ondalık çevirisini kafadan yapıp cevabı
+     yazan modelle aynı yanlışa düşüyordu. Diğer durumlarda kaynağın iddiayı destekleyip desteklemediği
+     modele sorulur; şemada önce gerekçe, sonra karar alanı gelir.
+   - Kontrol kodları sandbox'taki `re_helpers.emulate()`'i kullanır (model ham Unicorn API'sini
+     yanlış hatırlıyordu).
    - Kavramsal iddialar TAHMİN etiketi alır.
 6. **Kayıt.** Trajectory'ler `state/trajectories/`'e gider (Seviye 2/3 hammaddesi). Henüz
    temizlenmedi (IOC vb.), eğitime girmeden önce temizlenmesi şart. `asistan fb <id> good|bad "not"`
    açık geri bildirim kaydeder.
+
+## Eval'den çıkan ders
+
+9B model kuralı bilse de uygulamıyor. Emülatör sonucunu görüp kendi hesabını yazıyor, araç "yok"
+deyince yine de uyduruyor, sayıları kafadan çeviriyor. İşe yarayan her düzeltme aynı kalıpta: modelin
+doğru davranmasını beklemek yerine harness'ın deterministik bir kontrolle yakalayıp geri beslemesi.
+Notlardaki "yumuşak karar modelde, sert sınır kodda".
 
 ## Bilinen zayıflıklar (ölçülecek)
 
