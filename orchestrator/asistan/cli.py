@@ -15,6 +15,7 @@
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
   asistan life on|off|status|tick     otonom döngü (companion); asistan sus 3h; asistan journal [--inbox]
   asistan skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
+  asistan web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
   asistan sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
 """
 from __future__ import annotations
@@ -177,6 +178,36 @@ def cmd_chat(a) -> int:
                                               keywords=agent.last_keywords), file=sys.stderr)
     session.save(sid, agent)
     print(f"oturum kaydedildi: {sid} (devam: asistan chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
+    return 0
+
+
+def cmd_web(a) -> int:
+    from . import web_api
+    cfg = config.features()["web_api"]
+    if not cfg.get("enabled"):
+        print("web API kapalı: config/features.toml [web_api] enabled = true", file=sys.stderr)
+        return 2
+    if cfg["host"] not in ("127.0.0.1", "localhost"):
+        print(f"UYARI: {cfg['host']} dinleniyor. Bu WireGuard arayüzünün IP'si olmalı (TLS yok, şifreleme WireGuard'da).",
+              file=sys.stderr)
+    srv = web_api.serve()
+    print(f"http://{cfg['host']}:{cfg['port']}/  token: {web_api.token()}", file=sys.stderr)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+def cmd_features(a) -> int:
+    f = config.features()
+    notes = {"learning": f"yer={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
+             "kv_snapshot": "asistan chat oturumları", "t2": f"lan_isolated={f['t2']['lan_isolated']} modlar={f['t2']['modes']}",
+             "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}",
+             "web_api": f"{f['web_api']['host']}:{f['web_api']['port']}"}
+    for k, v in notes.items():
+        print(f"{k:<12} {'AÇIK ' if f[k].get('enabled') else 'kapalı'}  {v}")
+    print("(config/features.toml)")
     return 0
 
 
@@ -405,6 +436,10 @@ def main() -> None:
     s.add_argument("--profile")
     s.add_argument("--no-memory", action="store_true")
     s.set_defaults(fn=cmd_chat)
+    s = sub.add_parser("features", help="altyapısı hazır, varsayılan kapalı özelliklerin durumu")
+    s.set_defaults(fn=cmd_features)
+    s = sub.add_parser("web", help="uzaktan arayüz (varsayılan kapalı; WireGuard ile)")
+    s.set_defaults(fn=cmd_web)
     s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
     s.add_argument("files", nargs="+")
     s.set_defaults(fn=cmd_scan)

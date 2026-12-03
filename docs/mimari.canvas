@@ -5,7 +5,7 @@
    "type": "group",
    "label": "İşletme / güvenlik",
    "x": 1260,
-   "y": 1432,
+   "y": 1984,
    "width": 400,
    "height": 224
   },
@@ -14,7 +14,7 @@
    "type": "group",
    "label": "Eval",
    "x": 1260,
-   "y": 548,
+   "y": 1100,
    "width": 400,
    "height": 800
   },
@@ -25,7 +25,7 @@
    "x": 1260,
    "y": 120,
    "width": 400,
-   "height": 344
+   "height": 896
   },
   {
    "id": "now-g-pkb",
@@ -50,7 +50,7 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 420,
-   "y": 1780,
+   "y": 1960,
    "width": 400,
    "height": 896
   },
@@ -61,7 +61,7 @@
    "x": 420,
    "y": 704,
    "width": 400,
-   "height": 992
+   "height": 1172
   },
   {
    "id": "now-g-cfg",
@@ -77,7 +77,7 @@
    "type": "group",
    "label": "Otonomi (companion tarafı)",
    "x": 0,
-   "y": 976,
+   "y": 1288,
    "width": 400,
    "height": 704
   },
@@ -86,9 +86,9 @@
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 0,
-   "y": 656,
+   "y": 812,
    "width": 400,
-   "height": 236
+   "height": 392
   },
   {
    "id": "now-g-if",
@@ -97,7 +97,7 @@
    "x": 0,
    "y": 120,
    "width": 400,
-   "height": 452
+   "height": 608
   },
   {
    "id": "now-cli",
@@ -119,11 +119,21 @@
    "color": "2"
   },
   {
+   "id": "now-remote",
+   "type": "text",
+   "text": "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
+   "x": 30,
+   "y": 458,
+   "width": 340,
+   "height": 132,
+   "color": "2"
+  },
+  {
    "id": "now-notify",
    "type": "text",
    "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
    "x": 30,
-   "y": 458,
+   "y": 614,
    "width": 340,
    "height": 84
   },
@@ -132,16 +142,26 @@
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 30,
-   "y": 706,
+   "y": 862,
    "width": 340,
    "height": 156
+  },
+  {
+   "id": "now-kvsnap",
+   "type": "text",
+   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
+   "x": 30,
+   "y": 1042,
+   "width": 340,
+   "height": 132,
+   "color": "2"
   },
   {
    "id": "now-loop",
    "type": "text",
    "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
    "x": 30,
-   "y": 1026,
+   "y": 1338,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -151,7 +171,7 @@
    "type": "text",
    "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
    "x": 30,
-   "y": 1206,
+   "y": 1518,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -161,7 +181,7 @@
    "type": "text",
    "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
    "x": 30,
-   "y": 1338,
+   "y": 1650,
    "width": 340,
    "height": 132
   },
@@ -170,7 +190,7 @@
    "type": "text",
    "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
    "x": 30,
-   "y": 1494,
+   "y": 1806,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -249,11 +269,21 @@
    "height": 132
   },
   {
+   "id": "now-t2t3",
+   "type": "text",
+   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da",
+   "x": 450,
+   "y": 1534,
+   "width": 340,
+   "height": 156,
+   "color": "2"
+  },
+  {
    "id": "now-compress",
    "type": "text",
    "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
    "x": 450,
-   "y": 1534,
+   "y": 1714,
    "width": 340,
    "height": 132
   },
@@ -262,7 +292,7 @@
    "type": "text",
    "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 450,
-   "y": 1830,
+   "y": 2010,
    "width": 340,
    "height": 204,
    "color": "2"
@@ -272,7 +302,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 450,
-   "y": 2058,
+   "y": 2238,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -282,7 +312,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 450,
-   "y": 2262,
+   "y": 2442,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -292,7 +322,7 @@
    "type": "text",
    "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 450,
-   "y": 2466,
+   "y": 2646,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -392,11 +422,50 @@
    "color": "2"
   },
   {
+   "id": "now-star",
+   "type": "text",
+   "text": "**STaR + LoRA** (anahtar: learning)\n`learn star`: doğrulanan denemeler\n`learn train`: TRL/MLX, eğitim hiç koşmadı",
+   "x": 1290,
+   "y": 458,
+   "width": 340,
+   "height": 132,
+   "color": "2"
+  },
+  {
+   "id": "now-dpo",
+   "type": "text",
+   "text": "**DPO** `fb ID bad --fix`\naçık düzeltme çiftleri -> DPO verisi",
+   "x": 1290,
+   "y": 614,
+   "width": 340,
+   "height": 84,
+   "color": "2"
+  },
+  {
+   "id": "now-golden",
+   "type": "text",
+   "text": "**Kapı + rollback** `learn gate/activate`\nheld-out adapter'lı/adapter'sız; replay karışımı",
+   "x": 1290,
+   "y": 722,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-train",
+   "type": "text",
+   "text": "**Eğitim** (anahtarlı, denenmedi)\nkiralık GPU: kişisel veri girmez\nMLX: yerel, kişisel veri izinle",
+   "x": 1290,
+   "y": 878,
+   "width": 340,
+   "height": 108,
+   "color": "2"
+  },
+  {
    "id": "now-evdev",
    "type": "text",
    "text": "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang",
    "x": 1290,
-   "y": 598,
+   "y": 1150,
    "width": 340,
    "height": 108
   },
@@ -405,7 +474,7 @@
    "type": "text",
    "text": "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz",
    "x": 1290,
-   "y": 730,
+   "y": 1282,
    "width": 340,
    "height": 84
   },
@@ -414,7 +483,7 @@
    "type": "text",
    "text": "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not",
    "x": 1290,
-   "y": 838,
+   "y": 1390,
    "width": 340,
    "height": 84,
    "color": "2"
@@ -424,7 +493,7 @@
    "type": "text",
    "text": "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı",
    "x": 1290,
-   "y": 946,
+   "y": 1498,
    "width": 340,
    "height": 132,
    "color": "2"
@@ -434,7 +503,7 @@
    "type": "text",
    "text": "**companion seti + --repeat**\ndil, terim, dürüstlük, itiraz, kaynak\nYOK: açıklama kalitesi (elle okunur)",
    "x": 1290,
-   "y": 1102,
+   "y": 1654,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -444,7 +513,7 @@
    "type": "text",
    "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
    "x": 1290,
-   "y": 1234,
+   "y": 1786,
    "width": 340,
    "height": 84
   },
@@ -453,7 +522,7 @@
    "type": "text",
    "text": "**gpuwatch** VRAM ≥97°C durdurur",
    "x": 1290,
-   "y": 1482,
+   "y": 2034,
    "width": 340,
    "height": 60
   },
@@ -462,7 +531,7 @@
    "type": "text",
    "text": "**SearXNG** yerel arama 127.0.0.1:8888",
    "x": 1290,
-   "y": 1566,
+   "y": 2118,
    "width": 340,
    "height": 60
   },
@@ -489,7 +558,7 @@
    "type": "group",
    "label": "İşletme / güvenlik",
    "x": 3340,
-   "y": 1960,
+   "y": 1984,
    "width": 400,
    "height": 440
   },
@@ -498,7 +567,7 @@
    "type": "group",
    "label": "Eval",
    "x": 3340,
-   "y": 1076,
+   "y": 1100,
    "width": 400,
    "height": 800
   },
@@ -509,7 +578,7 @@
    "x": 3340,
    "y": 120,
    "width": 400,
-   "height": 872
+   "height": 896
   },
   {
    "id": "fin-g-pkb",
@@ -534,7 +603,7 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 2500,
-   "y": 2200,
+   "y": 2248,
    "width": 400,
    "height": 1004
   },
@@ -545,7 +614,7 @@
    "x": 2500,
    "y": 860,
    "width": 400,
-   "height": 1256
+   "height": 1304
   },
   {
    "id": "fin-g-cfg",
@@ -561,7 +630,7 @@
    "type": "group",
    "label": "Otonomi (companion tarafı)",
    "x": 2080,
-   "y": 1900,
+   "y": 1948,
    "width": 400,
    "height": 704
   },
@@ -570,7 +639,7 @@
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 2080,
-   "y": 1076,
+   "y": 1124,
    "width": 400,
    "height": 740
   },
@@ -581,7 +650,7 @@
    "x": 2080,
    "y": 120,
    "width": 400,
-   "height": 872
+   "height": 920
   },
   {
    "id": "fin-cli",
@@ -615,19 +684,19 @@
   {
    "id": "fin-remote",
    "type": "text",
-   "text": "**Uzaktan web arayüzü** (WireGuard)\nMac Studio'ya dışarıdan",
+   "text": "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
    "x": 2110,
    "y": 566,
    "width": 340,
-   "height": 84,
-   "color": "1"
+   "height": 132,
+   "color": "2"
   },
   {
    "id": "fin-notify",
    "type": "text",
    "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
    "x": 2110,
-   "y": 674,
+   "y": 722,
    "width": 340,
    "height": 84
   },
@@ -636,7 +705,7 @@
    "type": "text",
    "text": "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted",
    "x": 2110,
-   "y": 782,
+   "y": 830,
    "width": 340,
    "height": 180,
    "color": "1"
@@ -646,7 +715,7 @@
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 2110,
-   "y": 1126,
+   "y": 1174,
    "width": 340,
    "height": 156
   },
@@ -655,7 +724,7 @@
    "type": "text",
    "text": "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp",
    "x": 2110,
-   "y": 1306,
+   "y": 1354,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -665,7 +734,7 @@
    "type": "text",
    "text": "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX",
    "x": 2110,
-   "y": 1438,
+   "y": 1486,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -675,7 +744,7 @@
    "type": "text",
    "text": "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür",
    "x": 2110,
-   "y": 1546,
+   "y": 1594,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -683,19 +752,19 @@
   {
    "id": "fin-kvsnap",
    "type": "text",
-   "text": "**KV slot snapshot**\noturumlar arası (companion sohbeti, iç ses)\nhız optimizasyonu, süreklilik değil",
+   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
    "x": 2110,
-   "y": 1654,
+   "y": 1702,
    "width": 340,
    "height": 132,
-   "color": "1"
+   "color": "2"
   },
   {
    "id": "fin-loop",
    "type": "text",
    "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
    "x": 2110,
-   "y": 1950,
+   "y": 1998,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -705,7 +774,7 @@
    "type": "text",
    "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
    "x": 2110,
-   "y": 2130,
+   "y": 2178,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -715,7 +784,7 @@
    "type": "text",
    "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
    "x": 2110,
-   "y": 2262,
+   "y": 2310,
    "width": 340,
    "height": 132
   },
@@ -724,7 +793,7 @@
    "type": "text",
    "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
    "x": 2110,
-   "y": 2418,
+   "y": 2466,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -815,19 +884,19 @@
   {
    "id": "fin-t2t3",
    "type": "text",
-   "text": "**T2 ağlı container, T3 host shell**\nT3 her komut onaylı + snapshot\nkarar Yuzuru'da",
+   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da",
    "x": 2530,
    "y": 1690,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 156,
+   "color": "2"
   },
   {
    "id": "fin-queue",
    "type": "text",
    "text": "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır",
    "x": 2530,
-   "y": 1822,
+   "y": 1870,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -837,7 +906,7 @@
    "type": "text",
    "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
    "x": 2530,
-   "y": 1954,
+   "y": 2002,
    "width": 340,
    "height": 132
   },
@@ -846,7 +915,7 @@
    "type": "text",
    "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 2530,
-   "y": 2250,
+   "y": 2298,
    "width": 340,
    "height": 204,
    "color": "2"
@@ -856,7 +925,7 @@
    "type": "text",
    "text": "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**",
    "x": 2530,
-   "y": 2478,
+   "y": 2526,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -866,7 +935,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 2530,
-   "y": 2586,
+   "y": 2634,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -876,7 +945,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 2530,
-   "y": 2790,
+   "y": 2838,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -886,7 +955,7 @@
    "type": "text",
    "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 2530,
-   "y": 2994,
+   "y": 3042,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -1038,49 +1107,48 @@
   {
    "id": "fin-star",
    "type": "text",
-   "text": "**STaR / RFT (LoRA)**\nlock-in'den: doğrulanmış araç kullanma becerisi\ndeterministik yargıç = byte'lar",
+   "text": "**STaR + LoRA** (anahtar: learning)\n`learn star`: doğrulanan denemeler\n`learn train`: TRL/MLX, eğitim hiç koşmadı",
    "x": 3370,
    "y": 458,
    "width": 340,
    "height": 132,
-   "color": "1"
+   "color": "2"
   },
   {
    "id": "fin-dpo",
    "type": "text",
-   "text": "**DPO (tarz, davranış)**\ncompanion'dan: açık geri bildirim çiftleri",
+   "text": "**DPO** `fb ID bad --fix`\naçık düzeltme çiftleri -> DPO verisi",
    "x": 3370,
    "y": 614,
    "width": 340,
-   "height": 108,
-   "color": "1"
+   "height": 84,
+   "color": "2"
   },
   {
    "id": "fin-golden",
    "type": "text",
-   "text": "**Golden set + rollback, replay**\nher eğitim öncesi/sonrası eval",
+   "text": "**Kapı + rollback** `learn gate/activate`\nheld-out adapter'lı/adapter'sız; replay karışımı",
    "x": 3370,
-   "y": 746,
+   "y": 722,
    "width": 340,
-   "height": 84,
-   "color": "1"
+   "height": 132
   },
   {
    "id": "fin-train",
    "type": "text",
-   "text": "**Eğitim**\nkiralık GPU (kişisel veri yok) / MLX (yerel)",
+   "text": "**Eğitim** (anahtarlı, denenmedi)\nkiralık GPU: kişisel veri girmez\nMLX: yerel, kişisel veri izinle",
    "x": 3370,
-   "y": 854,
+   "y": 878,
    "width": 340,
    "height": 108,
-   "color": "1"
+   "color": "2"
   },
   {
    "id": "fin-evdev",
    "type": "text",
    "text": "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang",
    "x": 3370,
-   "y": 1126,
+   "y": 1150,
    "width": 340,
    "height": 108
   },
@@ -1089,7 +1157,7 @@
    "type": "text",
    "text": "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz",
    "x": 3370,
-   "y": 1258,
+   "y": 1282,
    "width": 340,
    "height": 84
   },
@@ -1098,7 +1166,7 @@
    "type": "text",
    "text": "**kavramsal** `manual.jsonl` (10)\ncevapları Claude yazdı, kaba not",
    "x": 3370,
-   "y": 1366,
+   "y": 1390,
    "width": 340,
    "height": 84,
    "color": "2"
@@ -1108,7 +1176,7 @@
    "type": "text",
    "text": "**run.py** grader\nbiçim isteği eval'de (telafiden bağımsız)\nyeni dev baseline koşulmadı",
    "x": 3370,
-   "y": 1474,
+   "y": 1498,
    "width": 340,
    "height": 132,
    "color": "2"
@@ -1118,7 +1186,7 @@
    "type": "text",
    "text": "**companion seti + --repeat**\ndil, terim, dürüstlük, itiraz, kaynak\nYOK: açıklama kalitesi (elle okunur)",
    "x": 3370,
-   "y": 1630,
+   "y": 1654,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -1128,7 +1196,7 @@
    "type": "text",
    "text": "**tests/** modelsiz testler\nsahte LLM, gerçek sandbox + refpack",
    "x": 3370,
-   "y": 1762,
+   "y": 1786,
    "width": 340,
    "height": 84
   },
@@ -1137,7 +1205,7 @@
    "type": "text",
    "text": "**gpuwatch** VRAM ≥97°C durdurur",
    "x": 3370,
-   "y": 2010,
+   "y": 2034,
    "width": 340,
    "height": 60
   },
@@ -1146,7 +1214,7 @@
    "type": "text",
    "text": "**SearXNG** yerel arama 127.0.0.1:8888",
    "x": 3370,
-   "y": 2094,
+   "y": 2118,
    "width": 340,
    "height": 60
   },
@@ -1155,7 +1223,7 @@
    "type": "text",
    "text": "**Malware VM** snapshot + geri dön\n(Nyx host'ta gerçek malware yok)",
    "x": 3370,
-   "y": 2178,
+   "y": 2202,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -1165,7 +1233,7 @@
    "type": "text",
    "text": "**Disk şifreleme** (FileVault vb.)\nhedef makinede",
    "x": 3370,
-   "y": 2286,
+   "y": 2310,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -1205,6 +1273,13 @@
    "toSide": "bottom"
   },
   {
+   "id": "now-e3",
+   "fromNode": "now-remote",
+   "fromSide": "right",
+   "toNode": "now-agent",
+   "toSide": "left"
+  },
+  {
    "id": "now-e5",
    "fromNode": "now-agent",
    "fromSide": "left",
@@ -1242,6 +1317,13 @@
    "label": "chat API"
   },
   {
+   "id": "now-e14",
+   "fromNode": "now-kvsnap",
+   "fromSide": "top",
+   "toNode": "now-llama",
+   "toSide": "bottom"
+  },
+  {
    "id": "now-e15",
    "fromNode": "now-agent",
    "fromSide": "bottom",
@@ -1267,6 +1349,13 @@
    "fromNode": "now-agent",
    "fromSide": "bottom",
    "toNode": "now-packapi",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e19",
+   "fromNode": "now-agent",
+   "fromSide": "bottom",
+   "toNode": "now-t2t3",
    "toSide": "top"
   },
   {
@@ -1399,6 +1488,49 @@
    "toSide": "top"
   },
   {
+   "id": "now-e47",
+   "fromNode": "now-sanit",
+   "fromSide": "bottom",
+   "toNode": "now-star",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e48",
+   "fromNode": "now-traj",
+   "fromSide": "bottom",
+   "toNode": "now-dpo",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e49",
+   "fromNode": "now-star",
+   "fromSide": "bottom",
+   "toNode": "now-train",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e50",
+   "fromNode": "now-dpo",
+   "fromSide": "bottom",
+   "toNode": "now-train",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e51",
+   "fromNode": "now-golden",
+   "fromSide": "bottom",
+   "toNode": "now-train",
+   "toSide": "top"
+  },
+  {
+   "id": "now-e52",
+   "fromNode": "now-train",
+   "fromSide": "left",
+   "toNode": "now-llama",
+   "toSide": "right",
+   "label": "LoRA"
+  },
+  {
    "id": "now-e53",
    "fromNode": "now-evrun",
    "fromSide": "left",
@@ -1433,6 +1565,13 @@
    "fromSide": "top",
    "toNode": "now-evrun",
    "toSide": "bottom"
+  },
+  {
+   "id": "now-e58",
+   "fromNode": "now-golden",
+   "fromSide": "bottom",
+   "toNode": "now-evheld",
+   "toSide": "top"
   },
   {
    "id": "now-e59",
@@ -1482,8 +1621,7 @@
    "fromNode": "fin-remote",
    "fromSide": "right",
    "toNode": "fin-agent",
-   "toSide": "left",
-   "color": "1"
+   "toSide": "left"
   },
   {
    "id": "fin-e4",
@@ -1569,8 +1707,7 @@
    "fromNode": "fin-kvsnap",
    "fromSide": "top",
    "toNode": "fin-llama",
-   "toSide": "bottom",
-   "color": "1"
+   "toSide": "bottom"
   },
   {
    "id": "fin-e15",
@@ -1605,8 +1742,7 @@
    "fromNode": "fin-agent",
    "fromSide": "bottom",
    "toNode": "fin-t2t3",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e20",
@@ -1815,40 +1951,35 @@
    "fromNode": "fin-sanit",
    "fromSide": "bottom",
    "toNode": "fin-star",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e48",
    "fromNode": "fin-traj",
    "fromSide": "bottom",
    "toNode": "fin-dpo",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e49",
    "fromNode": "fin-star",
    "fromSide": "bottom",
    "toNode": "fin-train",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e50",
    "fromNode": "fin-dpo",
    "fromSide": "bottom",
    "toNode": "fin-train",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e51",
    "fromNode": "fin-golden",
    "fromSide": "bottom",
    "toNode": "fin-train",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e52",
@@ -1856,8 +1987,7 @@
    "fromSide": "left",
    "toNode": "fin-llama",
    "toSide": "right",
-   "label": "LoRA",
-   "color": "1"
+   "label": "LoRA"
   },
   {
    "id": "fin-e53",
@@ -1900,8 +2030,7 @@
    "fromNode": "fin-golden",
    "fromSide": "bottom",
    "toNode": "fin-evheld",
-   "toSide": "top",
-   "color": "1"
+   "toSide": "top"
   },
   {
    "id": "fin-e59",

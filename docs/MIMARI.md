@@ -228,6 +228,22 @@ Persona: `config/persona.md` (Yuzuru yazar; HTML yorumları modele gitmez; boşs
 Yok (nihai): sleep-time compute (gece bellek birleştirme, olası soruları önceden düşünme), uyanma kararının
 olaylara bağlanması (ör. yeni RSS girdisi), KV snapshot'tan uyanma, bildirime cevap verme.
 
+## Altyapısı hazır, varsayılan kapalı özellikler (`config/features.toml`, `asistan features`)
+
+Hedef sunucuda / Mac'te anahtarla açılır. Hepsi modelsiz testlerle sınandı; gerçek ortamda ilk açılışta
+kontrol edilmeli.
+
+| özellik | ne | önkoşul / sınır |
+|---|---|---|
+| `learning` | Seviye 2 düzeltme çiftleri (`fb --fix`), STaR (`learn star`), SFT/DPO dışa aktarım, LoRA eğitimi (`learn train`: TRL ya da MLX), GGUF'a çevirme, held-out kapısı, `activate` / `rollback`; `serve.sh` etkin adapter'ı `--lora` ile yükler | `base_model` = GGUF'un HF karşılığı. **Eğitim adımı Nyx'te hiç çalıştırılmadı** (`--dry-run` doğrular). Kiralık GPU'da kişisel veri hiçbir ayarla girmez. Her eğitim tüm veriyle sıfırdan |
+| `kv_snapshot` | `asistan chat` oturumu kapanınca slot KV'si diske, `--resume` ile geri | model değiştiyse atılır; `mem forget` hepsini siler. Hibrit modelde (Qwen3.5) slot kaydının davranışı denenmedi |
+| `t2` | `shell_net`: modelin home'u + internet | `lan_isolated = true` (VLAN/VM: ev ağına erişim yok), izinli mod (companion), kullanıcının başlattığı oturum |
+| `t3` | `host_shell`: gerçek sistem, her komut terminalden onaylı | onaysız çalışmaz; `snapshot_command` başarısızsa çalışmaz; `state/t3-log.jsonl`; otonomi / web / eval'de yok |
+| `web_api` | `asistan web`: sayfa + `POST /api/ask` (token) | varsayılan 127.0.0.1; uzaktan = WireGuard IP'si (TLS yok, şifreleme WireGuard'da); T3 yok |
+
+Süren konuşma `asistan chat` anahtarsız çalışır (oturum metni kaydedilir, `--resume ID|last`).
+Discord ses kurulmadı: persona'ya ve ses hattına bağlı; içi boş iskelet yanıltıcı olurdu.
+
 ## Telafiler (compensations)
 
 Zayıf bir modelin belli bir hatasını harness'ta kapatan yamalar; `config/profiles.toml`'da tek tek anahtar.

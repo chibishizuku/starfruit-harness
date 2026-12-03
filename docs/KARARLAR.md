@@ -186,3 +186,11 @@ speakeasy aracı → genel mod + web.
 - Eval eksikleri (aynı gün): `--repeat N` (gürültü, kararsız sorular), `companion.jsonl` (12 soru), grader'a
   `lang: tr`, `keep_terms`, `expect_url`; açıklama kalitesi elle okunur. Sorular Claude'un yazdığı; olgu olanlar
   doğrulandı (ör. 1700000000 = 2023-11-14 22:13:20 UTC hesaplandı), web cevapları zamana bağlı.
+
+## 2026-12-04: "yok" listesinin altyapısı, anahtarlı (Yuzuru: "switch'e bağlı yap, server'da enable ederim")
+
+- `config/features.toml`, hepsi varsayılan kapalı: learning (STaR, SFT/DPO, LoRA, kapı, rollback), kv_snapshot
+  (`asistan chat`), t2 (ağlı shell), t3 (onaylı host shell), web_api.
+- Dürüst sınır: LoRA eğitim adımı Nyx'te hiç çalıştırılmadı (kütüphane/GPU yok), `--dry-run` var. KV snapshot ve
+  T2'nin gerçek sunucu/ağ davranışı denenmedi. T2 ağ izolasyonunu harness sağlayamaz: `lan_isolated` onayı şart.
+- Discord ses bilinçli olarak kurulmadı (persona + STT/TTS hattı; boş iskelet yanıltıcı).

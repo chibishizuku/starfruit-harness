@@ -36,7 +36,7 @@ NODES = [
     ("cli", "if", OK, "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)"),
     ("clip", "if", PARTIAL, "**Kısayol istemcisi** `ask-clip.sh`\nclipboard -> soru. Uçtan uca denenmedi"),
     ("shot", "if", FUTURE, "**Ekran görüntüsü + görsel model**\nertelendi; şimdilik ss atmak yeterli"),
-    ("remote", "if", FUTURE, "**Uzaktan web arayüzü** (WireGuard)\nMac Studio'ya dışarıdan"),
+    ("remote", "if", PARTIAL, "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur"),
     ("notify", "if", OK, "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3"),
     ("discord", "if", FUTURE, "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted"),
     # ---- inference
@@ -44,7 +44,7 @@ NODES = [
     ("testsrv", "inf", FUTURE, "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp"),
     ("mac", "inf", FUTURE, "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX"),
     ("abl", "inf", FUTURE, "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür"),
-    ("kvsnap", "inf", FUTURE, "**KV slot snapshot**\noturumlar arası (companion sohbeti, iç ses)\nhız optimizasyonu, süreklilik değil"),
+    ("kvsnap", "inf", PARTIAL, "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil"),
     # ---- otonomi
     ("loop", "auto", PARTIAL, "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma"),
     ("feed", "auto", PARTIAL, "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted"),
@@ -61,7 +61,7 @@ NODES = [
     ("ctools", "core", OK, "**Çekirdek araçlar** `tools.py`\nrun_python (T0)\nweb_search, web_fetch (salt okunur)\nörnekteki adreslere gitmez"),
     ("sandbox", "core", OK, "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok"),
     ("shell", "core", OK, "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık"),
-    ("t2t3", "core", FUTURE, "**T2 ağlı container, T3 host shell**\nT3 her komut onaylı + snapshot\nkarar Yuzuru'da"),
+    ("t2t3", "core", PARTIAL, "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da"),
     ("queue", "core", FUTURE, "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır"),
     ("compress", "core", OK, "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le"),
     # ---- bellek
@@ -88,10 +88,10 @@ NODES = [
     # ---- kayıt + öğrenme
     ("traj", "learn", OK, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü"),
     ("sanit", "learn", PARTIAL, "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir"),
-    ("star", "learn", FUTURE, "**STaR / RFT (LoRA)**\nlock-in'den: doğrulanmış araç kullanma becerisi\ndeterministik yargıç = byte'lar"),
-    ("dpo", "learn", FUTURE, "**DPO (tarz, davranış)**\ncompanion'dan: açık geri bildirim çiftleri"),
-    ("golden", "learn", FUTURE, "**Golden set + rollback, replay**\nher eğitim öncesi/sonrası eval"),
-    ("train", "learn", FUTURE, "**Eğitim**\nkiralık GPU (kişisel veri yok) / MLX (yerel)"),
+    ("star", "learn", PARTIAL, "**STaR + LoRA** (anahtar: learning)\n`learn star`: doğrulanan denemeler\n`learn train`: TRL/MLX, eğitim hiç koşmadı"),
+    ("dpo", "learn", PARTIAL, "**DPO** `fb ID bad --fix`\naçık düzeltme çiftleri -> DPO verisi"),
+    ("golden", "learn", OK, "**Kapı + rollback** `learn gate/activate`\nheld-out adapter'lı/adapter'sız; replay karışımı"),
+    ("train", "learn", PARTIAL, "**Eğitim** (anahtarlı, denenmedi)\nkiralık GPU: kişisel veri girmez\nMLX: yerel, kişisel veri izinle"),
     # ---- eval
     ("evdev", "eval", OK, "**dev** `auto.jsonl` (73)\nasm, dec, const, pe, sc, trap, syco, lang"),
     ("evheld", "eval", OK, "**held-out** `heldout.jsonl` (43)\nayar yaparken bakılmaz"),
