@@ -1,0 +1,84 @@
+"""T2 / T3 testleri: şartlardan biri eksikse araç hiç sunulmaz; onaysız hiçbir şey çalışmaz."""
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
+sys.path.insert(0, str(Path(__file__).parent))
+
+from asistan import config  # noqa: E402
+from asistan.core import memory, sandbox  # noqa: E402
+from asistan.core.agent import Agent  # noqa: E402
+from asistan.core.tools import ToolContext, execute  # noqa: E402
+from test_core import LARGE, FakeLLM  # noqa: E402
+
+
+def set_tiers(monkeypatch, t2=None, t3=None):
+    f = copy.deepcopy(config.features())
+    f["t2"].update(t2 or {})
+    f["t3"].update(t3 or {})
+    monkeypatch.setattr(config, "features", lambda: f)
+
+
+def tools(mode="companion", **kw):
+    return set(Agent(mode, comp=LARGE, llm=FakeLLM(), **kw).tools)
+
+
+def test_t2_needs_every_condition(monkeypatch):
+    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": False})
+    assert "shell_net" not in tools(interactive=True)          # ağ izolasyonu onaylanmadı
+    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": True})
+    assert "shell_net" in tools(interactive=True)
+    assert "shell_net" not in tools(interactive=False)         # otonomi / eval / STaR
+    assert "shell_net" not in tools("lockin", interactive=True)  # varsayılan modlar: sadece companion
+    set_tiers(monkeypatch, t2={"enabled": False, "lan_isolated": True})
+    assert "shell_net" not in tools(interactive=True)
+
+
+def test_t2_runs_with_network_namespace_shared(monkeypatch, tmp_path):
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    seen = {}
+    real = sandbox._exec
+
+    def spy(argv, work, **kw):
+        seen["net"] = kw.get("net")
+        return real(argv, work, **kw)
+    monkeypatch.setattr(sandbox, "_exec", spy)
+    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": True})
+    a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True)
+    out = execute(a.tools, "shell_net", json.dumps({"command": "echo ok; test -f /etc/resolv.conf && echo dns"}), ToolContext())
+    assert seen["net"] is True and "ok" in out
+    execute(a.tools, "shell", json.dumps({"command": "true"}), ToolContext())
+    assert seen["net"] is False  # normal shell hâlâ ağsız
+
+
+def test_t3_never_runs_without_approval(monkeypatch, tmp_path):
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    set_tiers(monkeypatch, t3={"enabled": True})
+    assert "host_shell" not in tools(interactive=True)                      # onay fonksiyonu yok
+    assert "host_shell" not in tools(interactive=False, approve=lambda c, r: True)
+    marker = tmp_path / "ran"
+    asked = []
+    deny = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: asked.append(c) or False)
+    out = execute(deny.tools, "host_shell", json.dumps({"command": f"touch {marker}", "reason": "test"}), ToolContext())
+    assert out.startswith("DENIED") and not marker.exists() and asked == [f"touch {marker}"]
+    snap = tmp_path / "snap"
+    set_tiers(monkeypatch, t3={"enabled": True, "snapshot_command": f"touch {snap}"})
+    ok = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: True)
+    out = execute(ok.tools, "host_shell", json.dumps({"command": f"touch {marker} && echo yapildi", "reason": "test"}), ToolContext())
+    assert "yapildi" in out and marker.exists() and snap.exists()
+    log = [json.loads(l) for l in (tmp_path / "t3-log.jsonl").read_text().splitlines()]
+    assert [r["approved"] for r in log] == [False, True]
+
+
+def test_t3_aborts_when_snapshot_fails(monkeypatch, tmp_path):
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    set_tiers(monkeypatch, t3={"enabled": True, "snapshot_command": "exit 1"})
+    a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: True)
+    out = execute(a.tools, "host_shell", json.dumps({"command": f"touch {tmp_path / 'x'}", "reason": "t"}), ToolContext())
+    assert out.startswith("NOT RUN") and not (tmp_path / "x").exists()

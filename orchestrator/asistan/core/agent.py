@@ -68,7 +68,10 @@ def question_language(q: str) -> str:
 class Agent:
     def __init__(self, mode: str = "lockin", packs: list[str] | None = None,
                  comp: config.Compensations | None = None, llm: LLM | None = None, think: bool = True,
-                 max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None):
+                 max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None,
+                 interactive: bool = False, approve=None):
+        """interactive: kullanıcının başlattığı oturum (ask/chat). Otonomi, eval, STaR: False -> T2/T3 yok.
+        approve(command, reason) -> bool: T3 onayı (CLI: terminalden sorar). Yoksa T3 sunulmaz."""
         self.mode = config.MODES[mode]
         self.memory = memory
         self.comp = comp or config.load_profile()
@@ -83,6 +86,7 @@ class Agent:
         for p in self.packs:
             tools += p.tools()
         tools += [WEB_SEARCH, WEB_FETCH, SHELL, self._notes_tool()]
+        tools += self._tier_tools(interactive, approve)
         self.skills = skills_mod.load([d for p in self.packs if (d := p.skills_dir())])
         if self.skills:
             tools.append(skills_mod.tool(self.skills))
@@ -181,6 +185,19 @@ class Agent:
         turn.notes.append(f"context sıkıştırıldı (~{self._estimate_tokens()} token)")
         if self._estimate_tokens() > limit:
             self._summarize_history(turn)
+
+    def _tier_tools(self, interactive: bool, approve) -> list[Tool]:
+        """T2 / T3 (features.toml). Notlar: "T2 ve T3 sadece benim başlattığım oturumlarda"."""
+        from .tools import host_shell_tool, shell_net_tool
+        f = config.features()
+        out = []
+        t2 = f.get("t2", {})
+        if (interactive and t2.get("enabled") and t2.get("lan_isolated") and self.mode.name in t2.get("modes", [])):
+            out.append(shell_net_tool())
+        t3 = f.get("t3", {})
+        if interactive and approve is not None and t3.get("enabled"):
+            out.append(host_shell_tool(approve, t3.get("snapshot_command", "")))
+        return out
 
     # ------------------------------------------------------------ katman 3: görev not defteri
 

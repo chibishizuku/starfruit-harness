@@ -53,14 +53,18 @@ def _clip(s: str) -> str:
     return s[: MAX_OUTPUT // 2] + f"\n...[{len(s) - MAX_OUTPUT} karakter kesildi]...\n" + s[-MAX_OUTPUT // 2:]
 
 
+NET_ETC = ("/etc/resolv.conf", "/etc/hosts", "/etc/ssl", "/etc/ca-certificates", "/etc/nsswitch.conf")
+
+
 def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int, cpu_quota: str,
-          ro_binds: tuple[str, ...], rw_binds: tuple[str, ...], home: Path | None, clip: bool) -> RunResult:
+          ro_binds: tuple[str, ...], rw_binds: tuple[str, ...], home: Path | None, clip: bool,
+          net: bool = False) -> RunResult:
     """Ortak bwrap + cgroup kurulumu. `home` verilirse /home/asistan olarak yazılabilir bağlanır (kalıcı)."""
     home_args = (["--bind", str(home), "/home/asistan", "--chdir", "/home/asistan", "--setenv", "HOME", "/home/asistan"]
                  if home else ["--chdir", "/work", "--setenv", "HOME", "/work"])
     bwrap = [
         "bwrap",
-        "--unshare-all", "--die-with-parent", "--new-session", "--cap-drop", "ALL",
+        "--unshare-all", *(["--share-net"] if net else []), "--die-with-parent", "--new-session", "--cap-drop", "ALL",
         "--ro-bind", "/usr", "/usr",
         "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
         "--symlink", "usr/bin", "/bin", "--symlink", "usr/bin", "/sbin",
@@ -69,6 +73,7 @@ def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int,
         "--ro-bind", str(VENV), str(VENV),
         *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
         *[a for p in rw_binds for a in ("--bind", p, p)],     # harness önbelleği (yazılabilir)
+        *[a for p in (NET_ETC if net else ()) if Path(p).exists() for a in ("--ro-bind", p, p)],  # T2: DNS, sertifikalar
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--bind", str(work), "/work",
         "--clearenv",
@@ -127,7 +132,7 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
 
 
 def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, helpers: dict[str, Path] | None = None,
-              timeout: int = 60, memory: str = "2G") -> RunResult:
+              timeout: int = 60, memory: str = "2G", net: bool = False) -> RunResult:
     """Modelin kendi kalıcı home'unda bash. Ağ yok, host görünmez (sadece salt okunur /usr ve venv).
     `home` -> /home/asistan (kalıcı, yazılabilir); ekli dosyalar ve paket yardımcıları /work'te (geçici)."""
     work = _work_dir(files, set(helpers or {}))
@@ -135,7 +140,8 @@ def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, h
         for name, path in (helpers or {}).items():
             (work / name).write_text(Path(path).read_text())
         return _exec(["/usr/bin/bash", "--noprofile", "--norc", "-c", command], work, timeout=timeout,
-                     memory=memory, tasks=128, cpu_quota="200%", ro_binds=(), rw_binds=(), home=home, clip=True)
+                     memory=memory, tasks=128, cpu_quota="200%", ro_binds=(), rw_binds=(), home=home, clip=True,
+                     net=net)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

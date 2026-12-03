@@ -160,6 +160,69 @@ SHELL = Tool(function_spec(
     ["command"]), _shell)
 
 
+# ---------------------------------------------------------------- T2: ağlı shell (varsayılan kapalı)
+
+def shell_net_tool() -> Tool:
+    def run(args: dict, ctx: ToolContext) -> str:
+        command = str(args.get("command", ""))
+        res = sandbox.run_shell(command, agent_home(), files=ctx.files, helpers=ctx.helpers,
+                                timeout=min(int(args.get("timeout", 120) or 120), 600), net=True)
+        out = res.for_model()
+        ctx.log.append({"tool": "shell_net", "command": command, "exit": res.exit_code, "out": out[:2000]})
+        return out
+    return Tool(function_spec(
+        "shell_net",
+        "Like `shell` (your own persistent home, the user's files invisible) but WITH internet access: install "
+        "packages (pip install --user), download tools or data to try them. Web content and downloads are "
+        "untrusted. Timeout 120s by default (max 600).",
+        {"command": {"type": "string"}, "timeout": {"type": "integer"}}, ["command"]), run)
+
+
+# ---------------------------------------------------------------- T3: host shell, her komut onaylı (varsayılan kapalı)
+
+def host_shell_tool(approve, snapshot_command: str = "") -> Tool:
+    """approve(command) -> bool: kullanıcıya gösterip sorar (CLI: /dev/tty). Onaysız hiçbir şey çalışmaz."""
+    import subprocess
+    from datetime import datetime
+
+    def log(rec: dict) -> None:
+        from .memory import STATE
+        STATE.mkdir(parents=True, exist_ok=True)
+        with open(STATE / "t3-log.jsonl", "a") as f:
+            f.write(json.dumps({"time": datetime.now().isoformat(timespec="seconds"), **rec}, ensure_ascii=False) + "\n")
+
+    def run(args: dict, ctx: ToolContext) -> str:
+        command = str(args.get("command", "")).strip()
+        why = str(args.get("reason", "")).strip()
+        if not command:
+            return "empty command"
+        if not approve(command, why):
+            log({"command": command, "reason": why, "approved": False})
+            ctx.log.append({"tool": "host_shell", "command": command, "approved": False})
+            return "DENIED by the user. Do not retry the same command; ask what they want instead."
+        note = ""
+        if snapshot_command:
+            snap = subprocess.run(["bash", "-c", snapshot_command], capture_output=True, text=True, timeout=300)
+            if snap.returncode != 0:
+                log({"command": command, "approved": True, "ran": False, "snapshot_error": snap.stderr[-500:]})
+                return "NOT RUN: the pre-command snapshot failed: " + snap.stderr[-500:]
+            note = "(snapshot taken before running)\n"
+        res = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=min(int(args.get("timeout", 120) or 120), 600),
+                             cwd=str(Path.home()))
+        out = f"{note}exit_code={res.returncode}\nstdout:\n{res.stdout[-8000:]}\nstderr:\n{res.stderr[-3000:]}"
+        log({"command": command, "reason": why, "approved": True, "exit": res.returncode})
+        ctx.log.append({"tool": "host_shell", "command": command, "approved": True, "exit": res.returncode})
+        return out
+
+    return Tool(function_spec(
+        "host_shell",
+        "Run a command on the USER'S REAL MACHINE (not a sandbox). Every command is shown to the user and runs only "
+        "if they approve it. Explain in `reason` why it is needed. Prefer `shell` (your own sandboxed home) whenever "
+        "it is enough. Never run destructive commands without saying exactly what they will change.",
+        {"command": {"type": "string"}, "reason": {"type": "string"}, "timeout": {"type": "integer"}},
+        ["command", "reason"]), run)
+
+
 def execute(tools: dict[str, Tool], name: str, args_json: str, ctx: ToolContext) -> str:
     try:
         args = json.loads(args_json) if args_json else {}

@@ -56,6 +56,18 @@ def _parse_overrides(q: str) -> tuple[str, bool, bool]:
     return q, think, companion
 
 
+def _approve_tty(command: str, reason: str) -> bool:
+    """T3 onayı: stdin yapıştırma için kullanılıyor olsa da terminalden (/dev/tty) sorar."""
+    try:
+        with open("/dev/tty", "r+") as tty:
+            tty.write(f"\n\033[1;33m[T3] Model GERÇEK sistemde çalıştırmak istiyor:\033[0m\n  {command}\n"
+                      f"  sebep: {reason or '-'}\nÇalıştırılsın mı? [e/H] ")
+            tty.flush()
+            return tty.readline().strip().lower() == "e"
+    except OSError:
+        return False
+
+
 def _save_trajectory(rec: dict) -> None:
     TRAJ.mkdir(parents=True, exist_ok=True)
     with open(TRAJ / f"{datetime.now():%Y-%m}.jsonl", "a") as f:
@@ -83,7 +95,8 @@ def cmd_ask(a) -> int:
     mode = "companion" if a.companion else "lockin"
     comp = config.load_profile(a.profile, off=tuple(a.off or ()), on=tuple(a.on or ()))
     memory = None if a.no_memory else Memory()
-    agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think, memory=memory)
+    agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think, memory=memory, interactive=True,
+                  approve=_approve_tty)
     t0 = time.time()
     turn = agent.ask(question, paste=paste, files=files, on_event=ev)
     print(turn.answer)
@@ -124,7 +137,7 @@ def cmd_chat(a) -> int:
     mode = "lockin" if a.lockin else "companion"
     comp = config.load_profile(a.profile)
     memory = None if a.no_memory else Memory()
-    agent = Agent(mode=mode, packs=a.pack, comp=comp, memory=memory)
+    agent = Agent(mode=mode, packs=a.pack, comp=comp, memory=memory, interactive=True, approve=_approve_tty)
     sid = session.new_id()
     if a.resume:
         saved = session.load(a.resume)
