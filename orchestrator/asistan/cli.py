@@ -90,6 +90,19 @@ def cmd_fb(a) -> int:
     return 0
 
 
+def cmd_scan(a) -> int:
+    """capa + FLOSS'u zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; sonra `ask -f` triyajda kullanır."""
+    from . import scans
+    for path in a.files:
+        data = Path(path).read_bytes()
+        for tool in ("capa", "floss"):
+            t0 = time.time()
+            print(f"{Path(path).name}: {tool} ...", file=sys.stderr, flush=True)
+            print(scans.scan(tool, path, data, timeout=1800))
+            print(f"  ({time.time() - t0:.0f}s)", file=sys.stderr)
+    return 0
+
+
 def main() -> None:
     p = argparse.ArgumentParser(prog="asistan")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -100,6 +113,9 @@ def main() -> None:
     s.add_argument("--no-verify", action="store_true")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_ask)
+    s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
+    s.add_argument("files", nargs="+")
+    s.set_defaults(fn=cmd_scan)
     s = sub.add_parser("fb")
     s.add_argument("id")
     s.add_argument("verdict", choices=["good", "bad"])

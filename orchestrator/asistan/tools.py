@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from dataclasses import dataclass, field
 
-from . import refpack, sandbox
+from . import refpack, sandbox, scans
 
 TOOL_SPECS = [
     {
@@ -18,6 +18,10 @@ TOOL_SPECS = [
                 "Available: unicorn, capstone, keystone, z3, speakeasy, pefile, lief, yara, and a helper: "
                 "`from re_helpers import emulate; emulate(asm, bits=32, registers={})` returns final "
                 "register values as a dict (use it instead of the raw Unicorn API). "
+                "For PE files: `from pe_triage import triage, strings, entropy, embedded_pes`; "
+                "`strings(data)` returns all ascii+utf16 strings of a bytes object (filter them yourself), "
+                "`triage(path)` is the summary the harness already showed you. Each run starts fresh, so keep "
+                "code short and reuse these helpers instead of rewriting parsers. "
                 "User-attached files (if any) are in /work. Use this for ANY computation: bytes, XOR, "
                 "arithmetic, constants, string decryption, register/memory state, disassembly, emulation. "
                 "Print the results you need."
@@ -77,6 +81,40 @@ TOOL_SPECS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "capa_scan",
+            "description": (
+                "Run capa (Mandiant) on an attached PE file: rule-based capability detection (e.g. 'encrypt data "
+                "using RC4', 'create process', anti-debug), with ATT&CK ids. Deterministic, but slow: it analyses "
+                "every function, about 1 minute for a small sample and much longer for large programs (time limit "
+                "180s; results are cached). A capa match is evidence that code implementing the capability exists, "
+                "not that it runs."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"file": {"type": "string", "description": "attached file name"}},
+                "required": ["file"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "floss_scan",
+            "description": (
+                "Run FLOSS (Mandiant) on an attached PE file to recover obfuscated strings: stack strings, tight "
+                "strings and strings decoded by emulating decoding routines. Plain static strings are already in "
+                "the triage. Slow like capa (time limit 180s, cached)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {"file": {"type": "string", "description": "attached file name"}},
+                "required": ["file"],
+            },
+        },
+    },
 ]
 
 
@@ -117,5 +155,14 @@ def execute(name: str, args_json: str, ctx: ToolContext) -> str:
                        "matches for other symbols. Do not attribute their values to it; it may not exist.\n\n"
                        + out)
         ctx.log.append({"tool": name, "query": args.get("query"), "hits": [h.cite() for h in hits]})
+        return out
+    if name in ("capa_scan", "floss_scan"):
+        fname = Path(args.get("file", "")).name
+        data = next((b for n, b in ctx.files.items() if Path(n).name == fname), None)
+        if data is None:
+            out = f"no attached file named {fname!r}; attached: {[Path(n).name for n in ctx.files]}"
+        else:
+            out = scans.scan(name.split("_")[0], fname, data, timeout=180)
+        ctx.log.append({"tool": name, "file": fname, "out": out[:2000]})
         return out
     return f"HATA: bilinmeyen araç {name}"

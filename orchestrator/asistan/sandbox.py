@@ -24,6 +24,7 @@ VENV = REPO / ".venv"
 PY_HOME = Path(os.environ.get("UV_PYTHON_INSTALL_DIR", REPO.parent / "python"))
 
 MAX_OUTPUT = 16_000
+HELPERS = ("re_helpers.py", "pe_triage.py")
 
 
 @dataclass
@@ -54,15 +55,17 @@ def _clip(s: str) -> str:
 
 
 def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 30,
-               memory: str = "2G", tasks: int = 64, cpu_quota: str = "200%") -> RunResult:
+               memory: str = "2G", tasks: int = 64, cpu_quota: str = "200%",
+               ro_binds: tuple[str, ...] = (), clip: bool = True) -> RunResult:
     """Python kodunu sandbox'ta çalıştırır. `files` /work içine yazılır (ör. analiz edilecek byte'lar)."""
     work = Path(tempfile.mkdtemp(prefix="t0-", dir=os.environ.get("XDG_RUNTIME_DIR")))
     try:
         (work / "main.py").write_text(code)
-        (work / "re_helpers.py").write_text((Path(__file__).parent / "re_helpers.py").read_text())
+        for h in HELPERS:  # modelin ve harness'ın import edebildiği sabit yardımcılar
+            (work / h).write_text((Path(__file__).parent / h).read_text())
         for name, data in (files or {}).items():
             base = Path(name).name
-            if base in ("main.py", "re_helpers.py"):
+            if base == "main.py" or base in HELPERS:
                 base = "user_" + base  # harness dosyalarını ezmesin
             (work / base).write_bytes(data)
         bwrap = [
@@ -74,10 +77,12 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
             "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
             "--ro-bind", str(PY_HOME), str(PY_HOME),
             "--ro-bind", str(VENV), str(VENV),
+            *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
             "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
             "--bind", str(work), "/work", "--chdir", "/work",
             "--clearenv",
             "--setenv", "HOME", "/work",
+            "--setenv", "USER", "t0", "--setenv", "LOGNAME", "t0",  # /etc/passwd yok; getpass.getuser() için
             "--setenv", "PATH", f"{VENV}/bin:/usr/bin",
             "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
             "--setenv", "LANG", "C.UTF-8",
@@ -95,8 +100,9 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
         ]
         p = subprocess.run(cmd, capture_output=True, timeout=timeout + 15)
         timed_out = p.returncode in (124, 137, -9)
-        return RunResult(p.returncode, _clip(p.stdout.decode(errors="replace")),
-                         _clip(p.stderr.decode(errors="replace")), timed_out)
+        out, err = p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
+        # clip=False: harness'ın kendisi parse edecek (ör. capa JSON'u); modele giden çıktı her zaman kırpılır
+        return RunResult(p.returncode, _clip(out) if clip else out, _clip(err), timed_out)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
