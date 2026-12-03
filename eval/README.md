@@ -19,8 +19,11 @@ trap notlaması regex'le kaba; o cevaplar elle de okunmalı.
 
 ## Elle kısım (`manual.jsonl`) — Yuzuru yazar / onaylar
 
-Kavramsal RE soruları ve TR/EN/JP karışık sorular otomatik notlanamaz. Cevabı LLM'e yazdırılmaz
-(yanlış öğrenme riski eval setinin kendisine taşınmasın). Biçim:
+Kavramsal RE soruları ve TR/EN/JP karışık sorular otomatik notlanamaz. İlk kural "cevabı LLM yazmaz"
+idi (yanlış öğrenme eval setine taşınmasın). 2026-12-03'te Yuzuru'nun isteğiyle ilk 10 cevabı Claude yazdı:
+her biri refpack'teki kaynağa (phnt, ATT&CK, capa, Intel SDM) karşı kontrol edildi, hesaplanabilen kısım
+hesaplandı (m-004 hash'i, m-010 enum değeri), `drafted_by` alanında işaretli. Yuzuru okuyup düzeltebilir.
+Koşmak: `python -I eval/run.py --file eval/manual.jsonl`. Biçim:
 
 ```json
 {"id": "m-001", "cat": "concept", "question": "...", "paste": "...", "reference_answer": "...",
