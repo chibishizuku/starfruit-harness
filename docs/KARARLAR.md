@@ -31,6 +31,25 @@ Mimari notların asıl kaynağı: `llm-notlar.md` (Yuzuru). Bu dosya sadece PoC 
 - **Faz 1'de kalıcı kayıt:** sadece trajectory + açık geri bildirim logu (notlar: Seviye 2 ve STaR verisi
   "baştan"). Bellek katmanları (L1-L4) Faz 2'de.
 
+## Faz 1'i tamamlama planı (2026-12-03, Yuzuru: "notlardaki gibi ne gerekiyorsa")
+
+Notlardaki Faz 1 maddeleri ve durum:
+
+| madde (notlar) | durum |
+|---|---|
+| tek model, prefix cache | var |
+| T0: Python, Unicorn | var |
+| T0: capa, FLOSS | yok → PE dosyası eklenince harness'ın koştuğu triyajın parçası olacak |
+| T0: speakeasy (API çağıran shellcode) | kurulu, araç değil → `emulate_windows` aracı |
+| doğrulandı / tahmin etiketi, kaynak doğrulaması | var |
+| T1 refpack: SDK, phnt, capa, ATT&CK | var (SDK yerine mingw); **Intel SDM yok** → komut semantiği için eklenecek |
+| RE doğruluk seti 50-100 soru; anti-syco 10-15; tuzak; TR/EN/JP | 40 soru, syco 5 → genişletilecek; PE dosyası soruları eklenecek |
+| genel sorular: aynı model + web araması, kaynak gösterme | yok → arama altyapısı kararı Yuzuru'da (SearXNG vb.) |
+| kısayol istemcisi | var (`tools/ask-clip.sh`) |
+
+Sıra: PE triyajı (oyun exe'si denemesinde en büyük açık) → eval genişletme (ölçmeden ilerlemek yok) → Intel SDM →
+speakeasy aracı → genel mod + web.
+
 ## Sonra bakılacaklar
 
 - **Pseudocode için sert kontrol.** Notlardaki plan: Hex-Rays decode/crypto rutini → Python'a çevir, test
