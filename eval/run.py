@@ -76,7 +76,7 @@ def grade(q: dict, answer: str) -> dict:
     return _grade(q, a)
 
 
-RESULT_NUM = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][\W_]*(0x[0-9a-fA-F]+|\d+)\b", re.I | re.M)
+RESULT_NUM = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][^\n0-9]*?(0x[0-9a-fA-F]+|\d+)\b", re.I | re.M)
 
 
 def _grade(q: dict, a: str) -> dict:

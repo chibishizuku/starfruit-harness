@@ -136,7 +136,7 @@ class REAgent:
                 if not content:
                     # Model cevabı düşünmenin içinde bırakıp içeriği boş geçebiliyor: düşünmesiz bir kez daha.
                     rep = self.llm.chat(self.messages + [{"role": "user", "content":
-                                        "Write your final answer now, based on the tool results above."}],
+                                        "Write your final answer now, based on the tool results above, in the language of the user's question."}],
                                         tools=None, think=False, temperature=0.7, top_p=0.8, top_k=20,
                                         max_tokens=2048)
                     turn.steps += 1
@@ -156,7 +156,7 @@ class REAgent:
         # Adım limiti doldu: araçsız son cevap zorla (cevapsız kalmasın).
         rep = self.llm.chat(self.messages + [{"role": "user", "content":
                             "Step limit reached. Stop calling tools and write your final answer now from the "
-                            "tool results above."}], tools=None, think=False, temperature=0.7, top_p=0.8,
+                            "tool results above. Answer in the language of the user's question."}], tools=None, think=False, temperature=0.7, top_p=0.8,
                             top_k=20, max_tokens=2048)
         turn.notes.append("adım limiti: araçsız son cevap istendi")
         content = rep.content.strip() or "(adım limiti doldu; cevap tamamlanmadı)"

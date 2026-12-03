@@ -47,14 +47,23 @@ def entropy(b: bytes) -> float:
     return -sum(c / n * math.log2(c / n) for c in Counter(b).values())
 
 
+class Off(int):
+    """Hex olarak yazdırılan ofset. Model ondalık listeyi görüp başına 0x koyuyordu (1733026 -> "0x1733026")."""
+
+    def __repr__(self) -> str:
+        return hex(self)
+
+    __str__ = __repr__
+
+
 def embedded_pes(data: bytes, base: int = 0, limit: int = 5) -> list[int]:
-    """`MZ` + geçerli e_lfanew -> `PE\\0\\0` olan ofsetler."""
+    """`MZ` + geçerli e_lfanew -> `PE\\0\\0` olan ofsetler (Off: hex yazdırılır)."""
     out = []
     for m in PE_SIG.finditer(data):
         off = m.start()
         lfanew = int.from_bytes(data[off + 0x3C: off + 0x40], "little")
         if 0 < lfanew < 0x1000 and data[off + lfanew: off + lfanew + 4] == b"PE\0\0":
-            out.append(base + off)
+            out.append(Off(base + off))
             if len(out) >= limit:
                 break
     return out
