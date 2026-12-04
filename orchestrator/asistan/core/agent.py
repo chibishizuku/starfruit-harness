@@ -121,7 +121,9 @@ class Agent:
         parts.append(question)
         if self.comp.answer_language_hint:
             hint = f"[answer language: {question_language(question)}; keep technical terms in English"
-            if self.comp.final_line_rule:
+            # Son satır kuralı paketlerin (RE) kuralı; companion'da paket yok. 2026-12-04 comp1: bu ek companion'da
+            # da vardı, İngilizce soruya "Sonuç:" ile başlayan Türkçe cevap geldi.
+            if self.comp.final_line_rule and self.packs:
                 hint += "; the `Sonuç:` marker stays literally `Sonuç:` in every language"
             parts.append(hint + "]")
         return "\n\n".join(parts)

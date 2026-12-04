@@ -484,3 +484,11 @@ def test_step_limit_raw_tool_call_is_not_the_answer():
     b = Agent("companion", comp=SMALL, llm=FakeLLM(call, raw, raw), max_steps=1)
     ans = b.ask("x").answer
     assert "<tool_call>" not in ans and ans.startswith("Bakalım:") and "metin olarak" in ans
+
+
+def test_language_hint_no_final_line_marker_in_companion():
+    a = Agent("companion", comp=SMALL, llm=FakeLLM("ok"))
+    m = a.build_user_message("Why is a hash table O(1)?", None, ToolContext())
+    assert "English" in m and "Sonuç" not in m
+    b = Agent("lockin", comp=SMALL, llm=FakeLLM("ok"))
+    assert "Sonuç" in b.build_user_message("What is eax?", None, ToolContext())
