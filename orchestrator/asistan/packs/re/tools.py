@@ -253,7 +253,7 @@ FUNC_DEF = re.compile(r"^[ \t]*[A-Za-z_][\w \t*]*?\b[A-Za-z_]\w*\s*\([^;{}]*\)\s
 
 CC_RUNNER = """
 import subprocess, sys
-p = subprocess.run(["gcc", "-std=gnu11", "-O0", "-w", "-fwrapv", "-fno-strict-aliasing", "-I/work",
+p = subprocess.run(["gcc", "-std=gnu11", "-O0", "-w", "-fsigned-char", "-fwrapv", "-fno-strict-aliasing", "-I/work",
                     "-o", "/work/prog", "/work/prog.c", "-lm"], capture_output=True, text=True)
 if p.returncode:
     print("COMPILE ERROR (lines say which part failed: paste / declarations / after):")

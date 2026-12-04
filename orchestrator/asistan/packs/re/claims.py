@@ -76,6 +76,7 @@ CHECK_SCHEMA = {
 CHECK_PROMPT = """Write a self-contained Python 3 script that tests exactly ONE claim, and nothing else.
 - Recompute the relevant value from the original inputs in CONTEXT. Respect every detail of the inputs (call arguments, lengths, types, widths, signedness).
 - Compare the recomputed value with the specific value stated in the CLAIM. Compare numbers as integers (0x08 == 0x8 == 8), never as strings; compare strings exactly. Compare byte sequences as lists of ints (e.g. `list(data) == [0x47, 0x65]`); if the CLAIM is about a decoded string, decode only as many bytes as the code in CONTEXT actually processes.
+- C integer results are fixed-width: before comparing, mask both sides (`& 0xFFFFFFFF` for 32-bit, `& 0xFFFFFFFFFFFFFFFF` for 64-bit). A negative signed value and its unsigned form are the same bits.
 - Print exactly one final line: PASS if the claim holds, otherwise FAIL followed by the recomputed value.
 - Run at top level (no uncalled functions). Libraries: capstone, keystone, z3.
 - For any claim about assembly results, use the helper instead of the Unicorn API:
@@ -116,6 +117,17 @@ class Claim:
     @property
     def label(self) -> str:
         return LABELS[self.status]
+
+
+_INT = re.compile(r"-?\b(?:0x[0-9a-f]+|\d+)\b", re.I)
+
+
+def _same_bits(fail_line: str, claim: str) -> bool:
+    """FAIL değeri negatif ve 32/64-bit karşılığı iddiadaki bir sayıysa yanlış alarm: kontrol kodu işaretli okudu
+    (2026-12-04: CRC32 'abc' = 0x352441c2, kontrol -0xcadbbe3e yazdı)."""
+    got = [int(x, 0) for x in _INT.findall(fail_line[4:]) if x.startswith("-")]
+    claimed = {int(x, 0) for x in _INT.findall(claim) if not x.startswith("-")}
+    return any(g % (1 << w) in claimed for g in got for w in (32, 64))
 
 
 def _looks_like_real_check(code: str) -> bool:
@@ -285,6 +297,9 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             first = verdicts[-1] if verdicts else ""
             if res.exit_code == 0 and first.startswith("PASS"):
                 out.append(Claim(text, kind, "verified_model", "sandbox: PASS"))
+            elif res.exit_code == 0 and first.startswith("FAIL") and _same_bits(first, text):
+                out.append(Claim(text, kind, "verified_model", "sandbox: aynı bitler (işaretli/işaretsiz farkı): "
+                                 + first[:120]))
             elif res.exit_code == 0 and first.startswith("FAIL"):
                 out.append(Claim(text, kind, "refuted_model", "sandbox: " + res.stdout.strip()[:300]))
             else:

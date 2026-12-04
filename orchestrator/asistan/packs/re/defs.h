@@ -9,10 +9,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-typedef int8_t __int8;
-typedef int16_t __int16;
-typedef int32_t __int32;
-typedef int64_t __int64;
+/* typedef değil #define: Hex-Rays `unsigned __int8` yazıyor, typedef'e `unsigned` eklenemez */
+#define __int8 char
+#define __int16 short
+#define __int32 int
+#define __int64 long long
 typedef uint8_t _BYTE;
 typedef uint16_t _WORD;
 typedef uint32_t _DWORD;

@@ -298,6 +298,26 @@ def test_defs_h_macros_known_values():
     assert "78 12 5678 1234|3 c0000000|3 c0|55667788 11223344|-2|12345678" in out
 
 
+def test_pseudocode_hexrays_int_types():
+    """2026-12-04 GPU testi: `unsigned __int8 *` derlenmiyordu (typedef'e unsigned eklenemez), model 4 kez denedi."""
+    from asistan.packs.re.box import HELPERS
+    from asistan.packs.re.tools import _run_pseudocode
+    paste = ("int __fastcall sub_401000(unsigned __int8 *a1, int a2)\n{\n  unsigned int v2 = 0xFFFFFFFF;\n"
+             "  for (int i = 0; i < a2; ++i) {\n    v2 ^= a1[i];\n    for (int j = 0; j < 8; ++j)\n"
+             "      v2 = (v2 >> 1) ^ (0xEDB88320 & -(v2 & 1));\n  }\n  return ~v2;\n}")
+    after = ('int main(void){ __int8 s = (__int8)0xff; unsigned __int64 u = 1;'
+             ' printf("%08x|%d|%llu", (unsigned)sub_401000((unsigned __int8 *)"abc", 3), s, u); return 0; }')
+    out = _run_pseudocode({"after": after}, ToolContext(paste=paste, helpers=HELPERS))
+    assert "352441c2|-1|1" in out, out
+
+
+def test_same_bits_signed_unsigned():
+    from asistan.packs.re.claims import _same_bits
+    assert _same_bits("FAIL -0xcadbbe3e", "CRC-32 of 'abc' is 0x352441c2.")
+    assert not _same_bits("FAIL 0x1234", "value is 0x352441c2")
+    assert not _same_bits("FAIL -5", "the loop runs 8 times")
+
+
 def test_pseudocode_conflict_repair():
     call = {"name": "run_pseudocode", "args": {"after": "dec(buf, 12); dump(buf, 12);"}}
     llm = FakeLLM(call, "Çözülen string:\n\nSonuç: VirtualAlloX", "Yanlış yazmışım.\n\nSonuç: `VirtualAlloc`")
