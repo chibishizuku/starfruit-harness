@@ -29,6 +29,9 @@ LABELS = {
     "sourced": "KAYNAKLI",
     "contradicted": "KAYNAKLA ÇELİŞİYOR",
     "guess": "TAHMİN",
+    # Deterministik ama zayıf: iddiadaki adres/sayı/semboller bu turdaki araç çıktısında geçiyor (ghidra, r2...).
+    # Aracın söylediği bu; modelin yorumu (ör. "bu fonksiyon şunu yapar") bununla doğrulanmış olmaz.
+    "tool_seen": "ARAÇ ÇIKTISINDA (değerler araç çıktısında geçiyor)",
     "check_error": "KONTROL EDİLEMEDİ",
 }
 
@@ -336,6 +339,36 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 out.append(Claim(text, kind, "guess", "kaynak bulunamadı/desteklemiyor"))
         else:
             out.append(Claim(text, "conceptual", "guess", "kavramsal; doğrulanamaz"))
+    return out
+
+
+HEXTOK = re.compile(r"\b0x[0-9a-f]+\b", re.I)
+SYMTOK = re.compile(r"[A-Za-z_][\w@]{3,}")
+
+
+def _claim_tokens(text: str) -> tuple[set[int], set[str]]:
+    nums = {int(h, 16) for h in HEXTOK.findall(text)}
+    syms = {t.strip("_") for t in SYMTOK.findall(HEXTOK.sub(" ", text))
+            if re.search(r"[a-z][A-Z]|_|\d|^[A-Z]{2}", t.strip("_")) and len(t.strip("_")) >= 4}
+    return nums, syms
+
+
+def ground_in_tools(claims: list[Claim], tool_text: str) -> list[Claim]:
+    """TAHMİN kalan dosya iddiaları: içindeki her adres ve sembol bu turun araç çıktısında geçiyorsa ARAÇ ÇIKTISINDA.
+    2026-12-04 ghidra denemesi: DllMain adresi ve export adları araç çıktısında olduğu halde "referansta yok"tu.
+    Kavramsal iddialara dokunulmaz (sembol geçmesi yorumu doğrulamaz)."""
+    if not tool_text:
+        return claims
+    seen_nums = {int(h, 16) for h in HEXTOK.findall(tool_text)}
+    seen_nums |= {int(h, 16) for h in re.findall(r"\b([0-9a-f]{6,16})\b", tool_text, re.I)}  # r2/ghidra: 0x'siz
+    out = []
+    for c in claims:
+        nums, syms = _claim_tokens(c.text)
+        if (c.status == "guess" and c.kind != "conceptual" and (nums or syms) and nums <= seen_nums
+                and all(s in tool_text for s in syms)):
+            what = ", ".join([*(hex(n) for n in sorted(nums)), *sorted(syms)])[:150]
+            c = Claim(c.text, c.kind, "tool_seen", f"araç çıktısında: {what}")
+        out.append(c)
     return out
 
 

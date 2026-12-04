@@ -380,7 +380,10 @@ Write the summary only; do not continue the task and do not call tools."""
         """Mod doğrulama istiyorsa her paketin iddia doğrulayıcısı. [(paket, iddialar)]"""
         if not self.mode.verify or not answer:
             return []
-        return [(p, p.verify(self.llm, self.last_user_message, answer, files)) for p in self.packs]
+        # Bu turun araç çıktıları (son kullanıcı mesajından sonraki tool mesajları): dosya iddiaları için kanıt
+        last_user = max((i for i, m in enumerate(self.messages) if m["role"] == "user"), default=0)
+        tool_text = "\n".join(str(m.get("content") or "") for m in self.messages[last_user:] if m["role"] == "tool")
+        return [(p, p.verify(self.llm, self.last_user_message, answer, files, tool_text)) for p in self.packs]
 
     def transcript(self) -> str:
         return json.dumps(self.messages, ensure_ascii=False)

@@ -191,8 +191,9 @@ class REPack(Pack):
 
     # ------------------------------------------------------------ iddia doğrulayıcı
 
-    def verify(self, llm, context: str, answer: str, files: dict[str, bytes]) -> list:
-        return claims.verify(llm, context, answer, pre=self.state.get("pre"), files=files)
+    def verify(self, llm, context: str, answer: str, files: dict[str, bytes], tool_text: str = "") -> list:
+        return claims.ground_in_tools(claims.verify(llm, context, answer, pre=self.state.get("pre"), files=files),
+                                      tool_text)
 
     def render_verification(self, items: list) -> str:
         return claims.render(items)

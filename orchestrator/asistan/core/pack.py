@@ -75,8 +75,8 @@ class Pack:
         bilinen terimleri: örneğe özgü adlar (IOC) buradan belleğe sızmamalı."""
         return []
 
-    def verify(self, llm, context: str, answer: str, files: dict[str, bytes]) -> list:
-        """İddia doğrulayıcı (opsiyonel). Etiketli iddia listesi döner."""
+    def verify(self, llm, context: str, answer: str, files: dict[str, bytes], tool_text: str = "") -> list:
+        """İddia doğrulayıcı (opsiyonel). Etiketli iddia listesi döner. tool_text: bu turdaki araç çıktıları."""
         return []
 
     def render_verification(self, claims: list) -> str:

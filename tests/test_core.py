@@ -500,3 +500,16 @@ def test_peb_offsets_hint():
     assert "+0x2 = BeingDebugged" in h and "32-bit" in h
     assert "+0xbc = NtGlobalFlag" in detect.peb_offsets("mov rax, gs:[0x60]\nmov eax, [rax+0xBC]")
     assert detect.peb_offsets("mov eax, [ebx+2]") is None
+
+
+def test_claims_grounded_in_tool_output():
+    from asistan.packs.re.claims import Claim, ground_in_tools
+    tool = ("0x100016d0    1      5 entry0\n0x10004770    3     87 sym.prntvpt.dll_PTQuerySchemaVersionSupport\n"
+            "=== 0x100016a0 ===\nfunction _DllMain@12 @ 100016a0 (45 bytes)")
+    cl = [Claim("The DllMain function is located at address 0x100016a0.", "reference", "guess", "referansta yok"),
+          Claim("The DLL exports a function named _PTQuerySchemaVersionSupport.", "reference", "guess", "x"),
+          Claim("The DLL exports a function named _PTGetPrintCapabilities.", "reference", "guess", "x"),
+          Claim("DllMain is at 0x10009999.", "reference", "guess", "x"),
+          Claim("The DLL is a benign print component.", "conceptual", "guess", "kavramsal")]
+    st = [c.status for c in ground_in_tools(cl, tool)]
+    assert st == ["tool_seen", "tool_seen", "guess", "guess", "guess"]
