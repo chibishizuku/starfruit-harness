@@ -274,7 +274,12 @@ except subprocess.TimeoutExpired:
 def build_c(paste: str, declarations: str, after: str) -> tuple[str, str]:
     """(kaynak, biçim). Fonksiyon tanımı içeren yapıştırma dosya düzeyine, düz deyimler main içine konur."""
     if FUNC_DEF.search(paste):
-        main = after if re.search(r"\bint\s+main\s*\(", after) else f"int main(void) {{\n{after}\nreturn 0;\n}}"
+        # Model main'i kendisi yazdıysa (`int main(`, `void main(`, eski C'deki dönüşsüz `main(`) olduğu gibi;
+        # 2026-12-04: `main() {` gövde sanılıp ikinci main'e sarılıyordu, model 4 deneme harcadı.
+        m = re.search(r"^\s*(?:(?:int|void)\s+)?main\s*\([^)]*\)\s*\{", after, re.M)
+        if m and not m.group(0).lstrip().startswith(("int", "void")):
+            after = after[:m.start()] + after[m.start():].replace("main", "int main", 1)
+        main = after if m else f"int main(void) {{\n{after}\nreturn 0;\n}}"
         return (f'#include "defs.h"\n#line 1 "declarations"\n{declarations}\n#line 1 "paste"\n{paste}\n'
                 f'#line 1 "after"\n{main}\n'), "file"
     return (f'#include "defs.h"\nint main(void) {{\n#line 1 "declarations"\n{declarations}\n#line 1 "paste"\n'

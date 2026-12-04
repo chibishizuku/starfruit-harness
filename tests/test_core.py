@@ -447,3 +447,21 @@ def test_repeat_report_marks_flaky(tmp_path):
     run.summarize(res, out, a)
     text = out.read_text()
     assert "koşu başına strict: [2, 1, 1]" in text and "Kararsız sorular (1): b" in text
+
+
+def test_c_paste_gets_pseudocode_hint():
+    from asistan.packs.re import detect
+    pre = detect.preanalyze("int __fastcall f(unsigned __int8 *a1, int a2)\n{\n  return ~a2;\n}")
+    assert pre and "run_pseudocode" in pre.text and not pre.registers
+    assert not detect.looks_like_c("mov eax, 1\nxor eax, eax")
+    assert not detect.looks_like_c("CreateFileW is called with GENERIC_READ (0x80000000).")
+
+
+def test_pseudocode_after_with_own_main():
+    from asistan.packs.re.box import HELPERS
+    from asistan.packs.re.tools import _run_pseudocode
+    paste = "int f(int a)\n{\n  return a * 3;\n}"
+    for after in ['main() {\n  printf("%d", f(5));\n}', 'void main(void) { printf("%d", f(5)); }',
+                  'int main(int argc, char **argv) { printf("%d", f(5)); return 0; }', 'printf("%d", f(5));']:
+        out = _run_pseudocode({"after": after}, ToolContext(paste=paste, helpers=HELPERS))
+        assert out.startswith("15"), (after, out)

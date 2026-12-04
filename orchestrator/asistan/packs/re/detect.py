@@ -121,10 +121,26 @@ def preanalyze_bytes(code: bytes) -> PreAnalysis | None:
             "disassembly:\n" + "\n".join(shown) + "\n\n" + se + "\n</preanalysis>"))
 
 
+C_FUNC = re.compile(r"^[\w \t*]*\b\w+\s*\([^;{}]*\)\s*\{", re.M)
+HEXRAYS = re.compile(r"\b(?:__int(?:8|16|32|64)|_(?:BYTE|WORD|DWORD|QWORD)|__fastcall|__stdcall|__cdecl|LO(?:BYTE|WORD|DWORD)|HI(?:BYTE|WORD|DWORD))\b")
+
+
+def looks_like_c(paste: str) -> bool:
+    return bool(C_FUNC.search(paste) or len(HEXRAYS.findall(paste)) >= 2)
+
+
 def preanalyze(paste: str | None) -> PreAnalysis | None:
     if not paste:
         return None
     lines = asm_lines(paste)
+    if not lines and looks_like_c(paste):
+        # 2026-12-04: model C'yi elle Python'a çevirdi, `~v2` sınırsız int'te negatif çıktı. Hesap gerekirse
+        # run_pseudocode aynen derler (sabit genişlikli tamsayılar).
+        return PreAnalysis(text="<preanalysis note=\"the paste is C / decompiler pseudocode\">To compute what it "
+                           "returns or produces, call run_pseudocode: it compiles the paste verbatim, you only write "
+                           "main() with the inputs and printf. Do not port it to Python by hand: Python ints are "
+                           "unbounded, so 32-bit wraparound, ~, >> on signed values and casts come out wrong."
+                           "</preanalysis>")
     if not lines:
         code = hex_bytes(paste)
         return preanalyze_bytes(code) if code else None
