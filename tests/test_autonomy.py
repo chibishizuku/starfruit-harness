@@ -128,3 +128,19 @@ def test_daily_memory_maintenance_runs_once(life):
     assert "bellek bakımı" in out and autonomy.load_state()["consolidated"] == "2026-12-04"
     st = autonomy.load_state(); st.pop("next_wake"); autonomy.save_state(st)
     assert "dream" in autonomy.tick(DAY + timedelta(hours=1), FakeLLM(decision()), **ok)  # bugün tekrar yok
+
+
+def test_same_research_topic_not_repeated(life):
+    """Gerçek tick'lerde aynı CRC-32 sorusu TR/EN farklı sözlerle üç kez araştırıldı."""
+    tmp, sent, ok = life
+    calls = []
+    r = lambda topic: calls.append(topic) or "sonuç"
+    topics = ["Neden Ethernet CRC-32 algoritmasında bit tersleme zorunlu?",
+              "Why does Ethernet CRC-32 require bit reversal on GPUs?"]
+    for i, t in enumerate(topics):
+        out = autonomy.tick(DAY + timedelta(hours=i), FakeLLM(decision("research", thought=f"düşünce {i} {t}", topic=t)),
+                            research=r, **ok)
+        st = autonomy.load_state(); st.pop("next_wake"); autonomy.save_state(st)
+    assert len(calls) == 1 and "tekrar araştırılmadı" in out
+    assert autonomy.same_topic("TLS callback'ler", "TLS callbacks in PE")
+    assert not autonomy.same_topic("CAS döngüsü ABA problemi", "Rust ownership modeli")
