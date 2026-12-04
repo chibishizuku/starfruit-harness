@@ -88,6 +88,8 @@ class REPack(Pack):
                 blocks.append(tri)
             if pre:
                 blocks.append(pre.text)
+            if peb := detect.peb_offsets(paste):
+                blocks.append(peb)
         self.state["missing"] = miss = detect.missing_symbols(question)
         if miss and self.comp.unknown_symbol_notice:
             blocks.append("<preanalysis tool=\"ref_search\">The harness looked these up: " + ", ".join(miss) +

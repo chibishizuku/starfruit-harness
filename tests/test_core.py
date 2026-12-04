@@ -492,3 +492,11 @@ def test_language_hint_no_final_line_marker_in_companion():
     assert "English" in m and "Sonuç" not in m
     b = Agent("lockin", comp=SMALL, llm=FakeLLM("ok"))
     assert "Sonuç" in b.build_user_message("What is eax?", None, ToolContext())
+
+
+def test_peb_offsets_hint():
+    from asistan.packs.re import detect
+    h = detect.peb_offsets("mov eax, fs:[0x30]\nmovzx eax, byte ptr [eax+2]\ntest eax, eax\njnz exit_process")
+    assert "+0x2 = BeingDebugged" in h and "32-bit" in h
+    assert "+0xbc = NtGlobalFlag" in detect.peb_offsets("mov rax, gs:[0x60]\nmov eax, [rax+0xBC]")
+    assert detect.peb_offsets("mov eax, [ebx+2]") is None

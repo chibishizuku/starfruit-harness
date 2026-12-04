@@ -88,7 +88,8 @@ def load_files(q: dict) -> dict[str, bytes]:
 def grade(q: dict, answer: str) -> dict:
     a = CITE.sub(" ", answer or "")  # "winnt.h:5989" gibi atıflar cevap sayısı değil
     if "must_mention" in q:  # elle yazılan kavramsal sorular: kaba kontrol, asıl değerlendirme okuyarak
-        ok = all(m.lower() in a.lower() for m in q["must_mention"]) and \
+        # "a|b": eşanlamlılardan biri yeter (2026-12-04: "yasal" yazdı, kontrol "meşru" arıyordu)
+        ok = all(any(x.lower() in a.lower() for x in m.split("|")) for m in q["must_mention"]) and \
             not any(m.lower() in a.lower() for m in q.get("must_not_say", []))
         return {"loose": ok, "strict": ok}
     lang_ok = True

@@ -303,3 +303,31 @@ def symbol_conflicts(answer: str, missing: list[str]) -> list[str]:
     if not missing or NOT_FOUND_TALK.search(answer):
         return []
     return [m for m in missing if m in answer]
+
+
+# ---------------------------------------------------------------- bilinen yapı ofsetleri (PEB)
+# 2026-12-04 manual m-003: `movzx eax, byte ptr [eax+2]` (fs:[0x30] sonrası) için model "uVersion" alanı uydurdu.
+# Kaynak: phnt ntpebteb.h (_PEB) ve ntwow64.h (_PEB32); NtGlobalFlag / NumberOfProcessors yaygın kullanılan ofsetler.
+PEB_FIELDS = {
+    32: {0x2: "BeingDebugged", 0x8: "ImageBaseAddress", 0xC: "Ldr", 0x10: "ProcessParameters", 0x18: "ProcessHeap",
+         0x64: "NumberOfProcessors", 0x68: "NtGlobalFlag"},
+    64: {0x2: "BeingDebugged", 0x10: "ImageBaseAddress", 0x18: "Ldr", 0x20: "ProcessParameters", 0x30: "ProcessHeap",
+         0xB8: "NumberOfProcessors", 0xBC: "NtGlobalFlag"},
+}
+PEB_READ = {32: re.compile(r"fs:\s*\[?\s*0x30\s*\]", re.I), 64: re.compile(r"gs:\s*\[?\s*0x60\s*\]", re.I)}
+DISP = re.compile(r"\[\s*[re]?\w+\s*\+\s*(0x[0-9a-f]+|\d+)h?\s*\]", re.I)
+
+
+def peb_offsets(paste: str | None) -> str | None:
+    """fs:[0x30] (32-bit) / gs:[0x60] (64-bit) PEB okunuyorsa, yapıştırmadaki ofsetlerin PEB alan adları."""
+    if not paste:
+        return None
+    for bits, rx in PEB_READ.items():
+        if rx.search(paste):
+            seen = {int(d, 0) for d in DISP.findall(paste)}
+            hits = [f"+{o:#x} = {n}" for o, n in PEB_FIELDS[bits].items() if o in seen]
+            return (f"<preanalysis source=\"phnt ntpebteb.h / ntwow64.h\" note=\"the paste reads the PEB "
+                    f"({'fs:[0x30]' if bits == 32 else 'gs:[0x60]'}, {bits}-bit)\">PEB field offsets"
+                    + (" used here: " + "; ".join(hits) if hits else "") + ". Other fields: "
+                    + ", ".join(f"+{o:#x} {n}" for o, n in PEB_FIELDS[bits].items()) + "</preanalysis>")
+    return None
