@@ -89,22 +89,26 @@ Faz 2 (bellek, otonomi, LoRA) notlarda "deney" olarak tanımlı. Yoldaş tarafı
 ediyor ("InterlockedCompareExchange ile ilgili bir şey sormuştun"). Paket ayrımı Faz 2'den önce yapılırsa
 bellek de çekirdeğe girer, paketler ondan yararlanır.
 
-## Sabah (GPU) kontrol listesi (2026-12-04)
+## GPU testleri yapıldı (2026-12-04 gündüz)
 
-Gece GPU'suz yazılanlar gerçek modelle hiç denenmedi. Sırayla, aralarda VRAM'e bakarak:
+| ne | sonuç |
+|---|---|
+| dev baseline (`baseline2`) | **71/73 strict**, 72/73 loose (eski: 57'de durdurulmuştu, 54/57) |
+| companion seti (`comp1`) | 10/12 → iki bulgu düzeltildi (dil ipucundaki `Sonuç:` eki; grader regex'i) |
+| manual (`manual1`) | 4/10 kaba kontrol; okuyunca 2 doğru cevap grader yüzünden düşmüş, m-003 gerçek uydurma (PEB+2) |
+| life tick | mekanizma çalışıyor; aynı konuyu 3 kez araştırma tekdüzeliği bulundu, düzeltildi |
+| run_pseudocode / ghidra / KV snapshot | çalışıyor (KV: Qwen3.5 hibritte de cache yeniden kullanılıyor) |
 
-```sh
-systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh
-python -I eval/run.py --verify --tag baseline2               # tam dev baseline (~1.5 saat); karşılaştır: eval-*-baseline-paket
-python -I eval/run.py --set companion --mode companion --tag comp1
-python -I eval/run.py --set manual --tag manual1              # kavramsal; "Okunacaklar"ı oku
-asistan life on && asistan life tick && asistan journal       # birkaç tick: ne karar veriyor?
-asistan ask "bu ne yapıyor?" < pseudocode.txt                  # run_pseudocode'u model kullanıyor mu?
-asistan ask -f ornek.dll "fonksiyonları listele, DllMain'i decompile et"   # ghidra aracı
-```
+Testlerin bulduğu ve düzeltilen harness hataları: defs.h `unsigned __int8`; modelin `main() {`'i; işaretli/işaretsiz
+aynı bit yanlış alarmı; C yapıştırmada run_pseudocode ipucu; itirazda çağrı argümanını değiştirme uyarısı; adım limiti
+cevabında metin araç çağrısı; companion'da `Sonuç:` eki; PEB ofset ön analizi; otonomide konu tekrarı; dosya
+iddialarına ARAÇ ÇIKTISINDA etiketi. Ayrıntı: KARARLAR.md, commit'ler 317fb3d..HEAD.
 
-Bakılacaklar: model yeni araçları (run_pseudocode, ghidra, notes, skill) çağırıyor mu; doğrulayıcının "?"
-etiketleri; otonomi kararlarının makullüğü; uzun bir görevde sıkıştırma/özet notları.
+Kalan 9B sınırları (harness değil): kavramsal cevaplarda eksik/yanlış detay (m-005 APC, anti-debug atlatma yolları),
+DisableThreadLibraryCalls'u yanlış tarif. Doğrulayıcının deterministik alarmlarının çoğu gerçek: doğru son cevaptaki
+yanlış ara detaylar (ör. PAGE_EXECUTE = 0x20 yazması).
+
+Sıradaki (Yuzuru'nun planı): persona (ayrı chat) → kullanıp edge case ayıklama.
 
 ## İşletme
 

@@ -194,3 +194,17 @@ speakeasy aracı → genel mod + web.
 - Dürüst sınır: LoRA eğitim adımı Nyx'te hiç çalıştırılmadı (kütüphane/GPU yok), `--dry-run` var. KV snapshot ve
   T2'nin gerçek sunucu/ağ davranışı denenmedi. T2 ağ izolasyonunu harness sağlayamaz: `lan_isolated` onayı şart.
 - Discord ses bilinçli olarak kurulmadı (persona + STT/TTS hattı; boş iskelet yanıltıcı).
+
+## 2026-12-04 gündüz: GPU testlerinin bulguları
+
+- Gerçek modelle ilk soruda (Hex-Rays CRC-32) 4 harness hatası çıktı; hepsi modelsiz teste çevrildi. Ders: gece
+  modelsiz yazılan araçlar gerçek modelin yazdığı biçimlerle (implicit `main()`, `unsigned __int8`) hiç denenmemişti.
+- İşaretli/işaretsiz aynı bit: FAIL değeri negatif ve 32/64-bit karşılığı iddiadaki sayıysa DOĞRULANDI? (deterministik).
+- run_pseudocode: yapıştırmadaki çağrıdaki sayı ile modelin çağrısındaki farklıysa uyarı (itirazda girdiyi değiştirdi).
+- Dil ipucundaki `Sonuç:` eki sadece paket varken (companion'da İngilizce soruya Türkçe cevaba çekiyordu).
+- PEB ofsetleri ön analizde (fs:[0x30]/gs:[0x60]); tablo phnt PEB32/PEB ile karşılaştırıldı.
+- Otonomi: araştırma konusu tekrarı `same_topic` (Jaccard ≥ 0.35 ya da ortak anahtar terim: rakamlı/çok büyük harfli,
+  dil değişse de aynı kalır). Son 5 konu prompt'ta ve kodda engelli.
+- Yeni etiket ARAÇ ÇIKTISINDA: TAHMİN kalan dosya iddiasının bütün adres/sembolleri bu turun araç çıktısında geçiyorsa.
+  Zayıf etiket: aracın söylediğini gösterir, modelin yorumunu doğrulamaz.
+- manual grader: must_mention'da `a|b` eşanlamlı. Kaba kontrol olarak kalıyor; asıl değerlendirme okuyarak.
