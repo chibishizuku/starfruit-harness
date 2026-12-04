@@ -465,3 +465,22 @@ def test_pseudocode_after_with_own_main():
                   'int main(int argc, char **argv) { printf("%d", f(5)); return 0; }', 'printf("%d", f(5));']:
         out = _run_pseudocode({"after": after}, ToolContext(paste=paste, helpers=HELPERS))
         assert out.startswith("15"), (after, out)
+
+
+def test_pseudocode_caller_mismatch_warns():
+    from asistan.packs.re.tools import caller_mismatch
+    paste = DEC + "\n// caller: dec(buf, 12); puts((char*)buf);"
+    assert "dec(buf, 12)" in caller_mismatch(paste, "dec(buf, 11); fwrite(buf, 1, 11, stdout);")
+    assert caller_mismatch(paste, "dec(buf, 12); fwrite(buf, 1, 12, stdout);") is None
+    assert caller_mismatch(paste, "dec(buf, sizeof buf);") is None  # sayı değil: model bilerek seçmiş olabilir
+
+
+def test_step_limit_raw_tool_call_is_not_the_answer():
+    call = {"name": "run_python", "args": {"code": "print(1)"}}
+    raw = "Bakalım:\n<tool_call>\n<function=run_python>\n<parameter=code>\nprint(2)\n</parameter>\n</function>\n</tool_call>"
+    a = Agent("companion", comp=SMALL, llm=FakeLLM(call, raw, "Araç sonuçlarına göre cevap 1; doğrulanmadı."),
+              max_steps=1)
+    assert a.ask("x").answer.startswith("Araç sonuçlarına göre")
+    b = Agent("companion", comp=SMALL, llm=FakeLLM(call, raw, raw), max_steps=1)
+    ans = b.ask("x").answer
+    assert "<tool_call>" not in ans and ans.startswith("Bakalım:") and "metin olarak" in ans

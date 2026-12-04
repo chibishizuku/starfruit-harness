@@ -324,6 +324,18 @@ Write the summary only; do not continue the task and do not call tools."""
         content = self._fallback_chat(turn, "Step limit reached. Stop calling tools and write your final answer "
                                       "now from the tool results above. Answer in the language of the user's question.")
         turn.notes.append("adım limiti: araçsız son cevap istendi")
+        if self.comp.raw_tool_call_catch and (m := self._raw_tool_call.search(content)):
+            # 2026-12-04 baseline pe-08: araçsız istekte de metin olarak araç çağrısı yazdı, cevap o kod oldu.
+            turn.notes.append("adım limiti cevabında metin araç çağrısı: kesildi")
+            retry = self._fallback_chat(turn, "Tools are disabled now: do NOT write any tool call or code. In a "
+                                        "few sentences, say what the tool results above already show, give your "
+                                        "best answer, and say what is still unverified. Answer in the language "
+                                        "of the user's question.")
+            if retry and not self._raw_tool_call.search(retry):
+                content = retry
+            else:
+                content = content[:m.start()].rstrip()
+                content += "\n\n(adım limiti doldu; model bir araç çağrısını metin olarak yazdı, çalıştırılmadı)"
         content = content or "(adım limiti doldu; cevap tamamlanmadı)"
         self.messages.append({"role": "assistant", "content": content})
         return content

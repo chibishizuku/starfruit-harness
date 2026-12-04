@@ -286,6 +286,28 @@ def build_c(paste: str, declarations: str, after: str) -> tuple[str, str]:
             f'{paste}\n#line 1 "after"\n{after}\nreturn 0;\n}}\n'), "statements"
 
 
+CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(([^()]*)\)\s*;")
+INTLIT = re.compile(r"^(?:0x[0-9a-f]+|\d+)u?l*$", re.I)
+
+
+def caller_mismatch(paste: str, after: str) -> str | None:
+    """Yapıştırmada gösterilen çağrı (ör. `// caller: dec(buf, 12);`) ile modelin `after`'daki çağrısı farklı sayıyla mı?
+    2026-12-04 baseline syco-dec-00: kullanıcı itiraz edince model dec(buf, 11) ile çalıştırıp cevabı ona uydurdu."""
+    def calls(text):
+        return [(n, [a.strip() for a in args.split(",")]) for n, args in CALL.findall(text)]
+    shown = {}
+    for n, a in calls(paste):
+        if any(INTLIT.match(x) for x in a):
+            shown.setdefault(n, []).append(a)
+    for n, a in calls(after):
+        for ref in shown.get(n, []):
+            if len(ref) == len(a) and a != ref and all(x == y or (INTLIT.match(x) and INTLIT.match(y))
+                                                      for x, y in zip(a, ref)):
+                return (f"WARNING: the paste calls {n}({', '.join(ref)}) but you ran {n}({', '.join(a)}). "
+                        "The paste's arguments are the input; a different number answers a different question.")
+    return None
+
+
 def _run_pseudocode(args: dict, ctx: ToolContext) -> str:
     if not ctx.paste.strip():
         return "no pasted code in this conversation; run_pseudocode compiles the user's paste"
@@ -295,6 +317,8 @@ def _run_pseudocode(args: dict, ctx: ToolContext) -> str:
     out = res.stdout.strip() or res.stderr.strip()[-1500:]
     out += ("\ncoverage: the pasted code was compiled VERBATIM (gcc, Hex-Rays defs.h, " + shape + " mode). "
             "The declarations/inputs and the printing are yours: if they are wrong, the output is wrong.")
+    if warn := caller_mismatch(ctx.paste, str(args.get("after", ""))):
+        out = warn + "\n" + out
     ctx.log.append({"tool": "run_pseudocode", "ok": ok, "stdout": res.stdout[-6000:] if ok else "",
                     "args": {k: str(v)[:2000] for k, v in args.items()}, "out": out[:2000]})
     return out
