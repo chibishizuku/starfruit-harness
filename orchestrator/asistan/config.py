@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PROFILES_FILE = REPO / "config" / "profiles.toml"
-DEFAULT_PROFILE = os.environ.get("ASISTAN_PROFILE", "small")
+DEFAULT_PROFILE = os.environ.get("ASISTAN_PROFILE", "qwen4")  # config/profiles.toml
 CTX_TOKENS = int(os.environ.get("LLM_CTX", "32768"))  # tools/serve.sh -c ile aynı olmalı
 
 FEATURES_FILE = REPO / "config" / "features.toml"

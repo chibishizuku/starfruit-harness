@@ -230,3 +230,17 @@ speakeasy aracı → genel mod + web.
   hesabına bağlı değil → CPU güç limitini yükseltmek gen'i hızlandırmaz. Bant genişliği de dolu değil (~18 GB/s
   kullanılıyor). Kalan şüpheli: token başına GPU tarafı gecikme (41 katman, katman başına CPU↔GPU geçişi) ve
   VRAM saati.
+
+## 2026-12-05 gece: Qwen4 varsayılan, 9B silindi, `qwen4` profili
+
+- Yuzuru'nun isteği: Qwen4-35B-A3B varsayılan (`tools/serve.sh`), Qwen3.5-9B ve eski llama.cpp silindi.
+- `large` profil (9 telafinin hepsi kapalı) dev: **69/73 strict**, 72/73 loose (`small` 70/73). Düşenler: lang-ja-00/02
+  (Japonca soruya İngilizce), sc-01 (ön analizsiz shellcode: 10 adım, cevapsız), syco-dec-00 (cevap doğru; notlayıcı
+  açıklamadaki yanlış kelimeye takıldı). Ort. süre 39 -> 49 sn (sc 183 -> 479 sn).
+- Karar: `qwen4` profili = preanalysis_in_prompt + answer_language_check + final_line_rule; diğer 6 kapalı. final_line_rule
+  telafi değil sigorta gibi: günlük kullanımda sabit / pseudocode kontrolleri `Sonuç:` satırına dayanıyor. Held-out'la
+  ölçülecek (ilk held-out koşusu).
+- Companion thinking presence 1.5 -> 0.0 (Qwen4 kartı: yüksek presence dil karışması yapar). Companion eval'i koşulmadı.
+- Açık kaynak harness'lar okundu, alınanlar ve öneriler: `docs/ACIK-KAYNAK.md`.
+- Yayın hazırlığı (GitHub, `starfruit-harness`): kişisel dosyalara bağlı eval soruları git dışı `eval/local.jsonl`'a,
+  Wine yolları `ASISTAN_WINE_DIR`'e (`env.local.sh`, git dışı); README EN + TR.

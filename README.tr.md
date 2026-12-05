@@ -94,7 +94,8 @@ Geliştirme seti: cevabı hesaplanmış 67 soru (assembly, decode, sabitler, tuz
 |---|---|---|
 | Qwen3.5-9B (ilk PoC modeli) | küçük model yamaları açık | 71/73 |
 | Qwen4-35B-A3B | küçük model yamaları açık | 70/73 |
-| Qwen4-35B-A3B | yamaların hepsi kapalı | (koşuyor) |
+| Qwen4-35B-A3B | yamaların hepsi kapalı | 69/73 |
+| Qwen4-35B-A3B | `qwen4`: 9 yamadan 3'ü açık (varsayılan) | held-out bekleniyor |
 
 *(73 soruluk koşularda yayınlanmayan, lokal dosyalara bağlı 6 soru da vardı.)*
 

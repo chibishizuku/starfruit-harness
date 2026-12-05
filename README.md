@@ -94,7 +94,8 @@ Development set: 67 questions with computed answers (assembly, decoding, constan
 |---|---|---|
 | Qwen3.5-9B (first PoC model) | small-model fixes on | 71/73 |
 | Qwen4-35B-A3B | small-model fixes on | 70/73 |
-| Qwen4-35B-A3B | all fixes off | (running) |
+| Qwen4-35B-A3B | all fixes off | 69/73 |
+| Qwen4-35B-A3B | `qwen4`: 3 of 9 fixes kept (default) | held-out pending |
 
 *(The 73-question runs included 6 questions on local files that are not published.)*
 

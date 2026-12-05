@@ -62,3 +62,20 @@ repetition_guard = false
 answer_language_hint = false
 answer_language_check = false
 final_line_rule = false
+
+[qwen4]  # Qwen4-35B-A3B (varsayılan, 2026-12-05). large (hepsi kapalı) dev 69/73; düşenlere göre açık kalanlar:
+# preanalysis_in_prompt: kapalıyken sc-01 (shellcode) 10 adımda cevapsız kaldı, sc ort. 183 -> 479 sn.
+# answer_language_check: kapalıyken lang-ja-00/02 Japonca soruya İngilizce cevap (small'da da bu yüzden eklendi).
+# final_line_rule: eval biçimi kendisi istiyor, ama günlük kullanımda sabit / pseudocode çelişki kontrolleri
+#   `Sonuç:` satırına dayanıyor; kapalıyken 36 sayısal cevabın 31'inde vardı (kontroller sessizce zayıflar).
+# Kapalıyken hiçbir soru düşmeyenler: trace_hint, unknown_symbol_notice (trap 10/10), raw_tool_call_catch,
+#   empty_answer_retry, repetition_guard, answer_language_hint. (syco-dec-00 düşüşü notlayıcıdan: cevap doğru.)
+preanalysis_in_prompt = true
+trace_hint = false
+unknown_symbol_notice = false
+raw_tool_call_catch = false
+empty_answer_retry = false
+repetition_guard = false
+answer_language_hint = false
+answer_language_check = true
+final_line_rule = true

@@ -1,4 +1,10 @@
-# Devir: Faz 1 sonu durumu (2026-12-03)
+# Devir
+
+> **Güncel (2026-12-06):** model Qwen4-35B-A3B, profil `qwen4` (varsayılan), 9B silindi. Sunucu: `tools/serve.sh`.
+> Yayın için README.md / README.tr.md; açık kaynak karşılaştırması `docs/ACIK-KAYNAK.md`. Son karar özeti:
+> KARARLAR.md sonu. Aşağısı tarihsel.
+
+# Faz 1 sonu durumu (2026-12-03)
 
 > **Güncelleme (2026-12-03 gece):** "Sıradaki karar" bölümü uygulandı: çekirdek + RE paketi, lock-in /
 > companion modları, telafi profilleri, held-out set. Ayrıntı: `KARARLAR.md` son bölüm, `MIMARI.md`.
@@ -123,7 +129,7 @@ Açık: companion'da dil karışması (presence_penalty 1.5 şüpheli), uncensor
 cd /data/llm/repo && . ./env.sh
 systemd-run --user --unit=llm-gpuwatch -E GPUWATCH_WARN=96 -E GPUWATCH_PAUSE=97 -E GPUWATCH_RESUME=92 \
   python3 -I /data/llm/repo/tools/gpuwatch.py
-systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh
+systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh     # Qwen4 (yerleşim betiğin başında)
 systemd-run --user --unit=llm-searx /data/llm/repo/tools/searx.sh      # web araması (iki mod)
 asistan ask "soru" < yapıştırma.txt     # lock-in + RE; -f DOSYA, --clip, -c (companion), !q/!d/!v/!c önekleri
 asistan ask --profile large --off ...   # telafi profili (config/profiles.toml)
