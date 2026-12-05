@@ -53,7 +53,10 @@ def drafts_dir() -> Path:
 def load(pack_dirs: list[Path]) -> dict[str, Skill]:
     out: dict[str, Skill] = {}
     for d in [*pack_dirs, approved_dir()]:
-        for p in sorted(Path(d).glob("*.md")) if Path(d).exists() else []:
+        # İki düzen: düz `AD.md` ve agentskills.io standardı `AD/SKILL.md` (OpenClaw, Letta, OpenJarvis, Hermes):
+        # o projelerin skill'leri onaylı dizine konunca okunabilir. Frontmatter'daki name:/description: aynı.
+        found = sorted(Path(d).glob("*.md")) + sorted(Path(d).glob("*/SKILL.md")) if Path(d).exists() else []
+        for p in found:
             if (s := parse(p)) and s.name not in out:
                 out[s.name] = s
     return out

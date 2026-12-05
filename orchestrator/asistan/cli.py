@@ -57,14 +57,18 @@ def _parse_overrides(q: str) -> tuple[str, bool, bool]:
     return q, think, companion
 
 
-def _approve_tty(command: str, reason: str) -> bool:
-    """T3 onayı: stdin yapıştırma için kullanılıyor olsa da terminalden (/dev/tty) sorar."""
+def _approve_tty(command: str, reason: str) -> bool | str:
+    """T3 onayı: stdin yapıştırma için kullanılıyor olsa da terminalden (/dev/tty) sorar.
+    `e` -> True (çalışır); boş / `h` -> False; başka bir metin -> ret + o metin modele düzeltme olarak gider."""
     try:
         with open("/dev/tty", "r+") as tty:
             tty.write(f"\n\033[1;33m[T3] Model GERÇEK sistemde çalıştırmak istiyor:\033[0m\n  {command}\n"
-                      f"  sebep: {reason or '-'}\nÇalıştırılsın mı? [e/H] ")
+                      f"  sebep: {reason or '-'}\nÇalıştırılsın mı? [e/H, ya da ne yapmasını istediğini yaz] ")
             tty.flush()
-            return tty.readline().strip().lower() == "e"
+            ans = tty.readline().strip()
+            if ans.lower() == "e":
+                return True
+            return ans if ans.lower() not in ("", "h", "hayır", "n", "no") else False
     except OSError:
         return False
 

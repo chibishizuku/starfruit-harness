@@ -103,6 +103,7 @@ class Agent:
         self.last_paste = ""  # takip sorusunda (ör. itiraz) araçlar önceki yapıştırmayı görsün
         self.notes = ""       # görev not defteri (`notes` aracı): sıkıştırmadan sağ çıkar
         self.last_keywords: list[str] = []  # paketlerin deterministik bellek anahtarları (son soru)
+        self._measured: tuple[int, int] | None = None  # (mesaj sayısı, sunucunun ölçtüğü token): _estimate_tokens
         tool_names = "|".join(map(re.escape, self.tools))
         self._raw_tool_call = re.compile(
             rf"<tool(?:_call)?>|<function=|<parameter[ =>]|^\s*\{{\s*\"name\"\s*:\s*\"(?:{tool_names})\"", re.M)
@@ -168,7 +169,19 @@ class Agent:
     COMPRESS_AT = 0.6        # tahmini prompt context'in bu oranını geçince (cevap + düşünme payı kalsın)
 
     def _estimate_tokens(self) -> int:
+        """Sunucunun son cevapta ÖLÇTÜĞÜ token sayısı + ondan sonra eklenenlerin kaba tahmini (OpenCode'daki
+        measured/estimated ayrımı). Ölçüm yoksa (sahte LLM, sıkıştırmadan sonra) hepsi kaba tahmin."""
+        if self._measured and self._measured[0] <= len(self.messages):
+            n, tokens = self._measured
+            return tokens + len(json.dumps(self.messages[n:], ensure_ascii=False)) // 3
         return len(json.dumps(self.messages, ensure_ascii=False)) // 3  # kaba ve temkinli (kod, TR, hex)
+
+    def _record_usage(self, rep: Reply) -> None:
+        """Assistant mesajı eklendikten hemen sonra: o ana kadarki mesajların gerçek token sayısı. Düşünme token'ları
+        da sayılır ama geçmişe girmez: fazla sayar, yani temkinli."""
+        u = rep.raw.get("usage") or {}
+        if u.get("prompt_tokens"):
+            self._measured = (len(self.messages), int(u["prompt_tokens"]) + int(u.get("completion_tokens") or 0))
 
     def _compress(self, turn: Turn) -> None:
         """Notlar: "context uzun görev ortasında doluyor -> sıkıştırma; görevin hedefi ve son adımlar korunur".
@@ -179,6 +192,7 @@ class Agent:
         if self._estimate_tokens() <= limit:
             return
         old = self.messages[1:-self.KEEP_RECENT] if len(self.messages) > self.KEEP_RECENT + 1 else []
+        self._measured = None  # mesajlar değişiyor: ölçüm artık geçerli değil
         for keep_head, keep_tail in ((1200, 400), (300, 150)):
             for m in old:
                 c = m.get("content") or ""
@@ -226,7 +240,20 @@ class Agent:
 
     # ------------------------------------------------------------ katman 4: özet compaction
 
-    SUMMARY_PROMPT = """You are summarizing the earlier part of a working session so that the work can continue in a fresh context where the raw history below is no longer available. Write down everything needed to continue: the task and the user's exact constraints, the current state, what was tried and what came out of it, decisions made, open questions, and the next steps. Keep exact values (numbers, names, decoded strings) exactly. Do not invent anything that is not in the history. {hints}
+    # Bölümler OpenCode'un compaction şablonundan (packages/core/src/session/compaction.ts), bizim kurallarla:
+    # doğrulanmış / tahmin ayrımı ve kesin değerler. Sabit başlıklar özetin neyi unuttuğunu görünür kılar.
+    SUMMARY_PROMPT = """You are summarizing the earlier part of a working session so that the work can continue in a fresh context where the raw history below is no longer available. Use exactly these sections (write "(none)" if empty), terse one-line bullets:
+
+## Objective
+## Requirements (constraints and preferences the user stated)
+## Decisions (and why)
+## Verified (each with the tool or source that verified it)
+## Unverified (guesses, hypotheses)
+## Work state (completed / active / blocked)
+## Next steps
+## Exact values (numbers, addresses, names, decoded strings: copied exactly)
+
+Do not invent anything that is not in the history. {hints}
 Write the summary only; do not continue the task and do not call tools."""
 
     def _summarize_history(self, turn: Turn) -> None:
@@ -315,8 +342,10 @@ Write the summary only; do not continue the task and do not call tools."""
                                                   "above, in the language of the user's question.")
                     turn.notes.append("boş içerik: thinking kapalı yeniden istendi")
                 self.messages.append({"role": "assistant", "content": content})
+                self._record_usage(rep)
                 return content
             self.messages.append({"role": "assistant", "content": rep.content or "", "tool_calls": rep.tool_calls})
+            self._record_usage(rep)
             for tc in rep.tool_calls:
                 fn = tc["function"]
                 if on_event:

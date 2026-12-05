@@ -143,6 +143,28 @@ def test_raw_becomes_daily_summary(tmp_path):
     assert any(e.id == fresh for e in mem.list())  # yeni ham kayıt dokunulmadı
 
 
+def test_forget_summary_reaches_its_raw_sources(tmp_path):
+    """Notlar: unut = kayıt + TÜRETİLMİŞLER. Ham kayıt özetlenince silinir; özetin kökeni (OpenClaw'daki "entry
+    origins") olmadan özeti unutmak, ham konuşmaların trajectory'lerini bırakıyordu."""
+    mem = Memory(tmp_path / "m.sqlite")
+    traj = tmp_path / "trajectories"
+    traj.mkdir()
+    (traj / "2026-12.jsonl").write_text("".join(json.dumps({"id": t}) + "\n" for t in ("t1", "t2", "keep")))
+    a = mem.add("Soru: Frieren?", "personal", "L1", source="t1", ttl_days=14)
+    b = mem.add("Soru: VRAM?", "personal", "L1", source="t2", ttl_days=14)
+    _age(mem, a, 5); _age(mem, b, 5)
+    mem.consolidate(FakeLLM(json.dumps({"summary": "Frieren ve VRAM sordu.", "importance": 3})))
+    (s,) = mem.list()
+    assert s.source == "t1 t2"
+    old = mem.add(s.text, "personal", source="t3")  # aynı not, daha eski: birleşince köken birleşir
+    mem.db.execute("UPDATE entries SET created = ? WHERE id = ?", ("2000-01-01T00:00:00", old)); mem.db.commit()
+    mem.consolidate(None)
+    (s,) = mem.list()
+    assert set(s.source.split()) == {"t1", "t2", "t3"}
+    mem.forget([s.id], traj_dir=traj)
+    assert [json.loads(l)["id"] for l in (traj / "2026-12.jsonl").read_text().splitlines()] == ["keep"]
+
+
 def test_without_model_raw_waits_then_drops(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
     a = mem.add("Soru: eski", "personal", "L1", ttl_days=14)

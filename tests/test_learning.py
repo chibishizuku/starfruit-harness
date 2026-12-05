@@ -117,10 +117,17 @@ def test_gate_activate_rollback(st, monkeypatch):
     calls = []
     adapters.write_meta("good", {"status": "gguf", "gguf": "/x/good.gguf"})
     adapters.write_meta("bad", {"status": "gguf", "gguf": "/x/bad.gguf"})
-    scores = iter([(40, 43), (41, 43), (40, 43), (37, 43)])
-    fake = dict(restart=calls.append, score=lambda tag: next(scores))
+    scores = iter([{"asm": (20, 21), "trap": (20, 22)}, {"asm": (21, 21), "trap": (20, 22)},
+                   {"asm": (20, 21), "trap": (20, 22)}, {"asm": (17, 21), "trap": (20, 22)},
+                   # toplam aynı (40 -> 40) ama asm 20 -> 17: sadece kategori kapısı reddeder
+                   {"asm": (20, 21), "trap": (20, 25)}, {"asm": (17, 21), "trap": (23, 25)}])
+    fake = dict(restart=lambda lora: calls.append(lora), score=lambda tag: next(scores))
     assert adapters.gate("good", **fake)["accepted"]
     assert not adapters.gate("bad", **fake)["accepted"]
+    adapters.write_meta("shift", {"status": "gguf", "gguf": "/x/shift.gguf"})
+    r = adapters.gate("shift", **fake)
+    assert not r["accepted"] and r["base"] == r["adapter"] == "40/46" and "asm" in r["dropped_categories"]
+    del calls[6:]
     assert calls == [None, "/x/good.gguf", None, None, "/x/bad.gguf", None]  # kapı sunucuyu eski hâline bırakır
     with pytest.raises(ValueError):
         adapters.activate("bad")

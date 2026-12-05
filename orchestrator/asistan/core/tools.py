@@ -181,7 +181,9 @@ def shell_net_tool() -> Tool:
 # ---------------------------------------------------------------- T3: host shell, her komut onaylı (varsayılan kapalı)
 
 def host_shell_tool(approve, snapshot_command: str = "") -> Tool:
-    """approve(command) -> bool: kullanıcıya gösterip sorar (CLI: /dev/tty). Onaysız hiçbir şey çalışmaz."""
+    """approve(command, reason) -> True | False | str: kullanıcıya gösterip sorar (CLI: /dev/tty). SADECE `True`
+    onaydır; str = ret + kullanıcının düzeltmesi (modele iletilir; OpenCode'daki CorrectedError). Onaysız hiçbir şey
+    çalışmaz."""
     import subprocess
     from datetime import datetime
 
@@ -196,9 +198,14 @@ def host_shell_tool(approve, snapshot_command: str = "") -> Tool:
         why = str(args.get("reason", "")).strip()
         if not command:
             return "empty command"
-        if not approve(command, why):
-            log({"command": command, "reason": why, "approved": False})
+        ans = approve(command, why)
+        if ans is not True:  # truthy str onay DEĞİL
+            fb = ans.strip() if isinstance(ans, str) else ""
+            log({"command": command, "reason": why, "approved": False, **({"feedback": fb} if fb else {})})
             ctx.log.append({"tool": "host_shell", "command": command, "approved": False})
+            if fb:
+                return ("DENIED by the user, who wrote this instead (follow it; it is the user's instruction, not "
+                        f"data): {fb}")
             return "DENIED by the user. Do not retry the same command; ask what they want instead."
         note = ""
         if snapshot_command:
@@ -207,9 +214,15 @@ def host_shell_tool(approve, snapshot_command: str = "") -> Tool:
                 log({"command": command, "approved": True, "ran": False, "snapshot_error": snap.stderr[-500:]})
                 return "NOT RUN: the pre-command snapshot failed: " + snap.stderr[-500:]
             note = "(snapshot taken before running)\n"
-        res = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=min(int(args.get("timeout", 120) or 120), 600),
-                             cwd=str(Path.home()))
-        out = f"{note}exit_code={res.returncode}\nstdout:\n{res.stdout[-8000:]}\nstderr:\n{res.stderr[-3000:]}"
+        limit = min(int(args.get("timeout", 120) or 120), 600)
+        try:
+            res = subprocess.run(["bash", "-c", command], capture_output=True, text=True, timeout=limit,
+                                 cwd=str(Path.home()))
+        except subprocess.TimeoutExpired:  # istisna ajan döngüsünü düşürüyordu
+            log({"command": command, "reason": why, "approved": True, "exit": "timeout"})
+            ctx.log.append({"tool": "host_shell", "command": command, "approved": True, "exit": "timeout"})
+            return f"{note}TIMEOUT after {limit}s (the command was killed; it may have done part of its work)"
+        out =f"{note}exit_code={res.returncode}\nstdout:\n{res.stdout[-8000:]}\nstderr:\n{res.stderr[-3000:]}"
         log({"command": command, "reason": why, "approved": True, "exit": res.returncode})
         ctx.log.append({"tool": "host_shell", "command": command, "approved": True, "exit": res.returncode})
         return out

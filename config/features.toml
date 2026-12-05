@@ -31,6 +31,7 @@ replay_ratio = 0.3
 [learning.gate]                # notlar: "her eğitimden önce/sonra golden set + rollback"
 eval_set = "heldout"
 max_regression = 0             # held-out strict'te izin verilen düşüş (soru sayısı)
+max_category_regression = 1    # tek bir kategoride (asm, trap, ...) izin verilen düşüş: toplam aynıyken kayma olmasın
 
 # ---------------------------------------------------------------- stateful oturum (KV snapshot)
 [kv_snapshot]

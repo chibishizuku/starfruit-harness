@@ -96,8 +96,8 @@ def restart_server(lora: str | None) -> None:
     raise RuntimeError("model sunucusu açılmadı")
 
 
-def heldout_score(tag: str) -> tuple[int, int]:
-    """Held-out eval'i koşar; (strict doğru, toplam)."""
+def heldout_score(tag: str) -> dict[str, tuple[int, int]]:
+    """Held-out eval'i koşar; kategori -> (strict doğru, toplam)."""
     gate = config.features()["learning"]["gate"]
     res = subprocess.run([sys.executable, "-I", str(config.REPO / "eval" / "run.py"), "--set", gate["eval_set"],
                           "--tag", tag], capture_output=True, text=True, cwd=config.REPO)
@@ -105,25 +105,41 @@ def heldout_score(tag: str) -> tuple[int, int]:
     if out is None:
         raise RuntimeError("eval çıktısı bulunamadı: " + res.stderr[-500:])
     rows = [json.loads(l) for l in out.with_suffix(".jsonl").read_text().splitlines() if l.strip()]
-    return sum(r["strict"] for r in rows), len(rows)
+    cats: dict[str, tuple[int, int]] = {}
+    for r in rows:
+        ok, n = cats.get(r["cat"], (0, 0))
+        cats[r["cat"]] = (ok + bool(r["strict"]), n + 1)
+    return cats
+
+
+def _total(cats: dict[str, tuple[int, int]]) -> tuple[int, int]:
+    return sum(v[0] for v in cats.values()), sum(v[1] for v in cats.values())
 
 
 def gate(name: str, *, restart=restart_server, score=heldout_score) -> dict:
+    """Toplam düşüş `max_regression`'ı, HERHANGİ bir kategorideki düşüş `max_category_regression`'ı geçerse ret.
+    Kategori kontrolü OpenJarvis'in BenchmarkGate'inden (küme başına gerileme): toplam aynı kalırken asm düşüp
+    trap yükselirse tek sayı bunu gizler."""
     m = meta(name)
     if not m.get("gguf"):
         return {"ok": False, "error": "önce GGUF'a çevir (asistan learn convert AD)"}
     previous = active()
     restart(None)
-    base_ok, base_n = score(f"gate-{name}-base")
+    base = score(f"gate-{name}-base")
     restart(m["gguf"])
-    ad_ok, ad_n = score(f"gate-{name}-adapter")
+    ad = score(f"gate-{name}-adapter")
     restart(previous)  # kapı sunucuyu eski hâline bırakır
-    allowed = config.features()["learning"]["gate"]["max_regression"]
-    accepted = ad_ok >= base_ok - allowed
+    g = config.features()["learning"]["gate"]
+    allowed, per_cat = g["max_regression"], g.get("max_category_regression", 1)
+    (base_ok, base_n), (ad_ok, ad_n) = _total(base), _total(ad)
+    dropped = {c: f"{base[c][0]} -> {ad.get(c, (0, 0))[0]}" for c in base
+               if base[c][0] - ad.get(c, (0, 0))[0] > per_cat}
+    accepted = ad_ok >= base_ok - allowed and not dropped
     update_meta(name, status="accepted" if accepted else "rejected",
-                gate={"base": [base_ok, base_n], "adapter": [ad_ok, ad_n], "max_regression": allowed,
-                      "time": datetime.now().isoformat(timespec="seconds")})
-    return {"ok": True, "accepted": accepted, "base": f"{base_ok}/{base_n}", "adapter": f"{ad_ok}/{ad_n}"}
+                gate={"base": base, "adapter": ad, "max_regression": allowed, "max_category_regression": per_cat,
+                      "dropped_categories": dropped, "time": datetime.now().isoformat(timespec="seconds")})
+    return {"ok": True, "accepted": accepted, "base": f"{base_ok}/{base_n}", "adapter": f"{ad_ok}/{ad_n}",
+            "dropped_categories": dropped}
 
 
 def activate(name: str | None) -> str:

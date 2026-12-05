@@ -218,7 +218,7 @@ class Memory:
                "capped": 0}
         # 1) L1 ham kayıt -> L2 özet (gün gün, kapsam kapsam)
         cutoff = (now - timedelta(days=SUMMARIZE_AFTER_DAYS)).isoformat(timespec="seconds")
-        rows = self.db.execute("SELECT id, created, scope, text, untrusted, expires FROM entries WHERE layer='L1' "
+        rows = self.db.execute("SELECT id, created, scope, text, untrusted, expires, source FROM entries WHERE layer='L1' "
                                "AND created < ? ORDER BY created", (cutoff,)).fetchall()
         groups: dict[tuple[str, str], list] = {}
         for r in rows:
@@ -235,8 +235,10 @@ class Memory:
                 except Exception:
                     summary = None
             if summary:
+                # Köken (OpenClaw'daki "entry origins" fikri): özet, türediği ham kayıtların trajectory kimliklerini
+                # taşır. Ham silinince tek iz bu; `forget` özeti silerken kaynak trajectory'leri de siler.
                 self.add(f"{day}: {summary}", scope, "L2", importance, any(x[4] for x in items),
-                         source=f"consolidate:{day}")
+                         source=_join_sources(x[6] for x in items))
                 rep["summarized_days"] += 1
                 drop = [x[0] for x in items]
                 rep["raw_deleted"] += len(drop)
@@ -246,13 +248,15 @@ class Memory:
             self.db.executemany("DELETE FROM entries WHERE id = ?", [(i,) for i in drop])
         self.db.commit()
         # 2) benzer notları birleştir (aynı kapsam, L2)
-        notes = self.db.execute("SELECT id, scope, text, importance, created FROM entries WHERE layer='L2' "
+        notes = self.db.execute("SELECT id, scope, text, importance, created, source FROM entries WHERE layer='L2' "
                                 "ORDER BY created DESC, id DESC").fetchall()
         alive = []
-        for nid, scope, text, imp, _ in notes:
+        for nid, scope, text, imp, _, src in notes:
             twin = next((a for a in alive if a[1] == scope and _jaccard(_plain(a[2]), _plain(text)) >= MERGE_AT), None)
-            if twin:  # daha yeni olan kalır, önem ikisinin büyüğü
-                self.db.execute("UPDATE entries SET importance = max(importance, ?) WHERE id = ?", (imp, twin[0]))
+            if twin:  # daha yeni olan kalır, önem ikisinin büyüğü; köken birleşir (unut ikisinin kaynağına da ulaşsın)
+                self.db.execute("UPDATE entries SET importance = max(importance, ?), source = ? WHERE id = ?",
+                                (imp, _join_sources([self.db.execute("SELECT source FROM entries WHERE id = ?",
+                                                                     (twin[0],)).fetchone()[0], src]), twin[0]))
                 self.db.execute("DELETE FROM entries WHERE id = ?", (nid,))
                 rep["merged"] += 1
             else:
@@ -295,11 +299,14 @@ class Memory:
             self.db.execute("DELETE FROM entries WHERE id = ?", (i,))
             self.db.commit()
             msg = f"#{i}: bellekten silindi"
-            if row[0]:
-                n = _drop_jsonl_lines(traj_dir.glob("*.jsonl"), row[0])
-                n += _drop_jsonl_lines(traj_dir.with_name("trajectories-clean").glob("*.jsonl"), row[0])  # türetilmiş
-                n += _drop_jsonl_lines([STATE / "feedback.jsonl"], row[0])
-                msg += f", kaynak {row[0]} ({n} satır trajectory/geri bildirim) silindi"
+            srcs = _split_sources(row[0])  # özet / birleşmiş not: birden çok kaynak trajectory
+            if srcs:
+                n = 0
+                for s in srcs:
+                    n += _drop_jsonl_lines(traj_dir.glob("*.jsonl"), s)
+                    n += _drop_jsonl_lines(traj_dir.with_name("trajectories-clean").glob("*.jsonl"), s)  # türetilmiş
+                    n += _drop_jsonl_lines([STATE / "feedback.jsonl"], s)
+                msg += f", kaynak {' '.join(srcs)} ({n} satır trajectory/geri bildirim) silindi"
             done.append(msg)
         if any("silindi" in d for d in done):  # notlar: unutulan bilgi KV'den / oturum metninden geri gelmesin
             from . import session
@@ -321,6 +328,16 @@ def _drop_jsonl_lines(paths, rec_id: str) -> int:
             tmp.write_text("".join(keep))
             tmp.replace(p)
     return n
+
+
+def _split_sources(source: str | None) -> list[str]:
+    """`source` alanı: boşlukla ayrılmış köken kimlikleri (trajectory id). Eski biçim "consolidate:GÜN" kimlik
+    taşımaz: atlanır."""
+    return [s for s in (source or "").split() if ":" not in s]
+
+
+def _join_sources(sources) -> str:
+    return " ".join(dict.fromkeys(s for src in sources for s in _split_sources(src)))
 
 
 def _plain(text: str) -> str:

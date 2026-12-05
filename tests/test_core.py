@@ -527,3 +527,29 @@ def test_claims_grounded_in_tool_output():
           Claim("The DLL is a benign print component.", "conceptual", "guess", "kavramsal")]
     st = [c.status for c in ground_in_tools(cl, tool)]
     assert st == ["tool_seen", "tool_seen", "guess", "guess", "guess"]
+
+
+def test_token_estimate_uses_server_measurement():
+    """OpenCode'daki measured/estimated: sunucunun saydığı token + sonra eklenenlerin kaba tahmini."""
+    class Measured(FakeLLM):
+        def chat(self, messages, tools=None, **kw):
+            rep = super().chat(messages, tools, **kw)
+            rep.raw = {"usage": {"prompt_tokens": 5000, "completion_tokens": 100}}
+            return rep
+    a = Agent("lockin", packs=[], comp=LARGE, llm=Measured("cevap"))
+    a.ask("soru")
+    assert a._estimate_tokens() == 5100  # ölçümden sonra mesaj eklenmedi
+    a.messages.append({"role": "user", "content": "x" * 300})
+    assert 5100 < a._estimate_tokens() < 5300
+    b = Agent("lockin", packs=[], comp=LARGE, llm=FakeLLM("cevap"))  # ölçüm yok: kaba tahmin
+    b.ask("soru")
+    assert b._estimate_tokens() == len(json.dumps(b.messages, ensure_ascii=False)) // 3
+
+
+def test_skills_accept_agentskills_layout(tmp_path, monkeypatch):
+    from asistan.core import memory, skills
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    (tmp_path / "skills" / "arxiv-search").mkdir(parents=True)
+    (tmp_path / "skills" / "arxiv-search" / "SKILL.md").write_text(
+        "---\nname: arxiv-search\ndescription: Search arXiv papers.\n---\n# body\n")
+    assert "arxiv-search" in skills.load([])

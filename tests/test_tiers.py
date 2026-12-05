@@ -82,3 +82,24 @@ def test_t3_aborts_when_snapshot_fails(monkeypatch, tmp_path):
     a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: True)
     out = execute(a.tools, "host_shell", json.dumps({"command": f"touch {tmp_path / 'x'}", "reason": "t"}), ToolContext())
     assert out.startswith("NOT RUN") and not (tmp_path / "x").exists()
+
+
+def test_t3_feedback_is_a_denial_not_an_approval(monkeypatch, tmp_path):
+    """Kullanıcı reddederken ne istediğini yazabilir (OpenCode CorrectedError). Boş olmayan metin truthy: yanlışlıkla
+    onay sayılmamalı."""
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    set_tiers(monkeypatch, t3={"enabled": True})
+    marker = tmp_path / "ran"
+    a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: "önce ls ile bak")
+    out = execute(a.tools, "host_shell", json.dumps({"command": f"touch {marker}", "reason": "t"}), ToolContext())
+    assert out.startswith("DENIED") and "önce ls ile bak" in out and not marker.exists()
+    log = [json.loads(l) for l in (tmp_path / "t3-log.jsonl").read_text().splitlines()]
+    assert log[-1]["approved"] is False and log[-1]["feedback"] == "önce ls ile bak"
+
+
+def test_t3_timeout_is_reported_not_raised(monkeypatch, tmp_path):
+    monkeypatch.setattr(memory, "STATE", tmp_path)
+    set_tiers(monkeypatch, t3={"enabled": True})
+    a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: True)
+    out = execute(a.tools, "host_shell", json.dumps({"command": "sleep 5", "reason": "t", "timeout": 1}), ToolContext())
+    assert out.startswith("TIMEOUT")
