@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 *.pyc
+# yerel, yayınlanmaz: kişisel dosyalara bağlı eval soruları ve makineye özel ayarlar
+eval/local.jsonl
+env.local.sh

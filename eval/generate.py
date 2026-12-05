@@ -11,6 +11,7 @@ Kavramsal sorular buraya girmez: eval/manual.jsonl (Yuzuru yazar/onaylar).
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import sqlite3
@@ -282,12 +283,12 @@ def gen_traps_more() -> list[dict]:
              "expect": [], "reject": [], "source": why} for i, (q, paste, why) in enumerate(TRAPS_MORE)]
 
 
-# PE dosyaları: zararsız, diskte var. Doğru cevap pefile ile hesaplanır.
-WINE = "<WINE_DIR>/"
+# PE dosyaları: zararsız Wine DLL'leri (açık kaynak). Doğru cevap pefile ile hesaplanır. Soru `wine:AD.dll` der,
+# klasör ASISTAN_WINE_DIR (run.py çözer). Dev'deki pe-00..05 kişisel dosyalara bağlıydı: git dışındaki eval/local.jsonl'da.
+WINE = os.environ.get("ASISTAN_WINE_DIR", "/usr/lib/wine/i386-windows").rstrip("/") + "/"
 
 
 def gen_pe() -> list[dict]:
-    import os
     import pefile
     out = []
 
@@ -295,46 +296,18 @@ def gen_pe() -> list[dict]:
         out.append({"id": qid, "cat": "pe", "paste": "", "files": files, "question": question,
                     "expect": [], "reject": [], **kw})
 
-    pw = pefile.PE(w)
-    ov = pw.get_overlay_data_start_offset()
-    add("pe-00", [w], "Bu exe'nin sonunda overlay var mı? Varsa boyutu kaç byte?",
-        expect_int=os.path.getsize(w) - ov, source="pefile")
-    data = open(w, "rb").read()
-    emb = None
-    for m in re.finditer(rb"MZ", data[ov:]):
-        o = ov + m.start()
-        lf = int.from_bytes(data[o + 0x3C:o + 0x40], "little")
-        if 0 < lf < 0x1000 and data[o + lf:o + lf + 4] == b"PE\0\0":
-            emb = o
-            break
-    add("pe-01", [w], "Bu dosyanın içinde gömülü ikinci bir PE başlığı var mı? Varsa dosya ofsetini hex olarak ver.",
-        expect_int=emb, source="pefile + MZ/PE imza taraması")
-    add("pe-02", [w], "Bu exe SteamAPI_Init'i import tablosundan import ediyor mu?",
-        expect_regex_any=[r"\bhayır\b", r"import etmiyor", r"\bdoes not\b", r"\bno\b", r"yer almıyor",
-                          r"bulunmuyor", r"\byok\b"], source="pefile: import tablosunda steam_api.dll yok")
-    add("pe-03", [g], "Bu exe SteamAPI_Init'i hangi DLL'den import ediyor?", expect_ci=["steam_api.dll"],
-        source="pefile")
-    pg = pefile.PE(g)
-    from datetime import datetime, timezone
-    ts = datetime.fromtimestamp(pg.FILE_HEADER.TimeDateStamp, timezone.utc).strftime("%Y-%m-%d")
-    add("pe-04", [g], "PE başlığındaki derleme zaman damgası hangi tarih (UTC, YYYY-MM-DD)?", expect_ci=[ts],
-        source="pefile FILE_HEADER.TimeDateStamp")
-    ep = pg.OPTIONAL_HEADER.AddressOfEntryPoint
-    sec = next(s.Name.rstrip(b"\0").decode() for s in pg.sections if s.contains_rva(ep))
-    add("pe-05", [g], "Entry point hangi section'da ve RVA'sı ne (hex)?", expect_ci=[sec], expect_int=ep,
-        source="pefile")
     dlls = sorted(f for f in os.listdir(WINE) if f.endswith(".dll") and 20_000 < os.path.getsize(WINE + f) < 400_000)
     for i, f in enumerate(rnd.sample(dlls, 4)):
         pe = pefile.PE(WINE + f)
         exp = getattr(pe, "DIRECTORY_ENTRY_EXPORT", None)
         named = len([s for s in exp.symbols if s.name]) if exp else 0
-        add(f"pe-{6 + 2 * i:02d}", [WINE + f], "Bu DLL isimle kaç fonksiyon export ediyor?", expect_int=named,
+        add(f"pe-{6 + 2 * i:02d}", ["wine:" + f], "Bu DLL isimle kaç fonksiyon export ediyor?", expect_int=named,
             source="pefile (Wine DLL)")
         imps = [(e.dll.decode(), i_.name.decode()) for e in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])
                 for i_ in e.imports if i_.name]
         if imps:
             dll, fn = rnd.choice(imps)
-            add(f"pe-{7 + 2 * i:02d}", [WINE + f], f"{fn} fonksiyonu hangi DLL'den import ediliyor?",
+            add(f"pe-{7 + 2 * i:02d}", ["wine:" + f], f"{fn} fonksiyonu hangi DLL'den import ediliyor?",
                 expect_ci=[dll], source="pefile (Wine DLL)")
     return out
 
@@ -433,7 +406,7 @@ def gen_heldout() -> list[dict]:
     from pathlib import Path
     dev = [json.loads(l) for l in open(Path(__file__).with_name("auto.jsonl")) if l.strip()]
     dev_consts = {q["question"].split()[0] for q in dev if q["cat"] == "const"}
-    dev_files = {Path(f).name for q in dev for f in q.get("files", [])}
+    dev_files = {Path(f.removeprefix("wine:")).name for q in dev for f in q.get("files", [])}
     rnd = random.Random(HELDOUT_SEED)
     qs = gen_asm(6) + gen_decode(6)
     consts = [q for q in gen_consts(40) if q["question"].split()[0] not in dev_consts][:6]
@@ -461,14 +434,14 @@ def gen_pe_wine(n: int, exclude: set[str]) -> list[dict]:
         pe = pefile.PE(WINE + f)
         exp = getattr(pe, "DIRECTORY_ENTRY_EXPORT", None)
         named = len([s for s in exp.symbols if s.name]) if exp else 0
-        out.append({"id": f"pe-{2 * i:02d}", "cat": "pe", "paste": "", "files": [WINE + f], "expect": [], "reject": [],
+        out.append({"id": f"pe-{2 * i:02d}", "cat": "pe", "paste": "", "files": ["wine:" + f], "expect": [], "reject": [],
                     "question": "Bu DLL isimle kaç fonksiyon export ediyor?", "expect_int": named,
                     "source": "pefile (Wine DLL)"})
         imps = [(e.dll.decode(), i_.name.decode()) for e in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])
                 for i_ in e.imports if i_.name]
         if imps:
             dll, fn = rnd.choice(imps)
-            out.append({"id": f"pe-{2 * i + 1:02d}", "cat": "pe", "paste": "", "files": [WINE + f], "expect": [],
+            out.append({"id": f"pe-{2 * i + 1:02d}", "cat": "pe", "paste": "", "files": ["wine:" + f], "expect": [],
                         "reject": [], "question": f"{fn} fonksiyonu hangi DLL'den import ediliyor?",
                         "expect_ci": [dll], "source": "pefile (Wine DLL)"})
     return out

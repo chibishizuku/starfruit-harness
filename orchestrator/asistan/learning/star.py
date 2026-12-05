@@ -34,7 +34,7 @@ def _load(name: str):
 
 def eval_keys() -> set[tuple[str, str]]:
     keys = set()
-    for f in ("auto.jsonl", "heldout.jsonl"):
+    for f in ("auto.jsonl", "heldout.jsonl", "local.jsonl"):  # local: git dışı, varsa
         p = EVAL / f
         for l in p.read_text().splitlines() if p.exists() else []:
             q = json.loads(l)

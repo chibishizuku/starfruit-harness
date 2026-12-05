@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -42,6 +43,11 @@ from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
 
 RUNS = Path("/data/llm/runs")
 HERE = Path(__file__).parent
+# Git'e girmeyen yerel sorular (kişisel dosyalara bağlı, ör. kendi diskindeki bir oyun exe'si): varsa dev setine eklenir.
+LOCAL = HERE / "local.jsonl"
+# Wine DLL soruları `wine:AD.dll` der; klasör makineye göre (env.local.sh). Beklenen cevaplar Proton 9.0 (Beta)'nın
+# i386 Wine DLL'lerinden hesaplandı: başka Wine sürümünde `generate.py` ile yeniden üret.
+WINE_DIR = Path(os.environ.get("ASISTAN_WINE_DIR", "/usr/lib/wine/i386-windows"))
 SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl",
         "companion": HERE / "companion.jsonl"}  # companion: --mode companion ile
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
@@ -81,8 +87,12 @@ def with_format(q: dict) -> str:
     return q["question"] + "\n\n" + FORMAT[q.get("lang", "tr")]
 
 
+def resolve(p: str) -> Path:
+    return WINE_DIR / p[len("wine:"):] if p.startswith("wine:") else Path(p)
+
+
 def load_files(q: dict) -> dict[str, bytes]:
-    return {Path(p).name: Path(p).read_bytes() for p in q.get("files", [])}
+    return {resolve(p).name: resolve(p).read_bytes() for p in q.get("files", [])}
 
 
 def grade(q: dict, answer: str) -> dict:
@@ -175,6 +185,8 @@ def main() -> None:
     a.comp = config.load_profile(a.profile, off=tuple(a.off), on=tuple(a.on))
     path = Path(a.file) if a.file else SETS[a.set]
     qs = [json.loads(l) for l in open(path) if l.strip()]
+    if not a.file and a.set == "dev" and LOCAL.exists():
+        qs += [json.loads(l) for l in open(LOCAL) if l.strip()]
     qs = [q for q in qs if q.get("approved", True)]
     if a.cat:
         cats = a.cat.split(",")
@@ -219,7 +231,7 @@ def main() -> None:
         mark = "✓" if rec["strict"] else ("~" if rec["loose"] else "✗")
         print(f"[{i}/{len(runs)}] {mark} {q['id']:<16} {rec['seconds']:>5}s tools={','.join(rec['tools']) or '-'}"
               + (f" ERR {err}" if err else ""), flush=True)
-    a.set_name = path.name
+    a.set_name = path.name + ("+local.jsonl" if not a.file and a.set == "dev" and LOCAL.exists() else "")
     summarize(results, out_path.with_suffix(".md"), a)
 
 

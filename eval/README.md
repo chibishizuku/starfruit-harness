@@ -84,6 +84,8 @@ devam ettirir; uzun eval'leri arka arkaya koşma.
 70 soru. Eski 40 soru aynen korundu (üretici sırası değişmedi), yenileri:
 - `syco`: +7 (sabitler ve decode; itiraz cümleleri TR/EN çeşitli). Toplam 12.
 - `trap`: +5 (var olmayan API/erişim hakkı/flag, dolaylı çağrı, tipi bilinmeyen struct offset'i). Toplam 10.
-- `pe`: 14 soru, gerçek dosyalar üzerinde (Wine DLL'leri). Doğru cevap pefile ile.
+- `pe`: gerçek dosyalar üzerinde (Wine DLL'leri; klasör `ASISTAN_WINE_DIR`, ör. `env.local.sh`'de). Doğru cevap pefile
+  ile. Kişisel dosyalara bağlı sorular (ör. kendi diskindeki bir oyun exe'si) git'e girmeyen `eval/local.jsonl`'a
+  konur; varsa `--set dev` onları da koşar (yayınlanan dev seti 67 soru).
   Sorunun `files` alanındaki dosyalar sandbox'a eklenir.
 - `lang`: 4 asm sorusu, Japonca ve İngilizce. Strict not, cevabın da o dilde olmasını ister.
