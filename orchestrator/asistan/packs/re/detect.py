@@ -129,7 +129,9 @@ def looks_like_c(paste: str) -> bool:
     return bool(C_FUNC.search(paste) or len(HEXRAYS.findall(paste)) >= 2)
 
 
-def preanalyze(paste: str | None) -> PreAnalysis | None:
+def preanalyze(paste: str | None, run_bytes: bool = True) -> PreAnalysis | None:
+    """run_bytes=False: ham byte için disasm + speakeasy koşulmaz. O sonuç sadece modele gösterilmek için var
+    (register/iz yok, hiçbir sert kontrol kullanmaz); gösterilmeyecekse (large profil) her yapıştırmada ~60 sn boşa."""
     if not paste:
         return None
     lines = asm_lines(paste)
@@ -142,7 +144,7 @@ def preanalyze(paste: str | None) -> PreAnalysis | None:
                            "unbounded, so 32-bit wraparound, ~, >> on signed values and casts come out wrong."
                            "</preanalysis>")
     if not lines:
-        code = hex_bytes(paste)
+        code = hex_bytes(paste) if run_bytes else None
         return preanalyze_bytes(code) if code else None
     bits = 64 if REG64.search(paste) else 32
     tpl = (Path(__file__).parent / "emu_template.py").read_text()

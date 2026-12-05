@@ -11,7 +11,7 @@ Alana özel araçlar paketlerde (ör. packs/re/tools.py).
 
 Yetki seviyeleri (notlar): T0 hesap sandbox'ı, T1 okuma, T2 container + ağ, T3 host shell (her komut onaylı).
 Web araçları salt okunur olduğu için T1 gibi davranır. `shell` T0 ile T2 arası: kalıcı ama ağsız.
-T3 (kullanıcının gerçek sistemi) yok: Yuzuru'nun kararı bekleniyor.
+T2 (shell_net) ve T3 (host_shell, her komut onaylı) aşağıda; config/features.toml'da varsayılan KAPALI.
 """
 from __future__ import annotations
 

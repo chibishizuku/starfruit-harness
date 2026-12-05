@@ -90,13 +90,18 @@ class Mode:
     scope: str                  # trajectory/bellek kapsam etiketi (notlar: re, personal, general, ...)
 
 
-# Sampling değerleri Qwen ailesinin önerileri: lock-in = "precise" ayarı, companion = genel sohbet ayarı.
-# Modele özel; model değişince model kartından kontrol edilmeli.
+# Sampling modele özel; model değişince model kartından kontrol edilir. Qwen4-35B-A3B kartı (2026-12-05):
+#   thinking:     temp 1.0, top_p 0.95, top_k 20, presence 0.0
+#   non-thinking: temp 0.7, top_p 0.80, top_k 20, presence 1.5
+#   Kart: "presence_penalty yüksekken ara sıra dil karışması ve hafif performans düşüşü". Companion thinking'de
+#   Qwen3.5 döneminden kalma 1.5 vardı: Qwen4'teki companion dil karışmasının şüphelisi, karttaki 0.0'a çekildi
+#   (companion eval'i henüz koşulmadı). Lock-in bilinçli olarak karttan düşük temperature (notlar: "çalışma modu
+#   düşük temperature"); 0.6 ile dev 70/73.
 MODES = {
     "lockin": Mode("lockin", LOCKIN_SYSTEM, ("re",),
                    think=Sampling(0.6, 0.95, 20), no_think=Sampling(0.7, 0.8, 20), verify=True, scope="re"),
     "companion": Mode("companion", COMPANION_SYSTEM, (),
-                      think=Sampling(1.0, 0.95, 20, 1.5), no_think=Sampling(0.7, 0.8, 20, 1.5), verify=False,
+                      think=Sampling(1.0, 0.95, 20, 0.0), no_think=Sampling(0.7, 0.8, 20, 1.5), verify=False,
                       scope="general"),
 }
 

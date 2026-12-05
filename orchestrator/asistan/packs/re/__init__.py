@@ -80,7 +80,7 @@ class REPack(Pack):
         ctx.blocked_hosts |= sample_hosts(paste, ctx.files)
         # Ön analiz her zaman yapılır: çelişki kontrolü (çekirdek) ona dayanıyor. Telafi sadece modele gösterip
         # göstermemek. Takip sorusunda (ör. itiraz) yeni yapıştırma yoksa öncekinin ön analizi geçerli kalır.
-        pre = detect.preanalyze(paste)
+        pre = detect.preanalyze(paste, run_bytes=self.comp.preanalysis_in_prompt)
         if pre:
             self.state["pre"] = pre
         if self.comp.preanalysis_in_prompt:

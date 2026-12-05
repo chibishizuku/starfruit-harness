@@ -23,7 +23,7 @@ from pathlib import Path
 from .. import config
 from ..core import memory
 
-LLAMA = config.REPO.parent / "llama.cpp"
+LLAMA = config.REPO.parent / "llama.cpp-new"  # convert_lora_to_gguf.py; Qwen4 desteği olan sürüm
 SERVE = config.REPO / "tools" / "serve.sh"
 
 

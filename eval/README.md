@@ -76,8 +76,8 @@ python -I eval/run.py --cat asm,dec --quick            # thinking kapalı
 python -I eval/run.py --verify                         # iddia doğrulayıcı da: yanlış cevapları yakalıyor mu?
 ```
 
-Sonuçlar `/data/llm/runs/eval-*.jsonl` ve `.md`. GPU termal: uzun koşularda VRAM ~95-100°C;
-`llm-gpuwatch` 100°C'de durdurur.
+Sonuçlar `/data/llm/runs/eval-*.jsonl` ve `.md`. GPU termal: `llm-gpuwatch` VRAM ≥97°C'de durdurur, ≤92°C'de
+devam ettirir; uzun eval'leri arka arkaya koşma.
 
 ## Genişletme (2026-12-03)
 

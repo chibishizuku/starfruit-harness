@@ -10,7 +10,7 @@ LLM sadece çağrılınca çalışır; "kendiliğinden" davranış = harness'ın
 
 Yetki (notlar): otonom döngü T1'in üstüne çıkmaz: web salt okunur, bellek okuma; istisna ağsız sandbox/shell.
 Dosyalar: state/autonomy/{state.json, journal/YYYY-MM-DD.md, inbox.jsonl}. Ayarlar: config/autonomy.toml.
-Komutlar: asistan life status|tick|on|off, asistan sus 3h|off, asistan journal, asistan inbox.
+Komutlar: asistan life status|tick|on|off, asistan sus 3h|off, asistan journal [--inbox].
 """
 from __future__ import annotations
 

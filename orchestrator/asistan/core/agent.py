@@ -398,8 +398,10 @@ Write the summary only; do not continue the task and do not call tools."""
         """Mod doğrulama istiyorsa her paketin iddia doğrulayıcısı. [(paket, iddialar)]"""
         if not self.mode.verify or not answer:
             return []
-        # Bu turun araç çıktıları (son kullanıcı mesajından sonraki tool mesajları): dosya iddiaları için kanıt
-        last_user = max((i for i, m in enumerate(self.messages) if m["role"] == "user"), default=0)
+        # Bu turun araç çıktıları (son kullanıcı mesajından sonraki tool mesajları): dosya iddiaları için kanıt.
+        # <harness_check> da user rolünde: onu tur başı saymak düzeltme turundan önceki araç çıktılarını düşürüyordu.
+        last_user = max((i for i, m in enumerate(self.messages) if m["role"] == "user"
+                         and not str(m.get("content") or "").startswith("<harness_check>")), default=0)
         tool_text = "\n".join(str(m.get("content") or "") for m in self.messages[last_user:] if m["role"] == "tool")
         return [(p, p.verify(self.llm, self.last_user_message, answer, files, tool_text)) for p in self.packs]
 

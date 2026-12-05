@@ -12,8 +12,12 @@ Var olanlar:
     ve veri olarak işaretlenir.
   - Unut: kayıt, FTS indeksi ve kaynağı olan trajectory + geri bildirim satırları silinir.
 
-Yok (nihai hâlde): L1 -> L2 özetleme (süre dolunca), gece birleştirme / çelişki işaretleme / önem düşürme,
-embedding'ler, sensitive'i "sen konuyu açınca" getirme, KV slot / snapshot geçersiz kılma (snapshot henüz yok).
+  - Birleştirme (`consolidate`, otonomi günde bir): L1 -> günlük L2 özet, benzer notları birleştirme, önem
+    düşürme, kapsam başına üst sınır.
+  - Unut, oturum dosyalarını ve KV snapshot'larını da siler (core/session.py).
+
+Yok (nihai hâlde): çelişki işaretleme ("tercih değişti"), L3/L4 yazımı, embedding'ler, sensitive'i "sen konuyu
+açınca" getirme.
 """
 from __future__ import annotations
 
