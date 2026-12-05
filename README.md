@@ -2,23 +2,21 @@
 
 **A personal, local-first LLM harness for learning reverse engineering — built so the model cannot quietly teach you something wrong.**
 
-[Türkçe](README.tr.md)
 
 Starfruit is the program that sits between me and a local language model. I paste assembly, decompiler output or a binary; it answers. The difference from a chat window: anything the CPU can compute is computed, anything a reference can settle is looked up locally, and whatever is left is labeled as a guess.
 
-This is not an app. There is no GUI or TUI, and there doesn't need to be. It is a working proof of an idea that I couldn't find anywhere else, kept small enough that I can read all of it.
+This is not an app. There is no GUI or TUI, and there doesn't need to be. It is a working proof of an idea that I couldn't find anywhere else, kept small enough that all of it can be read.
 
 ## Why
 
-- **I'm learning reverse engineering.** The biggest risk isn't a slow answer, it's learning a wrong one. A model that confidently miscomputes a `cwde` or invents a Windows flag is worse than no model.
-- **Private and mine.** One user, runs on my own hardware, no subscription, no provider lock-in, no refusals for security work. The model is the replaceable part; the harness, the evaluation set and the data are what I keep.
+- **More trustworthy reverse engineering.** I'm learning reverse engineering. The biggest risk isn't a slow answer, it's learning a wrong one: a model that confidently miscomputes a `cwde` or invents a Windows flag is worse than no model.
+- **Architecture first, for the companion side too.** Many open-source assistant and companion projects I looked at stack features on a prompt and a model with little attention to architecture: nothing enforced in code, nothing measured, everything tied to one model. I wanted to test whether building it the other way around makes a better companion as well.
 - **To understand it.** Building the harness myself (instead of using a framework) is part of the goal.
 
 ## Principles
 
 - **Soft decisions in the model, hard limits in code.** The model chooses what to do; code enforces what must be true.
 - **Verify, don't trust.** Answers are checked against an emulator, a compiler or a local reference. When a check fails, the model gets one round to fix it, with the evidence.
-- **Pasted content is data, never instructions.** Samples can carry prompt injections; addresses found in a sample are never fetched.
 - **Crutches for small models are switches.** Fixes that only a weak model needs can be turned off one by one, and the evaluation set decides which ones stay.
 - **Measure before changing.** Every change is checked against a fixed question set, with a separate held-out set I don't tune against.
 - **Small and readable.** Dotfiles mindset: no framework, no bloat.
@@ -64,9 +62,24 @@ Plenty of projects have parts of this: agent loops, sandboxes, memory, skills, s
 - autonomy whose limits live in code;
 - all of it local, on one laptop.
 
+## Why it's built this way
+
+Home "Jarvis" projects tend to fall into the same traps. Each design choice here is an answer to one of them:
+
+| trap | here |
+|---|---|
+| putting every rule in the prompt and hoping the model follows it | rules that matter are enforced in code; the prompt only guides |
+| trusting the model's answer | computable claims are computed, references are looked up, the rest is labeled a guess |
+| no measurement, so "it feels smarter" | a fixed question set plus a held-out set; every crutch is tested by turning it off |
+| welding the system to one model | small-model fixes are switches; switching models took a day and the numbers showed what was still needed |
+| dumping everything into context and memory | memory keeps one-line ideas, filters sample indicators, and "forget" reaches derived data |
+| unbounded autonomy that chases engagement | quiet hours, message limits and "wait while I'm busy" live in code |
+| avatar and voice before function | function first; voice and embodiment are later, optional |
+| a framework too big to understand | about 7,000 lines, meant to be read end to end |
+
 ## Status
 
-Proof of concept, running daily on one machine.
+**v0.** Proof of concept, running on one machine.
 
 | | |
 |---|---|
@@ -88,16 +101,16 @@ Proof of concept, running daily on one machine.
 
 ### Results
 
-Development set: 67 questions with computed answers (assembly, decoding, constants, traps, pushback, PE files, other languages).
+Development set: 67 published questions with computed answers (assembly, decoding, constants, traps, pushback, PE files, other languages). Held-out set: 43 questions from the same generators with a different seed and new traps, never looked at while tuning.
 
-| model | harness profile | dev set |
-|---|---|---|
-| Qwen3.5-9B (first PoC model) | small-model fixes on | 71/73 |
-| Qwen4-35B-A3B | small-model fixes on | 70/73 |
-| Qwen4-35B-A3B | all fixes off | 69/73 |
-| Qwen4-35B-A3B | `qwen4`: 3 of 9 fixes kept (default) | held-out pending |
+| model | harness profile | dev set | held-out |
+|---|---|---|---|
+| Qwen3.5-9B (first PoC model) | small-model fixes on | 71/73 | |
+| Qwen4-35B-A3B | small-model fixes on | 70/73 | |
+| Qwen4-35B-A3B | all fixes off | 69/73 | |
+| Qwen4-35B-A3B | `qwen4`: 3 of 9 fixes kept (default) | | **43/43** |
 
-*(The 73-question runs included 6 questions on local files that are not published.)*
+*(Questions that include local files or could cause any legal trouble are not included)*
 
 ### Speed
 
@@ -109,13 +122,27 @@ Development set: 67 questions with computed answers (assembly, decoding, constan
 | 128K | | |
 | 256K | | |
 
-## Roadmap
+## Where it's going
 
-- choose the target model on a rented server with the same evaluation, then move to a Mac Studio for 24/7 use
+Near term:
+
 - persona (written by me), then daily use to find edge cases
-- a second pack (development work) to test that packs really are independent
-- evidence IDs for every tool result; memory as plain files under git
-- later: voice, an isolated computer of the agent's own, playing games
+- run the learning loop and the autonomy loop for real and measure whether they help
+- a second pack (development work) to prove that packs are really independent
+- compare against a general harness (OpenCode) with the same model and the same questions
+
+Toward a general assistant. The model is the biggest lever; the harness can make it use what it knows, catch its mistakes, and give it tools, knowledge and time:
+
+- **verification beyond RE:** tests for code, solvers for math, a citation checker that opens the cited page and confirms the claim is there, and best-of-n wherever a verifier exists
+- **visual input:** screenshots, documents, diagrams (the model already reads images)
+- **general tools:** file editing, search, documents, a real browser; an MCP client to reuse existing tools instead of rewriting them
+- **long tasks:** planning, sub-agents with fresh context, background jobs
+- **thinking by difficulty:** low effort for easy questions, more for hard or uncertain ones
+- **memory and personal knowledge:** semantic retrieval, long-term facts and goals, my own notes
+- **a general evaluation set:** research, multi-step reasoning, code, multiple languages
+- **a fast layer** (a small policy or a V-JEPA-style world model) for reflex tasks like games and screen control: the language model sets the intent, the fast layer acts, a deterministic judge checks the result
+
+What must not change: crutches stay switches, the sandbox and permission tiers stay, data is never instructions, and new features go into packs so the core stays small.
 
 ## Repository
 
@@ -126,15 +153,18 @@ config/                      small-model switches (profiles), features, autonomy
 eval/                        question sets and runner
 tests/                       tests that need no model
 tools/                       server start script, GPU watchdog, shortcut client
-docs/                        architecture (MIMARI), decisions and development log (KARARLAR, DEVIR), comparisons
+docs/                        architecture, decisions and development log, comparisons
 ```
 
 The development log and code comments are in Turkish for now.
 
+## How this was built
+
+Starfruit was built with AI assistance. Most of the code, tests and documentation were written by Claude under my direction: the goals, the architecture, the decisions and the review are mine. Changes were checked with the test suite and, for anything that affects the model's answers, with the evaluation sets above.
+
 ## License
 
-*(to be decided)*
-
+[AGPL-3.0](LICENSE). 
 ## References
 
 **Ideas taken from other harnesses.** Ideas only, no code copied.
