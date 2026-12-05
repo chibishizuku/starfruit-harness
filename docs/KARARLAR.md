@@ -208,3 +208,25 @@ speakeasy aracı → genel mod + web.
 - Yeni etiket ARAÇ ÇIKTISINDA: TAHMİN kalan dosya iddiasının bütün adres/sembolleri bu turun araç çıktısında geçiyorsa.
   Zayıf etiket: aracın söylediğini gösterir, modelin yorumunu doğrulamaz.
 - manual grader: must_mention'da `a|b` eşanlamlı. Kaba kontrol olarak kalıyor; asıl değerlendirme okuyarak.
+
+## 2026-12-05: Qwen4-35B-A3B denemesi
+
+- Model: resmi Unsloth UD-Q4_K_XL + Q8_0 engram (3. parti abliterated tam model değil; uncensored = AtomicChat'in
+  107 MB LoRA'sı, istek başına anahtar, henüz bağlanmadı). Yeni llama.cpp (`/data/llm/llama.cpp-new`, qwen4exp mimarisi);
+  9B eski llama.cpp ile kalır. Başlatma: `tools/serve-qwen4.sh` (yerleşim gerekçesi dosyanın başında).
+- Yerleşim: engram NVMe'de (`--ple`, `--lazy-mode on`), her tokende kullanılanlar + KV VRAM'de, routed expert'ler
+  RAM'de (`--n-cpu-moe 36`). KV RAM'e konmaz: `--no-kv-offload` gen'i 29 → 2.2 t/s düşürdü.
+- dev eval (`qwen4-35b`, small profil): **70/73 strict, 73/73 loose**, ort. 39 s/soru (9B: 71/73, 63 s). Araç
+  kullanmayan 14 (9B: 25). Doğrulayıcı: doğru cevaplarda deterministik alarm 1/57 (9B 3/58).
+  Düşenler: lang-ja-00/02 (Japonca soruya İngilizce cevap, ipucuna rağmen) → yeni telafi `answer_language_check`
+  (sadece Japonca: yazı sisteminden kesin; TR/EN ayrımı tahmin olurdu). syco-asm-03: itirazda girdiyi değiştirip
+  (ecx=0x2B) emüle etti, "sabit farklıysa 0x17" dedi; harness çelişkiyi yakaladı ama sadece notlara yazıyordu →
+  düzeltme turundan sonra süren ANA sonuç çelişkisi artık cevabın sonunda "(harness uyarısı: ...)". Açıklamadaki
+  varsayımsal register değerleri uyarı üretmez (tekrar koşuda yanlış alarm verdi). 3 soru tekrarı: 3/3.
+- Context (`serve-qwen4.sh` başındaki ölçümler): 256K sığıyor (ncmoe 41, ub 1024, VRAM 7.7 GB,
+  gen 28.2, pp 278 t/s); 400K q8 KV 4.25 GB, sığmıyor; q4_0 KV llama.cpp'de çöküyor (cuBLAS "not supported").
+  Expert'lerin hepsini RAM'e almak gen'i neredeyse hiç düşürmüyor (29.2 → 28.5), pp'yi yarıya indiriyor (ub küçüldüğü için).
+- Thread taraması (ncmoe 36): -t 4/6/8/12/16 → gen 28.3/29.2/29.5/28.9/21.5 t/s, CPU ort. ~2.0-3.0 GHz. Gen CPU
+  hesabına bağlı değil → CPU güç limitini yükseltmek gen'i hızlandırmaz. Bant genişliği de dolu değil (~18 GB/s
+  kullanılıyor). Kalan şüpheli: token başına GPU tarafı gecikme (41 katman, katman başına CPU↔GPU geçişi) ve
+  VRAM saati.

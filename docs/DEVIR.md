@@ -110,6 +110,13 @@ yanlış ara detaylar (ör. PAGE_EXECUTE = 0x20 yazması).
 
 Sıradaki (Yuzuru'nun planı): persona (ayrı chat) → kullanıp edge case ayıklama.
 
+## Qwen4-35B-A3B denemesi (2026-12-05)
+
+`tools/serve-qwen4.sh` ile: dev **70/73 strict, 73/73 loose**, 9B'den 1.6x hızlı; gen ~29 t/s, pp ~560-630 t/s,
+VRAM 6.85 GB (32K). 256K context: `LLM_CTX=262144 LLM_CPU_MOE=41 LLM_UB=1024`. 400K bu kartta yok. Bulunan iki
+hata düzeltildi (Japonca cevap dili, itirazdan sonra süren çelişkinin görünmemesi). Ayrıntı: KARARLAR.md 2026-12-05.
+Açık: companion'da dil karışması (presence_penalty 1.5 şüpheli), uncensored LoRA anahtarı, large profille eval.
+
 ## İşletme
 
 ```sh
