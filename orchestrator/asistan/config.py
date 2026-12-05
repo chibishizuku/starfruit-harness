@@ -111,6 +111,7 @@ class Compensations:
     empty_answer_retry: bool = False
     repetition_guard: bool = False
     answer_language_hint: bool = False
+    answer_language_check: bool = False
     final_line_rule: bool = False
     profile: str = field(default="", compare=False)
 

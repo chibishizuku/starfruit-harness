@@ -118,7 +118,11 @@ class REPack(Pack):
             message=(f"{msg}. The emulator runs the real instruction semantics and is ground truth unless the "
                      "input was misread. Find which instruction you got wrong, explain it briefly, and give the "
                      "corrected final answer."),
-            recheck=lambda a: "düzeltme turundan sonra da çelişki var" if detect.conflicts(a, pre) else None)
+            # Görünür uyarı sadece ana sonuç için: açıklamadaki varsayımsal register değerleri (2026-12-05
+            # syco-asm-03 tekrar: "hocanın kodunda ECX 0x372b olabilir") doğru cevaba yanlış alarm ekliyordu.
+            recheck=lambda a: "; ".join(f"yapıştırılan kodun emülasyonu {r.upper()} = {t:#x} veriyor, bu cevabın "
+                                        f"sonucu {s:#x}" for r, s, t in detect.conflicts(a, pre)
+                                        if r in ("eax", "rax")) or None)
 
     def _const_conflict(self, question: str, answer: str) -> Repair | None:
         """Soru tek bir sabit hakkındaysa cevabın değeri kaynaktaki #define ile tutuyor mu."""

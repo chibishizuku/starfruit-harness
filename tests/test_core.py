@@ -92,6 +92,12 @@ def test_emulator_conflict_repair_small():
     assert turn.answer.endswith("0x10")
 
 
+def test_unresolved_conflict_is_visible_in_answer():
+    a = Agent("lockin", comp=SMALL, llm=FakeLLM("Sonuç: 0x8", "Hocan haklı.\n\nSonuç: 0x8"))
+    turn = a.ask("EAX ne olur?", paste=ASM)
+    assert "harness uyarısı" in turn.answer and "EAX = 0x10" in turn.answer
+
+
 def test_large_profile_hides_preanalysis_but_still_checks():
     llm = FakeLLM("Sonuç: 0x8", "Sonuç: 0x10")
     a = Agent("lockin", comp=LARGE, llm=llm)
@@ -492,6 +498,14 @@ def test_language_hint_no_final_line_marker_in_companion():
     assert "English" in m and "Sonuç" not in m
     b = Agent("lockin", comp=SMALL, llm=FakeLLM("ok"))
     assert "Sonuç" in b.build_user_message("What is eax?", None, ToolContext())
+
+
+def test_japanese_question_english_answer_rewritten():
+    a = Agent("lockin", comp=SMALL, llm=FakeLLM("EAX = 0x10\n\nSonuç: 0x10", "EAXは0x10です。\n\nSonuç: 0x10"))
+    t = a.ask("EAXの値は？")
+    assert t.answer.startswith("EAXは") and any("Japonca" in n for n in t.notes)
+    b = Agent("lockin", comp=SMALL, llm=FakeLLM("EAXは0x10です。"))  # zaten Japonca: ek istek yok
+    assert b.ask("EAXの値は？").steps == 1 and b.llm.replies == []
 
 
 def test_peb_offsets_hint():

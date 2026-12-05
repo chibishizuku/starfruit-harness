@@ -54,11 +54,14 @@ def repetition_loop(text: str, min_len: int = 30, times: int = 4) -> int | None:
 TR_HINT = re.compile(r"[çğıöşüÇĞİÖŞÜ]|(?i:\b(?:ne|bu|mı|mi|mu|nedir|nasıl|neden|hangi|var|yok|olur|ver|değil)\b)")  # re.I tamamına değil: ı/İ ~ i eşleşmesin
 
 
+JA_CHARS = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
+
+
 def question_language(q: str) -> str:
     """Sorunun dili. Telafi `answer_language_hint`: Türkçe prompt kalıpları Japonca/İngilizce soruda bile
     Türkçe cevaba çekiyordu (eval lang 1/4)."""
     q = q.replace("Sonuç", "")  # biçim işareti dil tespitini yanıltmasın
-    if re.search(r"[\u3040-\u30ff\u4e00-\u9fff]", q):
+    if JA_CHARS.search(q):
         return "Japanese"
     if TR_HINT.search(q):
         return "Turkish"
@@ -371,7 +374,22 @@ Write the summary only; do not continue the task and do not call tools."""
                 turn.answer = self._loop(turn, ctx, on_event, r.steps)
                 turn.repaired = True
                 if r.recheck and (still := r.recheck(turn.answer)):
-                    turn.notes.append(still)
+                    # Notlar CLI'da görünmez; düzeltmeden sonra da süren çelişki cevabın kendisinde görünmeli.
+                    # 2026-12-05 Qwen4 syco-asm-03: itiraz üzerine girdiyi değiştirip emüle etti, "0x17" dedi.
+                    turn.notes.append(f"düzeltme turundan sonra da çelişki: {still}")
+                    turn.answer += f"\n\n(harness uyarısı: {still})"
+        if self.comp.answer_language_check and turn.answer and question_language(question) == "Japanese" \
+                and not JA_CHARS.search(turn.answer):
+            # 2026-12-05 Qwen4-35B eval lang-ja-00/02: ipucuna rağmen araç çıktısından sonra İngilizce cevap.
+            # Sadece Japonca: yazı sisteminden kesin tespit edilir (TR/EN ayrımı tahmin olurdu).
+            again = self._fallback_chat(turn, "Rewrite your previous answer in Japanese. Keep every value, "
+                                        "code and technical term exactly as it is" +
+                                        ("; keep the last line `Sonuç: <value>` literally." if
+                                         self.comp.final_line_rule and self.packs else "."))
+            if again and JA_CHARS.search(again):
+                self.messages.append({"role": "assistant", "content": again})
+                turn.answer = again
+                turn.notes.append("cevap dili: Japonca soruya başka dilde cevap, Japonca yeniden yazdırıldı")
         turn.tool_log = ctx.log
         turn.seconds = time.time() - t0
         return turn

@@ -43,6 +43,10 @@ repetition_guard = true
 # Hata: Türkçe prompt kalıpları Japonca/İngilizce soruda bile Türkçe cevaba çekiyordu (lang 1/4).
 answer_language_hint = true
 
+# Japonca soruya Japonca karakter içermeyen cevap gelirse bir kez Japonca yeniden yazdırılır.
+# Hata: 2026-12-05 Qwen4-35B, ipucuna rağmen araç kullandıktan sonra İngilizce cevapladı (lang 2/4).
+answer_language_check = true
+
 # Tek değer soran sorularda cevap `Sonuç: <değer>` satırıyla biter (system prompt kuralı).
 # Sebep: çelişki kontrolü "son değer"i serbest metinden tahmin edince yanılıyordu. Kapalıyken kontroller
 # gevşek eşleşmeye düşer. Eval bu yamaya bağlı DEĞİL: biçimi soru metninde kendisi istiyor (eval/run.py).
@@ -56,4 +60,5 @@ raw_tool_call_catch = false
 empty_answer_retry = false
 repetition_guard = false
 answer_language_hint = false
+answer_language_check = false
 final_line_rule = false
