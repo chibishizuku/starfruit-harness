@@ -7,8 +7,9 @@ araç tarafında (core/tools.py, ToolContext.blocked_hosts).
 Arama altyapısı: kendi barındırdığımız SearXNG (`ASISTAN_SEARX`, ör. http://127.0.0.1:8888). Abonelik ya da
 API anahtarı gerektiren bir sağlayıcıya bağlanmıyor. Ayarlı değilse araç bunu açıkça söyler.
 
-Güvenlik: getirilen URL'nin çözüldüğü adres özel/yerel ağdaysa reddedilir (modem, homelab, llama-server).
-Model kendi başına iç ağa istek atamasın diye; yönlendirmelerin her adımı da kontrol edilir.
+Güvenlik: getirilen URL'nin çözüldüğü adres genel internette değilse (`is_global`) reddedilir: modem, homelab,
+llama-server, CGNAT/Tailscale. Model kendi başına iç ağa istek atamasın diye. Ad bir kez çözülür ve bağlantı o IP'ye
+yapılır (DNS rebinding: ikinci çözümleme 127.0.0.1 dönemez); yönlendirmelerin her adımı da aynı şekilde.
 """
 from __future__ import annotations
 
@@ -32,7 +33,10 @@ class WebError(Exception):
     pass
 
 
-def _check_host(url: str) -> None:
+def _check_host(url: str) -> str:
+    """Adı BİR KEZ çözer; bütün adresler genel internetteyse ilkini döner (bağlantı ona yapılır).
+    `is_global` değilse ret: özel ağlar, loopback, link-local, CGNAT / Tailscale (100.64/10), belgeleme blokları...
+    Tek tek is_private/is_loopback kontrolü CGNAT'ı kaçırıyordu (incelemede bulundu, 2026-12-06)."""
     u = urlparse(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise WebError(f"only http(s) URLs: {url}")
@@ -40,10 +44,25 @@ def _check_host(url: str) -> None:
         infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80))
     except socket.gaierror as e:
         raise WebError(f"DNS failed for {u.hostname}: {e}") from e
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-            raise WebError(f"{u.hostname} resolves to a local/private address ({ip}); refused")
+    ips = [ipaddress.ip_address(info[4][0].split("%")[0]) for info in infos]
+    for ip in ips:
+        if not ip.is_global:
+            raise WebError(f"{u.hostname} resolves to a non-public address ({ip}); refused")
+    if not ips:
+        raise WebError(f"DNS returned no address for {u.hostname}")
+    return str(ips[0])
+
+
+def _pinned(url: str, ip: str) -> tuple[str, dict, dict]:
+    """DNS rebinding'e karşı: istek, kontrol edilen IP'ye gider (httpx adı yeniden çözmez). Host başlığı ve TLS SNI /
+    sertifika doğrulaması asıl ada göre kalır."""
+    u = urlparse(url)
+    port = u.port or (443 if u.scheme == "https" else 80)
+    host_ip = f"[{ip}]" if ":" in ip else ip
+    target = u._replace(netloc=f"{host_ip}:{port}").geturl()
+    headers = {"Host": u.hostname + (f":{u.port}" if u.port else "")}
+    ext = {"sni_hostname": u.hostname} if u.scheme == "https" else {}
+    return target, headers, ext
 
 
 class _Text(HTMLParser):
@@ -89,8 +108,8 @@ def html_to_text(html: str) -> tuple[str, str]:
 def fetch(url: str) -> str:
     with httpx.Client(timeout=15, headers={"User-Agent": UA}, follow_redirects=False) as c:
         for _ in range(4):
-            _check_host(url)
-            with c.stream("GET", url) as r:
+            target, headers, ext = _pinned(url, _check_host(url))
+            with c.stream("GET", target, headers=headers, extensions=ext) as r:
                 if r.is_redirect:
                     url = urljoin(url, r.headers.get("location", ""))
                     continue

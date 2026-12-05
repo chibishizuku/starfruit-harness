@@ -1,11 +1,10 @@
 # Starfruit
 
-**A personal, local-first LLM harness for learning reverse engineering — built so the model cannot quietly teach you something wrong.**
-
+**A personal, local-first LLM harness for learning reverse engineering: an experiment in making it harder for a model to quietly teach you something wrong.**
 
 Starfruit is the program that sits between me and a local language model. I paste assembly, decompiler output or a binary; it answers. The difference from a chat window: anything the CPU can compute is computed, anything a reference can settle is looked up locally, and whatever is left is labeled as a guess.
 
-This is not an app. There is no GUI or TUI, and there doesn't need to be. It is a working proof of an idea that I couldn't find anywhere else, kept small enough that all of it can be read.
+This is not an app. There is no GUI or TUI, and there doesn't need to be. It is an experiment: a working version of an idea I didn't find in the projects I looked at, kept small enough that all of it can be read.
 
 ## Why
 
@@ -16,9 +15,9 @@ This is not an app. There is no GUI or TUI, and there doesn't need to be. It is 
 ## Principles
 
 - **Soft decisions in the model, hard limits in code.** The model chooses what to do; code enforces what must be true.
-- **Verify, don't trust.** Answers are checked against an emulator, a compiler or a local reference. When a check fails, the model gets one round to fix it, with the evidence.
+- **Verify, don't trust.** Where it can be, an answer is checked against an emulator, a compiler or a local reference; when a check fails, the model gets one round to fix it, with the evidence. Conceptual claims (what a routine is for, whether a file is malicious) can't be checked this way and are labeled as guesses.
 - **Crutches for small models are switches.** Fixes that only a weak model needs can be turned off one by one, and the evaluation set decides which ones stay.
-- **Measure before changing.** Every change is checked against a fixed question set, with a separate held-out set I don't tune against.
+- **Measure before changing.** Changes to how the model is prompted or checked are measured on a fixed question set, with a separate held-out set I don't tune against.
 - **Small and readable.** Dotfiles mindset: no framework, no bloat.
 
 ## How it works
@@ -54,7 +53,7 @@ flowchart LR
 
 ## What's different
 
-Plenty of projects have parts of this: agent loops, sandboxes, memory, skills, schedulers ([references](#references)). I couldn't find one that combines them in this way:
+Plenty of projects have parts of this: agent loops, sandboxes, memory, skills, schedulers ([references](#references)). Among the ones I reviewed, I didn't find one that combines them in this way:
 
 - the *content* of an answer (a register value, a decoded string, a constant) checked deterministically, not just whether a task "finished";
 - model-specific crutches as switches with an ablation-driven evaluation;
@@ -70,7 +69,7 @@ Home "Jarvis" projects tend to fall into the same traps. Each design choice here
 |---|---|
 | putting every rule in the prompt and hoping the model follows it | rules that matter are enforced in code; the prompt only guides |
 | trusting the model's answer | computable claims are computed, references are looked up, the rest is labeled a guess |
-| no measurement, so "it feels smarter" | a fixed question set plus a held-out set; every crutch is tested by turning it off |
+| no measurement, so "it feels smarter" | a fixed question set plus a held-out set; crutches are tested by turning them off (single runs so far) |
 | welding the system to one model | small-model fixes are switches; switching models took a day and the numbers showed what was still needed |
 | dumping everything into context and memory | memory keeps one-line ideas, filters sample indicators, and "forget" reaches derived data |
 | unbounded autonomy that chases engagement | quiet hours, message limits and "wait while I'm busy" live in code |
@@ -87,6 +86,13 @@ Home "Jarvis" projects tend to fall into the same traps. Each design choice here
 | built, off by default | autonomy loop, learning pipeline (feedback pairs, self-generated verified data, LoRA training + held-out gate + rollback), long-running chat sessions with KV snapshots, networked and host shell tiers, remote web API |
 | not yet | persona, voice, a second pack, testing on the target hardware |
 
+### Known limits
+
+- Conceptual claims are only labeled as guesses; nothing verifies them yet.
+- When the emulator or compiler can't decide a claim, the check code is written by the same model that wrote the answer, so their mistakes can be correlated. Those labels carry a `?`.
+- The sandbox (bubblewrap + systemd) is Linux-only and has no seccomp filter. It is meant for the model's own code, not for running malware; real samples belong in a separate VM.
+- Everything has been run on one machine with one model.
+
 ### Hardware
 
 | | |
@@ -101,16 +107,21 @@ Home "Jarvis" projects tend to fall into the same traps. Each design choice here
 
 ### Results
 
-Development set: 67 published questions with computed answers (assembly, decoding, constants, traps, pushback, PE files, other languages). Held-out set: 43 questions from the same generators with a different seed and new traps, never looked at while tuning.
+Development set: 67 published questions with computed answers (assembly, decoding, constants, traps, pushback, PE files, other languages). Held-out set: 43 questions from the same generators with a different seed and new traps, not looked at while tuning.
 
-| model | harness profile | dev set | held-out |
+| model | harness profile | dev (67) | held-out (43) |
 |---|---|---|---|
-| Qwen3.5-9B (first PoC model) | small-model fixes on | 71/73 | |
-| Qwen4-35B-A3B | small-model fixes on | 70/73 | |
-| Qwen4-35B-A3B | all fixes off | 69/73 | |
-| Qwen4-35B-A3B | `qwen4`: 3 of 9 fixes kept (default) | | **43/43** |
+| Qwen3.5-9B (first PoC model) | small-model fixes on | 65 | |
+| Qwen4-35B-A3B | small-model fixes on | 64 | |
+| Qwen4-35B-A3B | all fixes off | 63 | |
+| Qwen4-35B-A3B | `qwen4`: 3 of 9 fixes kept (default) | | 43 |
 
-*(Questions that include local files or could cause any legal trouble are not included)*
+How to read this:
+
+- These numbers measure **the harness and the model together**, not the model alone. For assembly, shellcode and PE questions the harness runs the emulator or the parser first and shows the result to the model; a high score mainly shows that this pipeline works and that the model doesn't override it.
+- Every number is a **single run**; with this many questions one question is about 1.5 points, so small differences are noise.
+- **Conceptual questions** (the riskiest part for learning) are not in these sets yet. A small hand-checked set exists but has no published result.
+- Questions on local files (e.g. commercial software) are not published.
 
 ### Speed
 
@@ -144,6 +155,24 @@ Toward a general assistant. The model is the biggest lever; the harness can make
 
 What must not change: crutches stay switches, the sandbox and permission tiers stay, data is never instructions, and new features go into packs so the core stays small.
 
+## Setup
+
+*Rough notes, not a polished installer. Linux only.*
+
+Needs: Python 3.12 + [uv](https://docs.astral.sh/uv/), [bubblewrap](https://github.com/containers/bubblewrap), systemd (user session), gcc, a [llama.cpp](https://github.com/ggml-org/llama.cpp) build with support for your model, and a GGUF model. Optional: Ghidra (`/opt/ghidra`), radare2, a local [SearXNG](https://github.com/searxng/searxng) for web search.
+
+```sh
+uv sync                                          # harness + sandbox libraries into .venv
+.venv/bin/python -I -m asistan.packs.re.refpack build   # local references, see below
+tools/serve.sh                                   # llama-server; model and placement via LLM_* variables
+.venv/bin/asistan ask "what does this do?" < snippet.asm
+.venv/bin/python -I -m pytest -q tests           # no model needed (needs bubblewrap and the refpack)
+```
+
+The reference pack is built from sources you download yourself into `$ASISTAN_REFPACK/src/`: `phnt/` ([phnt](https://github.com/winsiderss/phnt)), `mingw-w64/` ([mingw-w64](https://www.mingw-w64.org) source, headers under `mingw-w64-headers/include`), `x86doc/` ([x86doc](https://github.com/HJLebbink/x86doc), Intel SDM as HTML), `capa-rules/` and `capa-sigs/` ([capa](https://github.com/mandiant/capa)), `attack/enterprise-attack.json` ([ATT&CK STIX](https://github.com/mitre-attack/attack-stix-data)).
+
+Paths default to `/data/llm/...` and can be changed with environment variables: `ASISTAN_STATE`, `ASISTAN_REFPACK`, `ASISTAN_RUNS`, `ASISTAN_PY_HOME`, `ASISTAN_SEARX`, `ASISTAN_WINE_DIR`, `LLM_URL`, `LLM_MODEL`, `LLM_CTX`. Without the reference pack the RE pack still runs, but nothing can be looked up.
+
 ## Repository
 
 ```
@@ -164,7 +193,8 @@ Starfruit was built with AI assistance. Most of the code, tests and documentatio
 
 ## License
 
-[AGPL-3.0](LICENSE). 
+[AGPL-3.0](LICENSE).
+
 ## References
 
 **Ideas taken from other harnesses.** Ideas only, no code copied.

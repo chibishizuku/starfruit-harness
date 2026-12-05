@@ -57,13 +57,22 @@ def _parse_overrides(q: str) -> tuple[str, bool, bool]:
     return q, think, companion
 
 
+def visible(s: str) -> str:
+    """Onay ekranında gösterilecek metin: yazdırılamayan her karakter (\\r, ESC, satır sonu, sağdan-sola işareti
+    U+202E gibi biçim karakterleri) kaçış dizisi olarak görünür. Yoksa model, ekranda zararsız bir komut gösterip
+    başka bir şey çalıştırtabilir (terminal escape injection; incelemede bulundu, 2026-12-06)."""
+    return "".join(c if c.isprintable() else (f"\\x{ord(c):02x}" if ord(c) < 0x100 else f"\\u{ord(c):04x}")
+                   for c in s)
+
+
 def _approve_tty(command: str, reason: str) -> bool | str:
     """T3 onayı: stdin yapıştırma için kullanılıyor olsa da terminalden (/dev/tty) sorar.
-    `e` -> True (çalışır); boş / `h` -> False; başka bir metin -> ret + o metin modele düzeltme olarak gider."""
+    `e` -> True (çalışır); boş / `h` -> False; başka bir metin -> ret + o metin modele düzeltme olarak gider.
+    Gösterilen, çalışacak olanın AYNISI (kontrol karakterleri görünür hâlde)."""
     try:
         with open("/dev/tty", "r+") as tty:
-            tty.write(f"\n\033[1;33m[T3] Model GERÇEK sistemde çalıştırmak istiyor:\033[0m\n  {command}\n"
-                      f"  sebep: {reason or '-'}\nÇalıştırılsın mı? [e/H, ya da ne yapmasını istediğini yaz] ")
+            tty.write(f"\n\033[1;33m[T3] Model GERÇEK sistemde çalıştırmak istiyor:\033[0m\n  {visible(command)}\n"
+                      f"  sebep: {visible(reason) or '-'}\nÇalıştırılsın mı? [e/H, ya da ne yapmasını istediğini yaz] ")
             tty.flush()
             ans = tty.readline().strip()
             if ans.lower() == "e":
@@ -207,7 +216,10 @@ def cmd_features(a) -> int:
     f = config.features()
     notes = {"learning": f"yer={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
              "kv_snapshot": "asistan chat oturumları", "t2": f"lan_isolated={f['t2']['lan_isolated']} modlar={f['t2']['modes']}",
-             "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}",
+             "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}"
+                   + ("" if f['t3']['snapshot_command'] else
+                      (" (allow_no_snapshot: snapshot'sız çalışır)" if f['t3'].get('allow_no_snapshot')
+                       else " -> T3 sunulmaz")),
              "web_api": f"{f['web_api']['host']}:{f['web_api']['port']}"}
     for k, v in notes.items():
         print(f"{k:<12} {'AÇIK ' if f[k].get('enabled') else 'kapalı'}  {v}")

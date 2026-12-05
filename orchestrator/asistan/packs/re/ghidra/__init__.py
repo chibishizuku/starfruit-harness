@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import shutil
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from ....core import sandbox
 
 HERE = Path(__file__).parent
 GHIDRA = Path("/opt/ghidra")
-CACHE = sandbox.REPO.parent / "state" / "cache" / "ghidra"
+CACHE = Path(os.environ.get("ASISTAN_STATE", "/data/llm/state")) / "cache" / "ghidra"
 RO = (str(GHIDRA), "/etc/java-openjdk")  # Arch'ta JDK ayarları /etc'ye bağlı
 
 _RUNNER = """

@@ -553,3 +553,40 @@ def test_skills_accept_agentskills_layout(tmp_path, monkeypatch):
     (tmp_path / "skills" / "arxiv-search" / "SKILL.md").write_text(
         "---\nname: arxiv-search\ndescription: Search arXiv papers.\n---\n# body\n")
     assert "arxiv-search" in skills.load([])
+
+
+def test_re_pack_works_without_refpack(monkeypatch):
+    """Temiz klonda refpack yok: lock-in her soruda çöküyordu (sqlite OperationalError). Ayrıca "bakılamadı" ile
+    "tanımsız" karışmamalı: sembol kontrolü var olan API'ye uydurma demesin."""
+    from asistan.packs.re import refpack, detect
+    from asistan.core.tools import execute
+    monkeypatch.setattr(refpack, "DB", Path("/nonexistent/refpack.sqlite"))
+    assert refpack.search("VirtualAlloc") == [] and detect.missing_symbols("NtCreateSection ne yapar?") == []
+    a = Agent("lockin", comp=LARGE, llm=FakeLLM({"name": "ref_search", "args": {"query": "VirtualAlloc"}}, "bakamadım"))
+    t = a.ask("VirtualAlloc'un 4. parametresi ne?", paste="push PAGE_EXECUTE_READWRITE\ncall VirtualAlloc")
+    assert t.answer == "bakamadım"
+    assert "not installed" in next(m["content"] for m in a.messages if m["role"] == "tool")
+
+
+def test_web_refuses_non_global_and_pins_ip(monkeypatch):
+    """CGNAT (100.64/10) is_private değil ama genel de değil; DNS rebinding: bağlantı kontrol edilen IP'ye gider."""
+    import socket
+    from asistan.core import web
+    answers = {"cgnat.example": "100.64.1.1", "ok.example": "93.184.215.14"}
+    monkeypatch.setattr(socket, "getaddrinfo", lambda h, p, *a, **k: [(2, 1, 6, "", (answers[h], p))])
+    with pytest.raises(web.WebError):
+        web._check_host("http://cgnat.example/")
+    ip = web._check_host("https://ok.example/a?b=1")
+    target, headers, ext = web._pinned("https://ok.example/a?b=1", ip)
+    assert target == "https://93.184.215.14:443/a?b=1" and headers["Host"] == "ok.example"
+    assert ext == {"sni_hostname": "ok.example"}
+
+
+def test_check_code_must_use_the_input():
+    from asistan.packs.re.claims import _looks_like_real_check as real
+    ctx = "[time: 2026-12-06 02:00]\n\n<paste>\nmov eax, 0x1337\nshl eax, 4\n</paste>\n\nEAX ne olur?"
+    assert not real('x = 1\nprint("PASS" if x == 1 else "FAIL")', ctx)  # girdiyle ilgisi yok
+    good = 'from re_helpers import emulate\nr = emulate("mov eax, 0x1337\\nshl eax, 4")\nprint("PASS" if r["eax"] == 0x13370 else "FAIL")'
+    assert real(good, ctx)
+    assert real('v = 4919 << 4\nprint("PASS" if v == 0x13370 else "FAIL")', ctx)  # ondalık yazılmış girdi de sayılır
+    assert real('x = 1\nprint("PASS" if x == 1 else "FAIL")', "dosyadaki section sayısı kaç?")  # girdide değer yok

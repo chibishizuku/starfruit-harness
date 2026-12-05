@@ -49,7 +49,8 @@ modes = ["companion"]          # lock-in'de örnekten gelen talimatla dışarı 
 [t3]                           # host shell: her komut SENİN onayınla (sadece etkileşimli oturumda)
 enabled = false
 snapshot_command = ""          # onaylanan her komuttan önce çalışır (ör. "sudo btrfs subvolume snapshot ...")
-                               # boşsa komut snapshot'sız çalışır (uyarıyla)
+                               # başarısız olursa komut çalışmaz
+allow_no_snapshot = false      # snapshot_command boşken T3 HİÇ sunulmaz; snapshot'sız çalışmak için bunu açıkça true yap
 
 # ---------------------------------------------------------------- arayüzler
 [web_api]                      # `asistan web`: basit HTTP API + sayfa, token'lı

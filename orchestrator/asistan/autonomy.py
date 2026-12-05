@@ -27,7 +27,7 @@ from .core.memory import Memory
 
 CFG_FILE = config.REPO / "config" / "autonomy.toml"
 SERVER_HEALTH = "http://127.0.0.1:8080/health"
-GPU_STATE = config.REPO.parent / "runs" / "gpu-state.json"
+GPU_STATE = Path(__import__("os").environ.get("ASISTAN_RUNS", "/data/llm/runs")) / "gpu-state.json"
 
 DECIDE_SCHEMA = {"type": "object", "properties": {
     "action": {"type": "string", "enum": ["sleep", "dream", "research", "message"]},
@@ -155,8 +155,9 @@ def feed_items(urls: list[str], limit: int = 8) -> list[str]:
     out = []
     for u in urls:
         try:
-            web._check_host(u)
-            root = ET.fromstring(httpx.get(u, timeout=10, follow_redirects=False).content)
+            target, headers, ext = web._pinned(u, web._check_host(u))  # DNS rebinding: kontrol edilen IP'ye bağlan
+            root = ET.fromstring(httpx.get(target, headers=headers, extensions=ext, timeout=10,
+                                           follow_redirects=False).content)
         except Exception:
             continue
         for it in list(root.iter("{http://www.w3.org/2005/Atom}entry")) + list(root.iter("item")):

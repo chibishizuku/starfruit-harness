@@ -60,6 +60,8 @@ def test_t2_runs_with_network_namespace_shared(monkeypatch, tmp_path):
 def test_t3_never_runs_without_approval(monkeypatch, tmp_path):
     monkeypatch.setattr(memory, "STATE", tmp_path)
     set_tiers(monkeypatch, t3={"enabled": True})
+    assert "host_shell" not in tools(interactive=True, approve=lambda c, r: True)  # snapshot yok, izin de yok
+    set_tiers(monkeypatch, t3={"enabled": True, "allow_no_snapshot": True})
     assert "host_shell" not in tools(interactive=True)                      # onay fonksiyonu yok
     assert "host_shell" not in tools(interactive=False, approve=lambda c, r: True)
     marker = tmp_path / "ran"
@@ -88,7 +90,7 @@ def test_t3_feedback_is_a_denial_not_an_approval(monkeypatch, tmp_path):
     """Kullanıcı reddederken ne istediğini yazabilir (OpenCode CorrectedError). Boş olmayan metin truthy: yanlışlıkla
     onay sayılmamalı."""
     monkeypatch.setattr(memory, "STATE", tmp_path)
-    set_tiers(monkeypatch, t3={"enabled": True})
+    set_tiers(monkeypatch, t3={"enabled": True, "allow_no_snapshot": True})
     marker = tmp_path / "ran"
     a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: "önce ls ile bak")
     out = execute(a.tools, "host_shell", json.dumps({"command": f"touch {marker}", "reason": "t"}), ToolContext())
@@ -99,7 +101,17 @@ def test_t3_feedback_is_a_denial_not_an_approval(monkeypatch, tmp_path):
 
 def test_t3_timeout_is_reported_not_raised(monkeypatch, tmp_path):
     monkeypatch.setattr(memory, "STATE", tmp_path)
-    set_tiers(monkeypatch, t3={"enabled": True})
+    set_tiers(monkeypatch, t3={"enabled": True, "allow_no_snapshot": True})
     a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True, approve=lambda c, r: True)
     out = execute(a.tools, "host_shell", json.dumps({"command": "sleep 5", "reason": "t", "timeout": 1}), ToolContext())
     assert out.startswith("TIMEOUT")
+
+
+def test_t3_prompt_shows_control_characters():
+    """Terminal escape injection: ekranda zararsız görünen komut başka bir şey çalıştıramamalı."""
+    from asistan.cli import visible
+    evil = "rm -rf ~/x\r\x1b[2Kecho merhaba"
+    shown = visible(evil)
+    assert "\x1b" not in shown and "\r" not in shown  # ham kontrol karakteri yok
+    assert "\\x0d" in shown and "\\x1b" in shown and "rm -rf" in shown
+    assert visible("ls \u202e") == "ls \\u202e"  # sağdan-sola işareti de görünür

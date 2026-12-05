@@ -37,6 +37,9 @@ def _file(ctx: ToolContext, name: str) -> tuple[str, bytes | None]:
 
 def _ref_search(args: dict, ctx: ToolContext) -> str:
     q = args.get("query", "")
+    if not refpack.available():
+        ctx.log.append({"tool": "ref_search", "query": q, "hits": [], "error": "not installed"})
+        return refpack.NOT_INSTALLED
     hits = refpack.search(q, limit=4, sources=args.get("sources"))
     out = refpack.format_hits(hits, max_body=1800)
     if refpack.IDENT.fullmatch(q.strip()):

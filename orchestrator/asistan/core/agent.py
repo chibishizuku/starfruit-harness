@@ -214,8 +214,11 @@ class Agent:
         if (interactive and t2.get("enabled") and t2.get("lan_isolated") and self.mode.name in t2.get("modes", [])):
             out.append(shell_net_tool())
         t3 = f.get("t3", {})
-        if interactive and approve is not None and t3.get("enabled"):
-            out.append(host_shell_tool(approve, t3.get("snapshot_command", "")))
+        # Notlar: "T3 = her komut onaylı + snapshot". Snapshot komutu yoksa T3 sunulmaz; snapshot'sız çalışmak
+        # açık bir karar olmalı (allow_no_snapshot), sessiz bir varsayılan değil.
+        snap = str(t3.get("snapshot_command", "")).strip()
+        if interactive and approve is not None and t3.get("enabled") and (snap or t3.get("allow_no_snapshot")):
+            out.append(host_shell_tool(approve, snap))
         return out
 
     # ------------------------------------------------------------ katman 3: görev not defteri

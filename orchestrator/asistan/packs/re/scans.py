@@ -10,15 +10,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from collections import defaultdict
 from pathlib import Path
 
 from ...core import sandbox
 
-REFPACK = sandbox.REPO.parent / "refpack" / "src"
+REFPACK = Path(os.environ.get("ASISTAN_REFPACK", "/data/llm/refpack")) / "src"
 CAPA_RULES = REFPACK / "capa-rules"
 CAPA_SIGS = REFPACK / "capa-sigs"
-CACHE = sandbox.REPO.parent / "state" / "cache"
+CACHE = Path(os.environ.get("ASISTAN_STATE", "/data/llm/state")) / "cache"
 BIN = sandbox.VENV / "bin"
 
 _RUNNER = """

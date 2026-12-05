@@ -66,7 +66,7 @@ Tek koşudaki 1-3 soruluk fark gürültü olabilir (baseline 2026-12-04: düşen
 ## Çalıştırma
 
 ```
-python -I eval/run.py --tag deneme                     # dev, lock-in, varsayılan profil (small)
+python -I eval/run.py --tag deneme                     # dev, lock-in, varsayılan profil (qwen4)
 python -I eval/run.py --profile large --tag large      # telafiler kapalı
 python -I eval/run.py --off trace_hint --tag no-trace  # tek telafiyi kapat (ablation)
 python -I eval/run.py --set manual                     # kavramsal sorular

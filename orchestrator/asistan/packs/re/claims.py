@@ -133,13 +133,33 @@ def _same_bits(fail_line: str, claim: str) -> bool:
     return any(g % (1 << w) in claimed for g in got for w in (32, 64))
 
 
-def _looks_like_real_check(code: str) -> bool:
-    """`print("PASS")` gibi hesap yapmayan kontrol kodlarını ele."""
+def _input_literals(context: str) -> tuple[set[int], set[str]]:
+    """Girdideki sayılar ve string'ler: önce <paste>, yoksa soru (ön analiz blokları ve saat hariç: oradaki değerleri
+    kopyalamak girdiden hesaplamak sayılmaz)."""
+    m = re.search(r"<paste>\n?(.*?)\n?</paste>", context, re.S)
+    src = m.group(1) if m else re.sub(r"<preanalysis.*?</preanalysis>|\[time: [^\]]*\]", " ", context, flags=re.S)
+    nums = {int(x, 16) for x in re.findall(r"\b0x[0-9a-fA-F]+\b", src)}
+    nums |= {int(x) for x in re.findall(r"(?<![\w.])\d{2,}(?![\w.])", src)}
+    strs = {s for s in re.findall(r"[\"']([^\"'\n]{3,40})[\"']", src)}
+    return nums, strs
+
+
+def _looks_like_real_check(code: str, context: str = "") -> bool:
+    """`print("PASS")` gibi hesap yapmayan kontrol kodlarını ele. Girdide sayı/string varsa kod en az birini kullanmalı:
+    `x = 1; print("PASS" if x == 1 else "FAIL")` operatör içerdiği için geçiyordu (incelemede bulundu, 2026-12-06).
+    Hâlâ sezgisel: girdiyi kullanan ama yanlış hesaplayan kod geçer; etiket bu yüzden `?` taşır."""
     body = "\n".join(l for l in code.splitlines() if l.strip() and not l.strip().startswith("#"))
     if "PASS" not in body:
         return False
     ops = re.findall(r"(==|!=|\^|<<|>>|&|\||\+|-|\*|%|\bint\(|\bhex\(|\bord\(|\bbytes|\bdecode|\.emu_start|disasm|\blen\(|\bsum\(|\bassert\b|\bstruct\.)", body)
-    return len(ops) >= 1 and len(body.splitlines()) >= 2
+    if not (len(ops) >= 1 and len(body.splitlines()) >= 2):
+        return False
+    nums, strs = _input_literals(context)
+    if not nums and not strs:
+        return True  # girdide sabit değer yok (ör. ekli dosya): kıyaslanacak bir şey yok
+    low = body.lower()
+    used_num = any(re.search(rf"(?<![0-9a-fx]){f}(?![0-9a-f])", low) for n in nums for f in (f"{n:#x}", str(n)))
+    return used_num or any(s in body for s in strs)
 
 
 DEFINE = re.compile(r"^\s*#\s*define\s+(\w+)\s+\(?\s*(0x[0-9A-Fa-f]+|\d+)[uUlL]*\s*\)?\s*(?:/[/*].*)?$", re.M)
@@ -288,7 +308,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             except (ValueError, KeyError) as e:  # kesilmiş JSON vb.: bu iddia kontrol edilemedi, devam
                 out.append(Claim(text, kind, "check_error", f"kontrol kodu üretilemedi: {e!r}"[:200]))
                 continue
-            if not _looks_like_real_check(code):
+            if not _looks_like_real_check(code, context):
                 out.append(Claim(text, kind, "check_error", "kontrol kodu hesap yapmıyor"))
                 continue
             # Model kontrolü sık sık `def check():` içine yazıp çağırmayı unutuyor.
@@ -315,7 +335,8 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 sdm = refpack.search(mn, limit=1, sources=["sdm"])
                 hits = (sdm + [h for h in hits if h.cite() not in {x.cite() for x in sdm}])[:3]
             if not hits:
-                out.append(Claim(text, kind, "guess", f"referansta yok: {c['ref_query']}"))
+                why = "referans paketi kurulu değil" if not refpack.available() else f"referansta yok: {c['ref_query']}"
+                out.append(Claim(text, kind, "guess", why))
                 continue
             det = _numeric_check(text, c["ref_query"], hits)
             if det is not None:

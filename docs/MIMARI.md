@@ -238,7 +238,7 @@ kontrol edilmeli.
 | `learning` | Seviye 2 düzeltme çiftleri (`fb --fix`), STaR (`learn star`), SFT/DPO dışa aktarım, LoRA eğitimi (`learn train`: TRL ya da MLX), GGUF'a çevirme, held-out kapısı, `activate` / `rollback`; `serve.sh` etkin adapter'ı `--lora` ile yükler | `base_model` = GGUF'un HF karşılığı. **Eğitim adımı Nyx'te hiç çalıştırılmadı** (`--dry-run` doğrular). Kiralık GPU'da kişisel veri hiçbir ayarla girmez. Her eğitim tüm veriyle sıfırdan |
 | `kv_snapshot` | `asistan chat` oturumu kapanınca slot KV'si diske, `--resume` ile geri | model değiştiyse atılır; `mem forget` hepsini siler. Hibrit modelde (Qwen3.5) slot kaydının davranışı denenmedi |
 | `t2` | `shell_net`: modelin home'u + internet | `lan_isolated = true` (VLAN/VM: ev ağına erişim yok), izinli mod (companion), kullanıcının başlattığı oturum |
-| `t3` | `host_shell`: gerçek sistem, her komut terminalden onaylı | onaysız çalışmaz; `snapshot_command` başarısızsa çalışmaz; `state/t3-log.jsonl`; otonomi / web / eval'de yok |
+| `t3` | `host_shell`: gerçek sistem, her komut terminalden onaylı | onaysız çalışmaz; `snapshot_command` yoksa T3 hiç sunulmaz (snapshot'sız için açıkça `allow_no_snapshot = true`), başarısızsa komut çalışmaz; onay ekranında kontrol karakterleri görünür (`cli.visible`); `state/t3-log.jsonl`; otonomi / web / eval'de yok |
 | `web_api` | `asistan web`: sayfa + `POST /api/ask` (token) | varsayılan 127.0.0.1; uzaktan = WireGuard IP'si (TLS yok, şifreleme WireGuard'da); T3 yok |
 
 Süren konuşma `asistan chat` anahtarsız çalışır (oturum metni kaydedilir, `--resume ID|last`).
@@ -281,8 +281,9 @@ modelde, sert sınır kodda".
 - **Hibrit model (Qwen3.5) + prefix cache.** Çalışıyor, ama recurrent durum yüzünden ortadan kısmi geri kullanım
   saf transformer kadar esnek değil.
 - **Seccomp yok.** Sandbox model kodu için, malware için değil.
-- **Web:** DNS rebinding (kontrol ile istek arasında ayrı çözümleme). Örnek adresi engeli sadece tam eşleşme;
-  örnekte geçmeyen bir alt alan adına gitmeyi engellemez. Sorgular arama motorlarına senin IP'nden gider.
+- **Web:** genel olmayan adresler (`is_global`, CGNAT dahil) reddedilir; ad bir kez çözülüp o IP'ye bağlanılır (DNS
+  rebinding kapandı, 2026-12-06). Örnek adresi engeli, örnekte geçen adı ve onun alt alan adlarını kapatır; örnekte
+  geçmeyen başka bir alan adını engellemez. Sorgular arama motorlarına senin IP'nden gider.
 
 ## Servisler
 

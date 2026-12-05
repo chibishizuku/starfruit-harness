@@ -41,7 +41,7 @@ from asistan import config  # noqa: E402
 from asistan.core.agent import Agent  # noqa: E402
 from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
 
-RUNS = Path("/data/llm/runs")
+RUNS = Path(os.environ.get("ASISTAN_RUNS", "/data/llm/runs"))
 HERE = Path(__file__).parent
 # Git'e girmeyen yerel sorular (kişisel dosyalara bağlı, ör. kendi diskindeki bir oyun exe'si): varsa dev setine eklenir.
 LOCAL = HERE / "local.jsonl"

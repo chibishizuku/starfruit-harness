@@ -167,7 +167,7 @@ for (i = 0; i < {len(enc)}; i++) {{
 # ---------------------------------------------------------------- sabitler (kaynaktan)
 
 def gen_consts(n: int) -> list[dict]:
-    db = sqlite3.connect("file:/data/llm/refpack/refpack.sqlite?mode=ro", uri=True)
+    db = sqlite3.connect(f"file:{os.environ.get('ASISTAN_REFPACK', '/data/llm/refpack')}/refpack.sqlite?mode=ro", uri=True)
     rows = db.execute(
         "SELECT symbols, body, path, line FROM docs WHERE source='mingw' AND path IN ('winnt.h','winbase.h','winternl.h') "
         "AND body LIKE '#define %' ").fetchall()

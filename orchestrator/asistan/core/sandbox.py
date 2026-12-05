@@ -20,8 +20,30 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]  # orchestrator/asistan/core/sandbox.py -> repo
 VENV = REPO / ".venv"
-# venv'in python'u uv'nin yönettiği yorumlayıcıya (symlink zinciri) gidiyor; tüm dizini salt okunur bağla.
-PY_HOME = Path(os.environ.get("UV_PYTHON_INSTALL_DIR", REPO.parent / "python"))
+# venv'in python'u asıl yorumlayıcıya (symlink zinciri) gidiyor; onun kurulum dizini (bin/ ve lib/ içeren) salt okunur
+# bağlanır. Yol venv'den bulunur: repo'nun /data/llm düzeninde durduğunu varsaymıyor (sistem python'u ise /usr, zaten bağlı).
+def _python_homes() -> list[Path]:
+    """venv python'undan asıl yorumlayıcıya giden symlink zincirindeki her adımın kurulum dizini (bin/'in üstü).
+    uv: .venv/bin/python -> .../cpython-3.12-linux.../bin/python3.12 (kısa ad, symlink) -> .../cpython-3.12.16-.../;
+    ikisi de bağlanmalı. /usr altındakiler zaten bağlı (sistem python'u): atlanır, asla / bağlanmaz."""
+    if os.environ.get("ASISTAN_PY_HOME"):
+        return [Path(os.environ["ASISTAN_PY_HOME"])]
+    out, p = [], VENV / "bin" / "python"
+    for _ in range(10):
+        if not p.is_symlink():
+            break
+        nxt = Path(os.readlink(p))
+        p = nxt if nxt.is_absolute() else (p.parent / nxt)
+        home = Path(os.path.abspath(p)).parents[1]
+        if home not in out and home != Path("/") and not str(home).startswith("/usr"):
+            out.append(home)
+    real = Path(os.path.realpath(VENV / "bin" / "python")).parents[1]
+    if real not in out and not str(real).startswith("/usr"):
+        out.append(real)
+    return out
+
+
+PY_HOMES = _python_homes()
 
 MAX_OUTPUT = 16_000
 
@@ -69,7 +91,7 @@ def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int,
         "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib", "/lib64",
         "--symlink", "usr/bin", "/bin", "--symlink", "usr/bin", "/sbin",
         "--ro-bind", "/etc/ld.so.cache", "/etc/ld.so.cache",
-        "--ro-bind", str(PY_HOME), str(PY_HOME),
+        *[a for h in PY_HOMES for a in ("--ro-bind", str(h), str(h))],
         "--ro-bind", str(VENV), str(VENV),
         *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
         *[a for p in rw_binds for a in ("--bind", p, p)],     # harness önbelleği (yazılabilir)

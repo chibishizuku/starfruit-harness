@@ -12,13 +12,14 @@ Arama:   python -I -m asistan.packs.re.refpack search "NtCreateSection"
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-ROOT = Path("/data/llm/refpack")
+ROOT = Path(os.environ.get("ASISTAN_REFPACK", "/data/llm/refpack"))
 SRC = ROOT / "src"
 DB = ROOT / "refpack.sqlite"
 
@@ -305,7 +306,19 @@ def _row_to_hit(r) -> Hit:
     return Hit(r[0], r[1], SOURCES[r[0]][1], r[2], r[3], r[4], r[5])
 
 
+def available() -> bool:
+    """Refpack kurulmamışsa (temiz klon) RE paketi çalışmaya devam eder: aramalar boş döner, sembol kontrolleri
+    devre dışı kalır ("tanımsız" yanlış alarmı vermesin diye). Kurulum: `python -I -m asistan.packs.re.refpack build`."""
+    return DB.exists()
+
+
+NOT_INSTALLED = ("The local reference pack is not installed on this system, so nothing could be looked up. Say that "
+                 "the source could not be checked; do not answer from memory as if you had looked it up.")
+
+
 def search(query: str, limit: int = 5, sources: list[str] | None = None) -> list[Hit]:
+    if not available():
+        return []
     db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     cols = "d.source, d.tier, d.path, d.line, d.symbols, d.body"
     src_filter = ""

@@ -269,6 +269,8 @@ NOT_FOUND_TALK = re.compile(r"\byok\b|bulunam|tanımlı değil|mevcut değil|bul
 def missing_symbols(text: str) -> list[str]:
     """Metindeki Windows sabiti/API'ye benzeyen ve referans paketinde TAM eşleşmesi olmayan semboller."""
     from . import refpack
+    if not refpack.available():
+        return []  # bakılamadı != tanımsız
     out = []
     for sym in dict.fromkeys(SYMBOL.findall(text)):
         hits = refpack.search(sym, limit=1, sources=["phnt", "mingw"])

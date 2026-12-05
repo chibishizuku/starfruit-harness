@@ -244,3 +244,23 @@ speakeasy aracı → genel mod + web.
 - Açık kaynak harness'lar okundu, alınanlar ve öneriler: `docs/ACIK-KAYNAK.md`.
 - Yayın hazırlığı (GitHub, `starfruit-harness`): kişisel dosyalara bağlı eval soruları git dışı `eval/local.jsonl`'a,
   Wine yolları `ASISTAN_WINE_DIR`'e (`env.local.sh`, git dışı); README EN + TR.
+
+## 2026-12-06: dış incelemeler (Claude Opus, Gemini) sonrası düzeltmeler
+
+İki bağımsız inceleme; somut iddiaların hepsi kodda doğrulandı.
+- **T3:** onay ekranı modelin komutunu ham basıyordu (terminal escape injection: `\r`, ESC, U+202E ile ekranda zararsız
+  görünen komut). Artık kontrol karakterleri görünür (`cli.visible`). `snapshot_command` boşken T3 hiç sunulmuyor;
+  snapshot'sız için açıkça `allow_no_snapshot = true` (notlar: "her komut onaylı + snapshot").
+- **Refpack yoksa** (temiz klon) lock-in her soruda çöküyordu (sqlite OperationalError). Artık aramalar boş, `ref_search`
+  "kurulu değil" der; sembol kontrolleri devre dışı ("bakılamadı" ≠ "tanımsız", yanlış alarm vermesin).
+- **Web:** `is_global` (CGNAT / Tailscale 100.64/10 geçiyordu); ad bir kez çözülüp o IP'ye bağlanılıyor (DNS rebinding;
+  Host başlığı ve TLS SNI asıl ad). Otonominin RSS okuyucusu da aynı şekilde.
+- **`_looks_like_real_check`:** girdide sayı/string varsa kontrol kodu en az birini kullanmalı (`x = 1; ... x == 1` geçiyordu).
+- **Yollar:** `ASISTAN_REFPACK`, `ASISTAN_RUNS`, `ASISTAN_PY_HOME`; sandbox yorumlayıcı yolunu venv'in symlink zincirinden
+  buluyor (repo'nun /data/llm düzenini varsaymıyor).
+- **README:** daha az iddialı. Skorlar yayınlanan 67 soru üzerinden (9B small 65, Qwen4 small 64, large 63); held-out'un
+  harness + modeli birlikte ölçtüğü (asm/sc/pe'de cevabı büyük ölçüde ön analiz veriyor), tek koşu olduğu, kavramsal setin
+  ölçülmediği yazıldı; "Known limits" ve kurulum bölümü eklendi.
+- Açık kalan (incelemelerden): held-out `large` + `qwen4` `--repeat 3`; kavramsal set (Yuzuru'nun soruları ve cevapları);
+  çekirdeğe sızan RE varsayımları (`core/memory.py` not prompt'u, `agent.py` `Sonuç:` ipucu) -> pakete; Mac için sandbox
+  arka ucu; kapsam: önce persona ve günlük kullanım.
