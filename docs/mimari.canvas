@@ -50,7 +50,7 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 420,
-   "y": 1960,
+   "y": 1936,
    "width": 400,
    "height": 896
   },
@@ -61,7 +61,7 @@
    "x": 420,
    "y": 704,
    "width": 400,
-   "height": 1172
+   "height": 1148
   },
   {
    "id": "now-g-cfg",
@@ -77,7 +77,7 @@
    "type": "group",
    "label": "Otonomi (companion tarafı)",
    "x": 0,
-   "y": 1288,
+   "y": 1312,
    "width": 400,
    "height": 704
   },
@@ -86,7 +86,7 @@
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 0,
-   "y": 812,
+   "y": 836,
    "width": 400,
    "height": 392
   },
@@ -97,12 +97,12 @@
    "x": 0,
    "y": 120,
    "width": 400,
-   "height": 608
+   "height": 632
   },
   {
    "id": "now-cli",
    "type": "text",
-   "text": "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
+   "text": "**CLI `starfruit`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
    "x": 30,
    "y": 170,
    "width": 340,
@@ -121,11 +121,11 @@
   {
    "id": "now-remote",
    "type": "text",
-   "text": "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
+   "text": "**Web API** `starfruit web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
    "x": 30,
    "y": 458,
    "width": 340,
-   "height": 132,
+   "height": 156,
    "color": "2"
   },
   {
@@ -133,7 +133,7 @@
    "type": "text",
    "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
    "x": 30,
-   "y": 614,
+   "y": 638,
    "width": 340,
    "height": 84
   },
@@ -142,16 +142,16 @@
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 30,
-   "y": 862,
+   "y": 886,
    "width": 340,
    "height": 156
   },
   {
    "id": "now-kvsnap",
    "type": "text",
-   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
+   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`starfruit chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
    "x": 30,
-   "y": 1042,
+   "y": 1066,
    "width": 340,
    "height": 132,
    "color": "2"
@@ -159,9 +159,9 @@
   {
    "id": "now-loop",
    "type": "text",
-   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
+   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`starfruit life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
    "x": 30,
-   "y": 1338,
+   "y": 1362,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -171,7 +171,7 @@
    "type": "text",
    "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
    "x": 30,
-   "y": 1518,
+   "y": 1542,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -181,16 +181,16 @@
    "type": "text",
    "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
    "x": 30,
-   "y": 1650,
+   "y": 1674,
    "width": 340,
    "height": 132
   },
   {
    "id": "now-dream",
    "type": "text",
-   "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
+   "text": "**Hayal kurma** `starfruit journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
    "x": 30,
-   "y": 1806,
+   "y": 1830,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -253,27 +253,27 @@
   {
    "id": "now-sandbox",
    "type": "text",
-   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok",
+   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup + seccomp (ret listesi)\nağsız, her seferinde boş",
    "x": 450,
    "y": 1222,
    "width": 340,
-   "height": 132
+   "height": 108
   },
   {
    "id": "now-shell",
    "type": "text",
-   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık",
+   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/starfruit, kalıcı\nağsız, host görünmez, iki modda açık",
    "x": 450,
-   "y": 1378,
+   "y": 1354,
    "width": 340,
    "height": 132
   },
   {
    "id": "now-t2t3",
    "type": "text",
-   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da",
+   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: pasta ile ayrı ağ ns + companion\nT3: her komut onaylı + snapshot\nNyx'te açık (features.local.toml)",
    "x": 450,
-   "y": 1534,
+   "y": 1510,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -283,7 +283,7 @@
    "type": "text",
    "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
    "x": 450,
-   "y": 1714,
+   "y": 1690,
    "width": 340,
    "height": 132
   },
@@ -292,7 +292,7 @@
    "type": "text",
    "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 450,
-   "y": 2010,
+   "y": 1986,
    "width": 340,
    "height": 204,
    "color": "2"
@@ -302,7 +302,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 450,
-   "y": 2238,
+   "y": 2214,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -312,7 +312,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 450,
-   "y": 2442,
+   "y": 2418,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -320,9 +320,9 @@
   {
    "id": "now-forget",
    "type": "text",
-   "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
+   "text": "**Kullanıcı kontrolleri** `starfruit mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 450,
-   "y": 2646,
+   "y": 2622,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -405,7 +405,7 @@
   {
    "id": "now-traj",
    "type": "text",
-   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`starfruit fb` iyi/kötü",
    "x": 1290,
    "y": 170,
    "width": 340,
@@ -414,7 +414,7 @@
   {
    "id": "now-sanit",
    "type": "text",
-   "text": "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
+   "text": "**Temizleyici** `starfruit sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
    "x": 1290,
    "y": 326,
    "width": 340,
@@ -603,7 +603,7 @@
    "type": "group",
    "label": "Bellek (çekirdek, iki mod ortak)",
    "x": 2500,
-   "y": 2248,
+   "y": 2224,
    "width": 400,
    "height": 1004
   },
@@ -614,7 +614,7 @@
    "x": 2500,
    "y": 860,
    "width": 400,
-   "height": 1304
+   "height": 1280
   },
   {
    "id": "fin-g-cfg",
@@ -630,7 +630,7 @@
    "type": "group",
    "label": "Otonomi (companion tarafı)",
    "x": 2080,
-   "y": 1948,
+   "y": 1972,
    "width": 400,
    "height": 704
   },
@@ -639,7 +639,7 @@
    "type": "group",
    "label": "Inference (model sunucusu)",
    "x": 2080,
-   "y": 1124,
+   "y": 1148,
    "width": 400,
    "height": 740
   },
@@ -650,12 +650,12 @@
    "x": 2080,
    "y": 120,
    "width": 400,
-   "height": 920
+   "height": 944
   },
   {
    "id": "fin-cli",
    "type": "text",
-   "text": "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
+   "text": "**CLI `starfruit`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)",
    "x": 2110,
    "y": 170,
    "width": 340,
@@ -684,11 +684,11 @@
   {
    "id": "fin-remote",
    "type": "text",
-   "text": "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
+   "text": "**Web API** `starfruit web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur",
    "x": 2110,
    "y": 566,
    "width": 340,
-   "height": 132,
+   "height": 156,
    "color": "2"
   },
   {
@@ -696,7 +696,7 @@
    "type": "text",
    "text": "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3",
    "x": 2110,
-   "y": 722,
+   "y": 746,
    "width": 340,
    "height": 84
   },
@@ -705,7 +705,7 @@
    "type": "text",
    "text": "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted",
    "x": 2110,
-   "y": 830,
+   "y": 854,
    "width": 340,
    "height": 180,
    "color": "1"
@@ -715,7 +715,7 @@
    "type": "text",
    "text": "**llama-server** (llama.cpp)\nQwen3.5-9B Q4_K_M (PoC)\nprefix cache, KV q8, JSON gramer\nOpenAI uyumlu API -> sunucu değiştirilebilir",
    "x": 2110,
-   "y": 1174,
+   "y": 1198,
    "width": 340,
    "height": 156
   },
@@ -724,7 +724,7 @@
    "type": "text",
    "text": "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp",
    "x": 2110,
-   "y": 1354,
+   "y": 1378,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -734,7 +734,7 @@
    "type": "text",
    "text": "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX",
    "x": 2110,
-   "y": 1486,
+   "y": 1510,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -744,7 +744,7 @@
    "type": "text",
    "text": "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür",
    "x": 2110,
-   "y": 1594,
+   "y": 1618,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -752,9 +752,9 @@
   {
    "id": "fin-kvsnap",
    "type": "text",
-   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
+   "text": "**KV snapshot** (anahtar: kv_snapshot)\n`starfruit chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil",
    "x": 2110,
-   "y": 1702,
+   "y": 1726,
    "width": 340,
    "height": 132,
    "color": "2"
@@ -762,9 +762,9 @@
   {
    "id": "fin-loop",
    "type": "text",
-   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
+   "text": "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`starfruit life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma",
    "x": 2110,
-   "y": 1998,
+   "y": 2022,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -774,7 +774,7 @@
    "type": "text",
    "text": "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted",
    "x": 2110,
-   "y": 2178,
+   "y": 2202,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -784,16 +784,16 @@
    "type": "text",
    "text": "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz",
    "x": 2110,
-   "y": 2310,
+   "y": 2334,
    "width": 340,
    "height": 132
   },
   {
    "id": "fin-dream",
    "type": "text",
-   "text": "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
+   "text": "**Hayal kurma** `starfruit journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)",
    "x": 2110,
-   "y": 2466,
+   "y": 2490,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -866,27 +866,27 @@
   {
    "id": "fin-sandbox",
    "type": "text",
-   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok",
+   "text": "**T0 sandbox** `sandbox.py`\nbwrap + cgroup + seccomp (ret listesi)\nağsız, her seferinde boş",
    "x": 2530,
    "y": 1378,
    "width": 340,
-   "height": 132
+   "height": 108
   },
   {
    "id": "fin-shell",
    "type": "text",
-   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık",
+   "text": "**shell: modelin kendi home'u**\nstate/agent-home -> /home/starfruit, kalıcı\nağsız, host görünmez, iki modda açık",
    "x": 2530,
-   "y": 1534,
+   "y": 1510,
    "width": 340,
    "height": 132
   },
   {
    "id": "fin-t2t3",
    "type": "text",
-   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da",
+   "text": "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: pasta ile ayrı ağ ns + companion\nT3: her komut onaylı + snapshot\nNyx'te açık (features.local.toml)",
    "x": 2530,
-   "y": 1690,
+   "y": 1666,
    "width": 340,
    "height": 156,
    "color": "2"
@@ -896,7 +896,7 @@
    "type": "text",
    "text": "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır",
    "x": 2530,
-   "y": 1870,
+   "y": 1846,
    "width": 340,
    "height": 108,
    "color": "1"
@@ -906,7 +906,7 @@
    "type": "text",
    "text": "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le",
    "x": 2530,
-   "y": 2002,
+   "y": 1978,
    "width": 340,
    "height": 132
   },
@@ -915,7 +915,7 @@
    "type": "text",
    "text": "**Bellek v0.1** `core/memory.py`\nlock-in: tek satırlık not + anahtar terimler\ncompanion: ham -> günlük özet (consolidate)\nbirleştir, önem düşür, üst sınır\nYOK: çelişki işaretleme",
    "x": 2530,
-   "y": 2298,
+   "y": 2274,
    "width": 340,
    "height": 204,
    "color": "2"
@@ -925,7 +925,7 @@
    "type": "text",
    "text": "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**",
    "x": 2530,
-   "y": 2526,
+   "y": 2502,
    "width": 340,
    "height": 84,
    "color": "1"
@@ -935,7 +935,7 @@
    "type": "text",
    "text": "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez",
    "x": 2530,
-   "y": 2634,
+   "y": 2610,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -945,7 +945,7 @@
    "type": "text",
    "text": "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği",
    "x": 2530,
-   "y": 2838,
+   "y": 2814,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -953,9 +953,9 @@
   {
    "id": "fin-forget",
    "type": "text",
-   "text": "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
+   "text": "**Kullanıcı kontrolleri** `starfruit mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot",
    "x": 2530,
-   "y": 3042,
+   "y": 3018,
    "width": 340,
    "height": 180,
    "color": "2"
@@ -1088,7 +1088,7 @@
   {
    "id": "fin-traj",
    "type": "text",
-   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü",
+   "text": "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`starfruit fb` iyi/kötü",
    "x": 3370,
    "y": 170,
    "width": 340,
@@ -1097,7 +1097,7 @@
   {
    "id": "fin-sanit",
    "type": "text",
-   "text": "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
+   "text": "**Temizleyici** `starfruit sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir",
    "x": 3370,
    "y": 326,
    "width": 340,

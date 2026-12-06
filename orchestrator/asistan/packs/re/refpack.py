@@ -18,8 +18,9 @@ import sqlite3
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from ... import envvars
 
-ROOT = Path(os.environ.get("ASISTAN_REFPACK", "/data/llm/refpack"))
+ROOT = Path(envvars.get("REFPACK", "/data/llm/refpack"))
 SRC = ROOT / "src"
 DB = ROOT / "refpack.sqlite"
 

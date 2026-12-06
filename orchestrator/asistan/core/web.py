@@ -4,7 +4,7 @@ Notlar: genel sorular "aynı model + web araması, kaynak gösterme"; web içeri
 değil). Burada sadece GET var: form gönderme, giriş, çerez yok. Örnekte geçen adreslere gitmeme kuralı
 araç tarafında (core/tools.py, ToolContext.blocked_hosts).
 
-Arama altyapısı: kendi barındırdığımız SearXNG (`ASISTAN_SEARX`, ör. http://127.0.0.1:8888). Abonelik ya da
+Arama altyapısı: kendi barındırdığımız SearXNG (`STARFRUIT_SEARX`, ör. http://127.0.0.1:8888). Abonelik ya da
 API anahtarı gerektiren bir sağlayıcıya bağlanmıyor. Ayarlı değilse araç bunu açıkça söyler.
 
 Güvenlik: getirilen URL'nin çözüldüğü adres genel internette değilse (`is_global`) reddedilir: modem, homelab,
@@ -23,8 +23,11 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
-SEARX = os.environ.get("ASISTAN_SEARX", "").rstrip("/")
-UA = "Mozilla/5.0 (X11; Linux x86_64) asistan-fetch"
+from .framing import attr, defuse
+from .. import envvars
+
+SEARX = envvars.get("SEARX", "").rstrip("/")
+UA = "Mozilla/5.0 (X11; Linux x86_64) starfruit-fetch"
 MAX_BYTES = 3_000_000
 MAX_TEXT = 12_000
 
@@ -105,9 +108,13 @@ def html_to_text(html: str) -> tuple[str, str]:
     return p.title.strip(), text
 
 
-def fetch(url: str) -> str:
+def fetch(url: str, refuse=None) -> str:
+    """refuse(url) -> neden | None: her adımda (yönlendirmeler dahil) sorulur. Örnekteki adres engeli ilk URL'de
+    değil de bir yönlendirmenin hedefinde olabilir (2026-12-06 incelemesi: sadece ilk URL kontrol ediliyordu)."""
     with httpx.Client(timeout=15, headers={"User-Agent": UA}, follow_redirects=False) as c:
         for _ in range(4):
+            if refuse and (why := refuse(url)):
+                raise WebError(why)
             target, headers, ext = _pinned(url, _check_host(url))
             with c.stream("GET", target, headers=headers, extensions=ext) as r:
                 if r.is_redirect:
@@ -130,13 +137,13 @@ def fetch(url: str) -> str:
     else:
         raise WebError(f"unsupported content type {ctype!r} (only html/text)")
     clipped = text[:MAX_TEXT] + (f"\n...[{len(text) - MAX_TEXT} chars cut]" if len(text) > MAX_TEXT else "")
-    return (f"<untrusted source=\"{url}\" status={status} fetched=\"{datetime.now():%Y-%m-%d %H:%M}\" "
-            f"title=\"{title[:120]}\">\n{clipped}\n</untrusted>")
+    return (f"<untrusted source=\"{attr(url, 500)}\" status={status} fetched=\"{datetime.now():%Y-%m-%d %H:%M}\" "
+            f"title=\"{attr(title, 120)}\">\n{defuse(clipped)}\n</untrusted>")
 
 
 def search(query: str, n: int = 6, language: str = "auto") -> str:
     if not SEARX:
-        raise WebError("web search is not configured on this system (no ASISTAN_SEARX). Say so; do not "
+        raise WebError("web search is not configured on this system (no STARFRUIT_SEARX). Say so; do not "
                        "answer from memory as if you had searched.")
     with httpx.Client(timeout=20, headers={"User-Agent": UA}) as c:
         r = c.get(f"{SEARX}/search", params={"q": query, "format": "json", "language": language})
@@ -144,8 +151,8 @@ def search(query: str, n: int = 6, language: str = "auto") -> str:
         res = r.json().get("results", [])[:n]
     if not res:
         return f"no results for {query!r}"
-    lines = [f"<untrusted source=\"web search\" query=\"{query}\">"]
+    lines = [f"<untrusted source=\"web search\" query=\"{attr(query)}\">"]
     for i, x in enumerate(res, 1):
-        lines.append(f"[{i}] {x.get('title', '')}\n    {x.get('url', '')}\n    {(x.get('content') or '')[:300]}")
+        lines.append(defuse(f"[{i}] {x.get('title', '')}\n    {x.get('url', '')}\n    {(x.get('content') or '')[:300]}"))
     lines.append("</untrusted>")
     return "\n".join(lines)

@@ -10,7 +10,7 @@ LLM sadece çağrılınca çalışır; "kendiliğinden" davranış = harness'ın
 
 Yetki (notlar): otonom döngü T1'in üstüne çıkmaz: web salt okunur, bellek okuma; istisna ağsız sandbox/shell.
 Dosyalar: state/autonomy/{state.json, journal/YYYY-MM-DD.md, inbox.jsonl}. Ayarlar: config/autonomy.toml.
-Komutlar: asistan life status|tick|on|off, asistan sus 3h|off, asistan journal [--inbox].
+Komutlar: starfruit life status|tick|on|off, starfruit sus 3h|off, starfruit journal [--inbox].
 """
 from __future__ import annotations
 
@@ -24,10 +24,11 @@ from pathlib import Path
 from . import config
 from .core import memory as _memory
 from .core.memory import Memory
+from . import envvars
 
 CFG_FILE = config.REPO / "config" / "autonomy.toml"
 SERVER_HEALTH = "http://127.0.0.1:8080/health"
-GPU_STATE = Path(__import__("os").environ.get("ASISTAN_RUNS", "/data/llm/runs")) / "gpu-state.json"
+GPU_STATE = Path(envvars.get("RUNS", "/data/llm/runs")) / "gpu-state.json"
 
 DECIDE_SCHEMA = {"type": "object", "properties": {
     "action": {"type": "string", "enum": ["sleep", "dream", "research", "message"]},
@@ -92,7 +93,7 @@ def save_state(st: dict) -> None:
 
 
 def touch_user_active() -> None:
-    """`asistan ask` her çağrıda: kullanıcı aktif, arka plan beklesin."""
+    """`starfruit ask` her çağrıda: kullanıcı aktif, arka plan beklesin."""
     (_dir() / "user-active").write_text(datetime.now().isoformat(timespec="seconds"))
 
 
@@ -145,7 +146,7 @@ def gpu_ok() -> bool:
 
 
 def notify(text: str) -> None:
-    subprocess.run(["notify-send", "-a", "asistan", "asistan", text[:300]], check=False)
+    subprocess.run(["notify-send", "-a", "starfruit", "Starfruit", text[:300]], check=False)
 
 
 def feed_items(urls: list[str], limit: int = 8) -> list[str]:
@@ -166,7 +167,7 @@ def feed_items(urls: list[str], limit: int = 8) -> list[str]:
         for it in list(root.iter("{http://www.w3.org/2005/Atom}entry")) + list(root.iter("item")):
             title = (it.findtext("title") or it.findtext("{http://www.w3.org/2005/Atom}title") or "").strip()
             if title:
-                out.append(title[:150])
+                out.append(web.defuse(" ".join(title.split())[:150]))  # başlık harness etiketi taklit edemesin
             if len(out) >= limit:
                 return out
     return out

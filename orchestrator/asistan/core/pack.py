@@ -75,6 +75,18 @@ class Pack:
         bilinen terimleri: örneğe özgü adlar (IOC) buradan belleğe sızmamalı."""
         return []
 
+    def note_prompt(self) -> str | None:
+        """Lock-in sonrası tek satırlık bellek notunun talimatı (`{question}`, `{answer}`). None: çekirdeğin genel hâli."""
+        return None
+
+    def answer_hint(self) -> str:
+        """Cevap dili ipucuna eklenecek biçim notu (ör. korunacak bir işaret)."""
+        return ""
+
+    def rewrite_hint(self) -> str:
+        """Cevap başka dilde yeniden yazdırılırken korunacak biçim."""
+        return ""
+
     def verify(self, llm, context: str, answer: str, files: dict[str, bytes], tool_text: str = "") -> list:
         """İddia doğrulayıcı (opsiyonel). Etiketli iddia listesi döner. tool_text: bu turdaki araç çıktıları."""
         return []

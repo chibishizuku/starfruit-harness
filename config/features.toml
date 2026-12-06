@@ -1,5 +1,9 @@
 # Altyapısı hazır, varsayılan KAPALI özellikler. Hedef sunucuda / Mac Studio'da açılır.
-# Her biri bağımsız; açmadan önce yorumlarındaki önkoşula bak. `asistan features` hepsinin durumunu gösterir.
+# Her biri bağımsız; açmadan önce yorumlarındaki önkoşula bak. `starfruit features` hepsinin durumunu gösterir.
+#
+# Bu dosya yayınlanan varsayılanlar: hepsi kapalı. Makineye özel açma/ayar git'e girmeyen
+# `config/features.local.toml`'a yazılır; aynı anahtarlar orada bu dosyanın üstüne yazılır (tablo tablo birleşir),
+# ör. `[t2]` altına `enabled = true`.
 
 # ---------------------------------------------------------------- öğrenme (notlar: Seviye 2-3, Fine-tune)
 [learning]
@@ -35,25 +39,25 @@ max_category_regression = 1    # tek bir kategoride (asm, trap, ...) izin verile
 
 # ---------------------------------------------------------------- stateful oturum (KV snapshot)
 [kv_snapshot]
-enabled = false                # `asistan chat` oturumu kapanınca slot KV'si diske, devamında geri yüklenir
+enabled = false                # `starfruit chat` oturumu kapanınca slot KV'si diske, devamında geri yüklenir
 # Snapshot modele bağlı: sunucudaki model değiştiyse snapshot atılır, oturum metinden yeniden kurulur.
-# `asistan mem forget` bütün snapshot'ları siler (unutulan bilgi KV'den geri gelmesin).
+# `starfruit mem forget` bütün snapshot'ları siler (unutulan bilgi KV'den geri gelmesin).
 
 # ---------------------------------------------------------------- yetki seviyeleri
 [t2]                           # ağlı shell (modelin kendi home'u + internet)
 enabled = false
-lan_isolated = false           # ÖNKOŞUL: makine kendi VLAN'ında / VM'de, ev ağına (Nyx, router) erişemiyor.
-                               # true yapmadan t2 açılmaz: ağ izolasyonunu harness değil ağ/VM sağlar.
+# İzolasyon beyan değil, kod: pasta (passt) ile ayrı ağ namespace'i; ev ağı / router / host servisleri görünmez
+# (core/sandbox.py, tests/test_tiers.py). pasta yoksa T2 sunulmaz; host ağına asla geri düşmez.
 modes = ["companion"]          # lock-in'de örnekten gelen talimatla dışarı bağlantı riski: varsayılan kapalı
 
 [t3]                           # host shell: her komut SENİN onayınla (sadece etkileşimli oturumda)
 enabled = false
-snapshot_command = ""          # onaylanan her komuttan önce çalışır (ör. "sudo btrfs subvolume snapshot ...")
+snapshot_command = ""          # onaylanan her komuttan önce çalışır (ör. "snapper -c home create ...");
                                # başarısız olursa komut çalışmaz
 allow_no_snapshot = false      # snapshot_command boşken T3 HİÇ sunulmaz; snapshot'sız çalışmak için bunu açıkça true yap
 
 # ---------------------------------------------------------------- arayüzler
-[web_api]                      # `asistan web`: basit HTTP API + sayfa, token'lı
+[web_api]                      # `starfruit web`: basit HTTP API + sayfa, token'lı
 enabled = false
 host = "127.0.0.1"             # WireGuard arayüzünün IP'si yapılırsa uzaktan erişilir (WireGuard ayrı kurulur)
 port = 8765

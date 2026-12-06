@@ -6,7 +6,7 @@ Notlardaki genel mimarinin şu an çalışan dilimi. Kararlar: `KARARLAR.md`. No
 
 ```mermaid
 flowchart TD
-  U[CLI: asistan ask / ask -c / scan\ntools/ask-clip.sh] --> A[core/agent.py: araç döngüsü]
+  U[CLI: starfruit ask / ask -c / scan\ntools/ask-clip.sh] --> A[core/agent.py: araç döngüsü]
   CFG[config.py: modlar, persona\nconfig/profiles.toml: telafiler] --> A
   A <--> S[llama-server: OpenAI uyumlu API\nQwen3.5-9B Q4_K_M, prefix cache, KV q8]
   A --> CT[çekirdek araçlar\nrun_python T0, web_search, web_fetch]
@@ -25,14 +25,14 @@ flowchart TD
 - **Paket (`orchestrator/asistan/packs/<ad>/`)** bir alanın her şeyi: araçlar, kurallar, ön analiz, sert
   kontroller, iddia doğrulayıcı. Yeni alan = yeni klasör + `core/pack.py:load`'a bir satır; çekirdeğe dokunulmaz.
 - **Mod** nasıl çalıştığını belirler (temperature, doğrulama), **paket** neyle çalıştığını. İkisi bağımsız:
-  `asistan ask -c --pack re` companion modunda RE paketiyle çalışır.
+  `starfruit ask -c --pack re` companion modunda RE paketiyle çalışır.
 
 ## Dosyalar
 
 ```
 config/profiles.toml          telafi anahtarları (small / large), her birinin hangi hatadan doğduğu
 orchestrator/asistan/
-  cli.py                      asistan ask / scan / fb
+  cli.py                      starfruit ask / scan / fb
   config.py                   modlar (lockin, companion), persona, sampling, profil yükleyici
   core/
     agent.py                  Agent: mesaj kurma, araç döngüsü, paket kontrollerini çalıştırma
@@ -40,7 +40,9 @@ orchestrator/asistan/
     tools.py                  Tool, ToolContext, run_python, web_search, web_fetch (+ örnek adresi engeli), shell
     llm.py                    llama-server istemcisi (/v1/chat/completions)
     memory.py                 bellek v0: not / ham kayıt, kapsam, getirme, unut
-    sandbox.py                T0: bwrap + cgroup, ağsız, her çalıştırmada boş /work; run_shell: modelin kalıcı home'u
+    sandbox.py                T0: bwrap + cgroup + seccomp, ağsız, her çalıştırmada boş /work; run_shell: modelin kalıcı home'u
+    seccomp.py                sandbox'ın seccomp ret listesi (libseccomp, ctypes)
+    framing.py                veri içindeki harness etiketlerini etkisizleştirme (`</untrusted>`, `<harness_check>` ...)
     web.py                    SearXNG araması, sayfa getirme (sadece GET, yerel ağ reddi)
   packs/re/
     __init__.py               REPack: kurallar, context, checks, verify
@@ -53,7 +55,7 @@ orchestrator/asistan/
     dotnet_triage.py          .NET metadata (dnfile; sandbox içinde)
     box.py                    paketin sandbox çağrısı (yardımcı modüllerle)
     pe_triage.py re_helpers.py emu_template.py speakeasy_template.py   sandbox İÇİNDE çalışan kod
-eval/                         generate.py, run.py, auto.jsonl (dev), heldout.jsonl, manual.jsonl
+eval/                         generate.py, run.py, opencode_run.py, auto.jsonl (dev), heldout.jsonl, hard.jsonl, manual.jsonl
 tests/                        modelsiz testler (sahte LLM; sandbox, refpack ve SQLite gerçek)
 tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
 ```
@@ -64,11 +66,11 @@ tools/                        serve.sh, gpuwatch.py, searx.sh, ask-clip.sh
 |---|---|---|
 | run_python | çekirdek, T0 | hesap, sandbox'ta hazır RE kütüphaneleri |
 | web_search, web_fetch | çekirdek, salt okunur | SearXNG; örnekte geçen adreslere gidilmez |
-| shell | çekirdek, kalıcı ama ağsız | modelin kendi home'u `state/agent-home` -> `/home/asistan`; host görünmez |
+| shell | çekirdek, kalıcı ama ağsız | modelin kendi home'u `state/agent-home` -> `/home/starfruit`; host görünmez |
 | ref_search | RE, T1 | refpack |
 | emulate_x86, emulate_windows | RE, T0 | Unicorn (girdi takibiyle), speakeasy |
 | capa_scan, floss_scan | RE, T0 | yetenek tespiti, gizlenmiş string'ler (önbellekli) |
-| ghidra | RE, T0 | fonksiyon listesi, decompile (analiz önbellekli; `asistan scan` önceden yapar) |
+| ghidra | RE, T0 | fonksiyon listesi, decompile (analiz önbellekli; `starfruit scan` önceden yapar) |
 | radare2 | RE, T0 | hızlı disasm, xref, string/section/import sorguları |
 | dotnet_inspect | RE, T0 | .NET: referanslar, P/Invoke, tipler/metotlar, #US string'ler, kaynaklar |
 | run_pseudocode | RE, T0 | yapıştırılan C / Hex-Rays pseudocode'u AYNEN gcc ile derler (`defs.h`); model sadece girdileri ve yazdırmayı ekler |
@@ -136,10 +138,10 @@ Temperature persona değil: yüksek temperature olası olmayan devamları da se�
      YANLIŞ, KAYNAKLA ÇELİŞİYOR); modelin yazdığı kontrol kodu ya da yargıç model `?` ile (DOĞRULANDI?, YANLIŞ?,
      KAYNAKLA ÇELİŞİYOR?). Baseline'da doğru cevaplardaki alarmların çoğu modelin hatalı kontrol kodundandı.
 6. **Kayıt.** `state/trajectories/` (mod, paketler, profil dahil). `sanitized: false`. Eğitim verisi öncesi
-   `asistan sanitize` -> `state/trajectories-clean/` (`core/sanitize.py`): URL, domain (bilinen uzantılarla),
+   `starfruit sanitize` -> `state/trajectories-clean/` (`core/sanitize.py`): URL, domain (bilinen uzantılarla),
    IP, e-posta, hash, Windows/UNC yolu, registry, kullanıcının kendi yolları yer tutucuyla değişir; dosya
    hash'leri atılır; asm ve akıl yürütme kalır. Sadece scope=re; kişisel kapsamlar hiç işlenmez (kiralık GPU'ya
-   gitmez). Kodlanmış IOC'leri tanımaz: ihracat öncesi gözden geçirme şart. `mem forget` temiz kopyayı da siler. `asistan fb <id> good|bad "not"` açık geri bildirim.
+   gitmez). Kodlanmış IOC'leri tanımaz: ihracat öncesi gözden geçirme şart. `mem forget` temiz kopyayı da siler. `starfruit fb <id> good|bad "not"` açık geri bildirim.
 
 ## Skill kütüphanesi (`core/skills.py`)
 
@@ -148,7 +150,7 @@ prefix cache bozulmaz); içerik `skill` aracıyla gerektiğinde gelir. Yetenek e
 kontroller belirler.
 
 - Paketle gelen: `packs/re/skills/` (unknown-pe-triage, api-hash-resolution, decode-routine). Olgu değil prosedür.
-- Onaylı: `state/skills/`. Modelin taslakları kendi home'unda `skills-draft/`; `asistan skill approve AD` içeriği
+- Onaylı: `state/skills/`. Modelin taslakları kendi home'unda `skills-draft/`; `starfruit skill approve AD` içeriği
   gösterip onay ister. Onaysız taslak yüklenmez (örnekten gelen injection kalıcı talimat olamaz).
 - Notlardaki "araç öğrenme: dene (shell) -> beceri notu yaz (taslak) -> doğrula -> kütüphaneye ekle (onay)".
 
@@ -188,8 +190,8 @@ modelde eval'le seçilir (çalışma bütçesi efektif context'in %40-60'ı; RE 
   bulunamadıysa harness "eşleşen not yok, hatırlamadığını söyle" bloğu ekler; böyle sorular yeni not da yazmaz.
   PoC'de 9B, hiç not getirilmemişken "geçen seferki analizlerin özeti" diye bir oturum uydurmuştu; bir de
   hiç yaşanmamış bir konuşma hakkındaki soru sahte bir "TLS callback'ler" notu üretmişti.
-- **Unut:** `asistan mem forget ID` kaydı, FTS indeksini ve kaynak trajectory + geri bildirim satırlarını siler.
-- **Birleştirme** (`Memory.consolidate`, `asistan mem consolidate`; otonomi günde bir kez boştayken yapar,
+- **Unut:** `starfruit mem forget ID` kaydı, FTS indeksini ve kaynak trajectory + geri bildirim satırlarını siler.
+- **Birleştirme** (`Memory.consolidate`, `starfruit mem consolidate`; otonomi günde bir kez boştayken yapar,
   sessiz saatte değil): 3 günden eski ham kayıt gün gün özetlenir ("detayı unut, ana fikri hatırla"), ham silinir
   (model yoksa bekler; 2x süre dolunca özetsiz silinir); aynı kapsamda benzer notlar birleşir (yeni kalır, önem
   büyüğü); 60 gün getirilmeyen notun önemi 60 günde bir 1 düşer; kapsam başına 2000 not sınırı.
@@ -201,9 +203,9 @@ modelde eval'le seçilir (çalışma bütçesi efektif context'in %40-60'ı; RE 
 Notlar: "kendiliğinden davranış = harness'ın modeli zamanlayıcıyla çağırması"; "yumuşak karar modelde, sert sınır
 kodda". Varsayılan KAPALI. Ayarlar `config/autonomy.toml`, durum `state/autonomy/`.
 
-Her `asistan life tick`:
+Her `starfruit life tick`:
 1. **Sert sınırlar (kod, model aşamaz; biri tutarsa model hiç çağrılmaz):** kapalı mı; susturuldu mu
-   (`asistan sus 3h`); uyanma zamanı geldi mi; sessiz saat (23:00-09:00); kullanıcı son 15 dakikada `ask`
+   (`starfruit sus 3h`); uyanma zamanı geldi mi; sessiz saat (23:00-09:00); kullanıcı son 15 dakikada `ask`
    kullandı mı (sen yazarken arka plan durur); model sunucusu açık mı (otonomi sunucuyu AÇMAZ); GPU watchdog
    "ok" mi.
 2. **Yumuşak karar (model, JSON şema):** uyku / hayal / araştırma / mesaj + sonraki uyanma önerisi + yeni merak.
@@ -213,14 +215,14 @@ Her `asistan life tick`:
    düşer); son düşüncelere çok benzeyen düşünce atılır ve uyanma ertelenir (tekdüzelik); araştırma sonucu
    günlüğe + belleğe `untrusted` girer (L3'e yükselmez).
 
-Yetki: T1 (web salt okunur, bellek okuma) + ağsız shell/sandbox. Çıktılar: `asistan journal` (günlük),
-`asistan journal --inbox` (gelen mesajlar), masaüstü bildirimi (`notify-send`).
+Yetki: T1 (web salt okunur, bellek okuma) + ağsız shell/sandbox. Çıktılar: `starfruit journal` (günlük),
+`starfruit journal --inbox` (gelen mesajlar), masaüstü bildirimi (`notify-send`).
 
 Çalıştırma (zamanlayıcı; açmak senin kararın):
 ```sh
-asistan life on
-systemd-run --user --unit=llm-life --on-calendar='*:0/5' -E ASISTAN_SEARX=http://127.0.0.1:8888 \
-  /data/llm/repo/.venv/bin/asistan life tick
+starfruit life on
+systemd-run --user --unit=llm-life --on-calendar='*:0/5' -E STARFRUIT_SEARX=http://127.0.0.1:8888 \
+  /data/llm/repo/.venv/bin/starfruit life tick
 ```
 
 Persona: `config/persona.md` (Yuzuru yazar; git'e girmez, şablon `config/persona.example.md`; HTML yorumları modele gitmez; boşsa persona yok). İki modda aynı.
@@ -228,20 +230,23 @@ Persona: `config/persona.md` (Yuzuru yazar; git'e girmez, şablon `config/person
 Yok (nihai): sleep-time compute (gece bellek birleştirme, olası soruları önceden düşünme), uyanma kararının
 olaylara bağlanması (ör. yeni RSS girdisi), KV snapshot'tan uyanma, bildirime cevap verme.
 
-## Altyapısı hazır, varsayılan kapalı özellikler (`config/features.toml`, `asistan features`)
+## Altyapısı hazır, varsayılan kapalı özellikler (`config/features.toml`, `starfruit features`)
 
-Hedef sunucuda / Mac'te anahtarla açılır. Hepsi modelsiz testlerle sınandı; gerçek ortamda ilk açılışta
+Hedef sunucuda / Mac'te anahtarla açılır. `features.toml` yayınlanan varsayılanlar (hepsi kapalı); makineye özel
+açma `config/features.local.toml`'da (git dışı, üstüne yazılır).
+Komut adı `starfruit` (paket klasörü `asistan`), ortam değişkenleri `STARFRUIT_*` (eski `ASISTAN_*`
+de okunur). Hepsi modelsiz testlerle sınandı; gerçek ortamda ilk açılışta
 kontrol edilmeli.
 
 | özellik | ne | önkoşul / sınır |
 |---|---|---|
 | `learning` | Seviye 2 düzeltme çiftleri (`fb --fix`), STaR (`learn star`), SFT/DPO dışa aktarım, LoRA eğitimi (`learn train`: TRL ya da MLX), GGUF'a çevirme, held-out kapısı, `activate` / `rollback`; `serve.sh` etkin adapter'ı `--lora` ile yükler | `base_model` = GGUF'un HF karşılığı. **Eğitim adımı Nyx'te hiç çalıştırılmadı** (`--dry-run` doğrular). Kiralık GPU'da kişisel veri hiçbir ayarla girmez. Her eğitim tüm veriyle sıfırdan |
-| `kv_snapshot` | `asistan chat` oturumu kapanınca slot KV'si diske, `--resume` ile geri | model değiştiyse atılır; `mem forget` hepsini siler. Hibrit modelde (Qwen3.5) slot kaydının davranışı denenmedi |
-| `t2` | `shell_net`: modelin home'u + internet | `lan_isolated = true` (VLAN/VM: ev ağına erişim yok), izinli mod (companion), kullanıcının başlattığı oturum |
+| `kv_snapshot` | `starfruit chat` oturumu kapanınca slot KV'si diske, `--resume` ile geri | model değiştiyse atılır; `mem forget` hepsini siler. Hibrit modelde (Qwen3.5) slot kaydının davranışı denenmedi |
+| `t2` | `shell_net`: modelin home'u + internet | pasta ile ayrı ağ namespace'i (ev ağı/host görünmez; pasta yoksa sunulmaz), izinli mod (companion), kullanıcının başlattığı oturum |
 | `t3` | `host_shell`: gerçek sistem, her komut terminalden onaylı | onaysız çalışmaz; `snapshot_command` yoksa T3 hiç sunulmaz (snapshot'sız için açıkça `allow_no_snapshot = true`), başarısızsa komut çalışmaz; onay ekranında kontrol karakterleri görünür (`cli.visible`); `state/t3-log.jsonl`; otonomi / web / eval'de yok |
-| `web_api` | `asistan web`: sayfa + `POST /api/ask` (token) | varsayılan 127.0.0.1; uzaktan = WireGuard IP'si (TLS yok, şifreleme WireGuard'da); T3 yok |
+| `web_api` | `starfruit web`: sayfa + `POST /api/ask` (token) | varsayılan 127.0.0.1; uzaktan = WireGuard IP'si (TLS yok, şifreleme WireGuard'da); T3 yok |
 
-Süren konuşma `asistan chat` anahtarsız çalışır (oturum metni kaydedilir, `--resume ID|last`).
+Süren konuşma `starfruit chat` anahtarsız çalışır (oturum metni kaydedilir, `--resume ID|last`).
 Discord ses kurulmadı: persona'ya ve ses hattına bağlı; içi boş iskelet yanıltıcı olurdu.
 
 ## Telafiler (compensations)
@@ -255,8 +260,10 @@ refpack, örnek adresi engeli. Büyük modeller de kafadan hex'te yanılır; bun
 
 ## Eval
 
-- `auto.jsonl` = **dev** (73 soru, 9B'yi ayarlarken kullanıldı), `heldout.jsonl` = **held-out** (43 soru, farklı
-  tohum, yeni tuzaklar; hiç bakılmadı), `manual.jsonl` = kavramsal (10 soru).
+- `auto.jsonl` = **dev** (67 yayınlanan + yerel sorular, 9B'yi ayarlarken kullanıldı), `heldout.jsonl` = **held-out**
+  (43 soru, farklı tohum, yeni tuzaklar; hiç bakılmadı), `hard.jsonl` = ön analizin cevabı vermediği sorular (14: call,
+  open, lie), `manual.jsonl` = kavramsal.
+- `opencode_run.py`: aynı soruları aynı notlayıcıyla OpenCode'a sorar (harness farkı; OpenCode bwrap içinde).
 - Biçim isteği (`Sonuç: <değer>` satırı) eval'in kendisinde, soru metnine `run.py` ekliyor. Grader harness'ın
   `final_line_rule` telafisine bağlı değil.
 - `companion.jsonl` (12): dil, terim korunması, dürüstlük, itiraz, web + kaynak. `--repeat N` gürültüyü ve
@@ -280,7 +287,11 @@ modelde, sert sınır kodda".
   girdili kodda emülatörle deterministik yakalanamıyor; kontrol kodunu yine aynı model yazar.
 - **Hibrit model (Qwen3.5) + prefix cache.** Çalışıyor, ama recurrent durum yüzünden ortadan kısmi geri kullanım
   saf transformer kadar esnek değil.
-- **Seccomp yok.** Sandbox model kodu için, malware için değil.
+- **Seccomp ret listesi, allowlist değil** (2026-12-06): iç içe namespace, mount, ptrace, bpf, io_uring, keyring, kernel
+  modülü EPERM. Sandbox model kodu için, malware için değil.
+- **Veri / talimat ayrımı metinde:** veri içindeki harness etiketleri etkisizleştirilir (`core/framing.py`), ama model
+  yine de veri içindeki düz metin talimatlara uyabilir; bunu prompt kuralları ve sert sınırlar (T2/T3 yok, örnek adresi
+  engeli) karşılıyor, kod tam çözemez.
 - **Web:** genel olmayan adresler (`is_global`, CGNAT dahil) reddedilir; ad bir kez çözülüp o IP'ye bağlanılır (DNS
   rebinding kapandı, 2026-12-06). Örnek adresi engeli, örnekte geçen adı ve onun alt alan adlarını kapatır; örnekte
   geçmeyen başka bir alan adını engellemez. Sorgular arama motorlarına senin IP'nden gider.

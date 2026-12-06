@@ -1,6 +1,6 @@
 """Öğrenme verisi (notlar: Seviye 2 "geri bildirimi kaydet", Seviye 3 STaR). Model değişse de taşınan asıl varlık bu.
 
-  feedback.jsonl         `asistan fb ID bad --fix "doğru cevap"`: (kötü, düzeltilmiş) çifti  -> DPO
+  feedback.jsonl         `starfruit fb ID bad --fix "doğru cevap"`: (kötü, düzeltilmiş) çifti  -> DPO
   star/*.jsonl           doğrulayıcının geçirdiği kendi denemeleri (learning/star.py)          -> SFT
   trajectories-clean/    sanitize edilmiş trajectory'ler; `fb ID good` işaretlileri             -> SFT
 
@@ -16,6 +16,7 @@ Kurallar (kodda):
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .. import config
@@ -63,6 +64,27 @@ def record_feedback(tid: str, verdict: str, note: str = "", fix: str = "") -> di
     return rec
 
 
+_PERSONAL_BLOCKS = re.compile(r"<(about_user|self)\b[^>]*>.*?</\1>\s*", re.S)
+
+
+def strip_personal(messages: list[dict]) -> list[dict]:
+    """System prompt'taki kişisel kısımlar eğitim verisine girmez (kişisel veri izni yoksa): persona (git dışı,
+    Yuzuru'nun karakteri) ve Yuzuru hakkındaki / karakterin kendi tercihleri blokları. 2026-12-06: ilk STaR
+    koşusunda persona'nın tamamı her örneğin system mesajındaydı; kiralık GPU'ya gidecekti."""
+    if personal_allowed():
+        return messages
+    out = []
+    for m in messages:
+        if m.get("role") == "system":
+            text = m.get("content") or ""
+            if config.PERSONA:
+                text = text.replace(config.PERSONA, "")
+            text = _PERSONAL_BLOCKS.sub("", text).strip()
+            m = {**m, "content": text}
+        out.append(m)
+    return out
+
+
 def _prompt_of(messages: list[dict]) -> list[dict]:
     """Son kullanıcı mesajına kadar (dahil): DPO prompt'u."""
     last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
@@ -75,19 +97,19 @@ def build_sft(out: Path) -> dict:
     rows = []
     for f in sorted((state() / "star").glob("*.jsonl")) if (state() / "star").exists() else []:
         for r in _jsonl(f):
-            rows.append({"messages": r["messages"]})
+            rows.append({"messages": strip_personal(r["messages"])})
             rep["star"] += 1
     good = {r["id"] for r in _jsonl(state() / "feedback.jsonl") if r["verdict"] == "good"}
     clean = trajectories(clean=True)
     for tid in good:
         t = clean.get(tid)
         if t is None:
-            rep["skipped_unsanitized"] += 1  # `asistan sanitize` henüz çalışmadı ya da kişisel kapsam
+            rep["skipped_unsanitized"] += 1  # `starfruit sanitize` henüz çalışmadı ya da kişisel kapsam
             continue
         if t.get("scope") in PERSONAL and not personal_allowed():
             rep["skipped_personal"] += 1
             continue
-        rows.append({"messages": t["messages"]})
+        rows.append({"messages": strip_personal(t["messages"])})
         rep["good"] += 1
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
@@ -112,7 +134,7 @@ def build_dpo(out: Path) -> dict:
             continue
         clean = sanitize_record({"id": t["id"], "messages": _prompt_of(t["messages"]),
                                  "chosen": r["pair"]["chosen"], "rejected": r["pair"]["rejected"]})
-        rows.append({"prompt": clean["messages"],
+        rows.append({"prompt": strip_personal(clean["messages"]),
                      "chosen": [{"role": "assistant", "content": clean["chosen"]}],
                      "rejected": [{"role": "assistant", "content": clean["rejected"]}]})
         rep["pairs"] += 1

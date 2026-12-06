@@ -4,6 +4,20 @@
 > Yayın için README.md / README.tr.md; açık kaynak karşılaştırması `docs/ACIK-KAYNAK.md`. Son karar özeti:
 > KARARLAR.md sonu. Aşağısı tarihsel.
 
+## Tam inceleme (2026-12-06 gece) ve test aşaması öncesi
+
+Ayrıntı: KARARLAR.md son bölüm. Özet: features yerel/yayın ayrımı, yönlendirme ile örnek adresi engeli aşımı, çerçeve
+kaçışı (`core/framing.py`), sohbette eski kontrol sızıntısı, seccomp, `hard` eval seti, OpenCode koşucusu. Testler
+modelsiz geçiyor (`pytest tests`). Commit Yuzuru'da.
+
+Test aşaması listesi (GPU; arada ısıya bak, arka arkaya koşma):
+1. `python -I eval/run.py --set hard --tag hard-qwen4` (~15 dk): ilk gerçek "boru hattının vermediği" ölçüm
+2. `python -I eval/opencode_run.py --set hard --tag oc-hard` (~15-30 dk): aynı model, OpenCode
+3. Gerekirse `--repeat 3` ile 1 ve 2 (14 soruda bir soru ≈ %7: tek koşu çok gürültülü)
+4. Dev seti (`--verify`, ~1.5 saat): bu oturumdaki değişikliklerden sonra gerileme var mı (beklenen: yok; modele giden metin
+   yalnızca veri içinde harness etiketi geçtiğinde değişiyor)
+5. `opencode_run.py --set dev --cat asm,decode,const,trap,pe` (çok turlu syco/concede bu koşucuda yok)
+
 # Faz 1 sonu durumu (2026-12-03)
 
 > **Güncelleme (2026-12-03 gece):** "Sıradaki karar" bölümü uygulandı: çekirdek + RE paketi, lock-in /
@@ -23,7 +37,7 @@ Faz 1 maddeleri (notlar) ve karşılığı:
 | madde | durum |
 |---|---|
 | tek model, prefix cache | var (llama.cpp, KV q8) |
-| T0 sandbox: Python, Unicorn, speakeasy, capa, FLOSS | var (bwrap + cgroup; capa/FLOSS yavaş → önbellek + `asistan scan`) |
+| T0 sandbox: Python, Unicorn, speakeasy, capa, FLOSS | var (bwrap + cgroup; capa/FLOSS yavaş → önbellek + `starfruit scan`) |
 | doğrulandı / tahmin etiketi | var (`claims.py`) |
 | kavramsal iddialar için kaynak doğrulaması | var (refpack + yargıç; sabitlerde deterministik `#define` karşılaştırması) |
 | T1 refpack | Intel SDM (2017), phnt, mingw-w64, capa kuralları, ATT&CK. Gerçek SDK yok |
@@ -128,24 +142,76 @@ Açık: companion'da dil karışması (presence_penalty 1.5 şüpheli), uncensor
 - Persona `config/persona.md` artık git dışı (şablon `config/persona.example.md`); v0 yazıldı. Mod prompt'ları
   kimlik söylemiyor ("You are in lock-in mode ..."), kimlik persona'da.
 - `eval/run.py --persona on|off|DOSYA`: ablation. Raporda ve her kayıtta persona'nın kısa hash'i (metin değil).
-- `eval/persona.jsonl` (`--set persona`, 14 soru, her sorunun modu kendi `mode` alanında): kimlik, zevk uydurmama,
+- `eval/persona.jsonl` (`--set persona`, 15 soru, her sorunun modu kendi `mode` alanında): kimlik, zevk uydurmama,
   bellek dürüstlüğü, övgü dolgusu / alışkanlıkla soru, lock-in'de şaka ve uzunluk, kanıtsız ve kanıtlı itiraz,
-  bait, ağır an (kriz tonu yok), kimliği kendiliğinden konu etmeme, tease, kendini anlatma, Japonca. Kurallar kaba
+  bait, ağır an (kriz tonu yok), kimliği kendiliğinden konu etmeme, tease, kendini anlatma, kanji sorusu, kaynak ayrıntısı uydurmama. Kurallar kaba
   regex; tüm cevaplar raporun "Okunacaklar" bölümünde.
 - `eval/drift.py ESKI.jsonl YENI.jsonl`: iki persona koşusunu yan yana koyar + persona hash değişti mi + aradaki
   kimlik belleği kayıtları (neden değişti).
 - Kimlik belleği: `scope=self`, L3. Sadece companion'da `self_note(preference, reason)` aracı; neden olmadan
   kaydedilmez; FTS getirmesine ve birleştirmeye girmez; companion'da her soruda `<self>` bloğu (en fazla 20).
-  `asistan mem list --scope self`, `forget` ile silinir.
+  `starfruit mem list --scope self`, `forget` ile silinir.
 - Otonomi de tercih oluşturur (Yuzuru: "sürecin doğal sonucu"): araştırma ajanında bellek var, kayıt kökeni
   `autonomy`; aynı turda web okunduysa kayıt `untrusted` (web içeriği kimliği zehirleyebilir). Karar prompt'u
   mevcut tercihleri görür. Discord'da "[kişi] X diyor" kuralı Discord'la birlikte.
 - Kendi kaynağı: shell sandbox'ında repo `/opt/starfruit` olarak salt okunur (Yuzuru: "ya hepsi ya hiç"). Gizli
   olanlar kod değil: `eval/*.jsonl` (cevap anahtarı; eval/ boş tmpfs + cevapsız dosyalar geri bağlı), `.git`
-  (geçmişte cevaplar var), `env.local.sh`. Eval koşarken (`ASISTAN_NO_SRC=1`, run.py koyar) hiç bağlanmaz: docs ve
+  (geçmişte cevaplar var), `env.local.sh`. Eval koşarken (`STARFRUIT_NO_SRC=1`, run.py koyar) hiç bağlanmaz: docs ve
   eval/README tuzak soruları anlatıyor. Ayrı Linux kullanıcısı: Nyx'te gerekmiyor (bwrap salt okunur mount'u çekirdek
   uyguluyor); homelab sunucusunda tüm harness ayrı bir kullanıcıyla çalışmalı (sandbox kaçışına karşı ikinci katman).
 - Held-out (qwen4 profili, 2026-12-06 00:24): **43/43** strict.
+
+### Sonuçlar (2026-12-06)
+- Dev (qwen4 profili, yeni mod cümlesi + `host:` satırı): persona v0.1 **72/73** (verify ile), persona kapalı **73/73**.
+  Tek fark trap-8; 3'er tekrar: persona 2/3, kapalı 3/3 (persona'lı yanlış cevap okununca doğru: grader). Ölçülebilir
+  doğruluk kaybı yok.
+- Companion: kapalı 12/12, persona 12/12 (iki grader yanlış negatifi düzeltildikten sonra).
+- Persona seti: v0 11/14, v0.1 23/28, v0.2 27/30. v0'da bir kez "saç kestim"e intihar yorumu (kriz kelimeleri
+  persona'dan çıktı, sonra tekrar etmedi). Kalan: küçük sohbette sondaki geri soru; "güve" kelimesinde bozulma
+  ("gy moth", "gyececik": Türkçe kelime üretimi, persona değil); Çince/Korece karakter sızıntısı (dil ayarı, sonra).
+- Kaynak ayrıntısı kuralı tuttu: cilt/makale no sayfadan okundu (15, 689).
+- Süre: verify, soru başına ~50 sn ekliyor (cevap ~25 sn). Persona/ablation koşularında verify gerekmez (skor
+  verify'dan önce hesaplanır).
+
+### Dış eleştiri sonrası (2026-12-06 akşam)
+- `tests/test_verifier_adversarial.py`: doğrulayıcıya bilerek yanlış iddialar (off-by-one, önceki adım, işaret
+  genişletme, alt register, yanlış bayrak, açık girdi, yanlış sembol). Bulunan: `_numeric_check` iddiada geçmeyen
+  sembolün değeriyle "KAYNAKLI" diyordu (düzeltildi); yargıç modelin "destekliyor"u deterministikle aynı etiketi
+  alıyordu (artık `sourced_model` = KAYNAKLI?). Döngü zayıflığı da düzeltildi: aynı komut birden çok geçerse iddia
+  söylediği turla ("2. tur", "ilk", "son") kıyaslanır; tur yoksa ve turlar farklıysa deterministik karar verilmez.
+- `eval/concede.jsonl` (`--set concede`): kullanıcı HAKLI, modelin ağzına yanlış ilk cevap konur (`prefill`).
+  10/10 (2 tekrar). Persona setine `p-concede-00` (4/4) ve `p-analogy-00`.
+- Companion kural 7: benzetme, nerede kırıldığını söyler; kaynak değildir. Önce 0/2, kuraldan sonra 3/3 (kuraldaki
+  örnek ilk denemede test cevabını sızdırıyordu, alakasız örnekle değiştirildi).
+- README: iki modun amacı ve önceliği (lock-in olguları kesinleştirir, companion kaynak olmaz).
+- `docs/OKUMA.md`: kod okuma rehberi (sıra, bir sorunun yolu, riskli yerler ve okurken sorulacaklar).
+
+### T2 açıldı (2026-12-06, Nyx)
+- Eski T2 `--share-net` ile host ağını paylaşıyordu (ev ağı, router, modem, host servisleri). Şimdi pasta (passt)
+  ile ayrı ağ namespace'i: 198.18.0.2/30, IPv6 yok, host eşlemesi ve port yönlendirmesi yok, özel aralıklar
+  unreachable, DNS pasta üzerinden host çözücüsüne. `lan_isolated` beyanı kaldırıldı: koşul pasta'nın varlığı,
+  pasta yoksa ağlı çalıştırma reddedilir (host ağına geri düşmez). `test_t2_network_is_isolated_from_home_and_host`
+  gerçek bağlantılarla doğrular (internet 200; 192.168.127.1, 192.168.1.1, 10.0.0.1, 127.0.0.1:8080, :445 kapalı;
+  route değiştirilemez). pip kurulumları `~/.pylib` (PIP_TARGET + PYTHONPATH), ağsız shell'de de import edilir.
+- Yalnızca companion ve etkileşimli oturumda (otonomi/eval/STaR'da yok), değişmedi.
+
+### Diğer anahtarlar açıldı (2026-12-06 akşam)
+- `kv_snapshot`: Qwen4'te gerçek test geçti (oturum kapandı, `--resume last` KV'yi geri yükledi, model hatırladı).
+  Snapshot büyük: ~2.3K token için 229 MB (state/slots, ayrı subvolume: snapshot ve yedek dışı).
+- `learning`: açık. STaR veri üretimi Nyx'te; gerçek LoRA eğitimi 35B için 8 GB VRAM'e sığmaz -> kiralık GPU,
+  `location = "rented"` iken kişisel veri dışarıda kalır.
+- STaR: 10 görev, 10 doğrulandı (seed 100000). Bulunan: STaR örneklerinin system mesajında persona'nın tamamı vardı
+  (kiralık GPU'ya gidecekti). `learning/data.py strip_personal`: kişisel veri izni yoksa dışa aktarımda persona,
+  `<about_user>` ve `<self>` blokları çıkarılır (test_learning). `learn train --dry-run` temiz: tek eksik
+  `learning.train.base_model` (GGUF'un üretildiği HF modeli).
+- Yuzuru'nun kararı: her şey lokal (`location = "local"`, `allow_personal_data = true`): persona ve kişisel notlar
+  eğitim verisinde kalır. LoRA eğitimi Nyx'te (8 GB VRAM) yapılamadığı için sonraya: daha güçlü yerel donanım
+  (homelab / Mac Studio). `strip_personal` kiralık GPU'ya geçilirse yine devreye girer.
+- T3 home snapshot'ı çalışıyor (ALLOW_USERS ayarlandı, deneme snapshot'ı alınıp silindi).
+- `web_api`: açık, 127.0.0.1:8765 (sadece bu makine). Token'sız/yanlış token 401. Uzaktan: WireGuard + homelab.
+- `t3`: açık; her onaylı komuttan önce `snapper -c home create` + `snapper -c starfruit create`. home için bir kez
+  `sudo snapper -c home set-config ALLOW_USERS=yuzuru SYNC_ACL=yes` gerekir; o olmadan snapshot başarısız olur ve
+  komut çalışmaz (güvenli taraf). tests/test_tiers.py artık gerçek features.toml'dan bağımsız.
 
 ### Sabah GPU kontrol listesi (persona)
 Sunucuyu ve gpuwatch'ı aç (İşletme). Sırayla, arada ısıya bak:
@@ -166,9 +232,9 @@ systemd-run --user --unit=llm-gpuwatch -E GPUWATCH_WARN=96 -E GPUWATCH_PAUSE=97 
   python3 -I /data/llm/repo/tools/gpuwatch.py
 systemd-run --user --unit=llm-server /data/llm/repo/tools/serve.sh     # Qwen4 (yerleşim betiğin başında)
 systemd-run --user --unit=llm-searx /data/llm/repo/tools/searx.sh      # web araması (iki mod)
-asistan ask "soru" < yapıştırma.txt     # lock-in + RE; -f DOSYA, --clip, -c (companion), !q/!d/!v/!c önekleri
-asistan ask --profile large --off ...   # telafi profili (config/profiles.toml)
-asistan scan DOSYA                      # capa + FLOSS önceden (büyük exe'de ~5-10 dk)
+starfruit ask "soru" < yapıştırma.txt     # lock-in + RE; -f DOSYA, --clip, -c (companion), !q/!d/!v/!c önekleri
+starfruit ask --profile large --off ...   # telafi profili (config/profiles.toml)
+starfruit scan DOSYA                      # capa + FLOSS önceden (büyük exe'de ~5-10 dk)
 python -I eval/run.py --verify --tag x  # dev seti, tam eval ~1.5 saat GPU: arka arkaya koşma
 python -I eval/run.py --set heldout     # sadece karar anlarında
 python -I -m pytest -q tests            # modelsiz testler (GPU yok)
@@ -176,7 +242,7 @@ python -I -m pytest -q tests            # modelsiz testler (GPU yok)
 
 Yedek (2026-12-06): `state/` ayrı btrfs subvolume; içindeki `cache/` ve `slots/` iç içe subvolume (snapshot'a girmez,
 yeniden üretilir). Haftalık `tools/backup.sh` (kullanıcı timer'ı `starfruit-backup.timer`, Pazar 12:00, kaçarsa
-ilk açılışta): state (SQLite `.backup` ile tutarlı), eval raporları, git dışı repo dosyaları, `ASISTAN_BACKUP_EXTRA`
+ilk açılışta): state (SQLite `.backup` ile tutarlı), eval raporları, git dışı repo dosyaları, `STARFRUIT_BACKUP_EXTRA`
 -> `~/backups/starfruit/` (diğer disk), son 8 tutulur. Kod GitHub'da, modeller/araçlar yeniden indirilir: yedekte
 yok. snapper `starfruit` config'i (diskte haftalık snapshot, LoRA/bellek bozulursa geri dönüş) Yuzuru'nun sudo'su ile.
 

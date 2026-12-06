@@ -137,3 +137,26 @@ def test_gate_activate_rollback(st, monkeypatch):
     assert adapters.active() is None
     adapters.rollback()
     assert adapters.active() == "/x/good.gguf"
+
+
+def test_training_data_has_no_persona_or_personal_blocks(st, monkeypatch, tmp_path):
+    """2026-12-06: ilk STaR koşusunda persona'nın tamamı her örneğin system mesajındaydı. Kiralık GPU'da (ya da
+    kişisel veri izni yokken) çıkarılır; yerel + izinliyken (Yuzuru'nun seçimi) kalır."""
+    from asistan import config
+    from asistan.learning import data
+    feats(monkeypatch, location="rented", allow_personal_data=True)
+    monkeypatch.setattr(config, "PERSONA", "## Who\nYou are Mira, a secret persona text.")
+    system = (config.PERSONA + "\n\n<about_user note=\"x\">\n- Adı Yuzuru, gizli bilgi\n</about_user>\n\n"
+              "<self note=\"y\">\n- moth seviyorum\n</self>\n\nYou are in lock-in (focused work) mode.")
+    (data.state() / "star").mkdir(parents=True, exist_ok=True)
+    (data.state() / "star" / "t.jsonl").write_text(json.dumps({"id": "s1", "messages": [
+        {"role": "system", "content": system}, {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a"}]}) + "\n")
+    out = tmp_path / "sft.jsonl"
+    data.build_sft(out)
+    text = out.read_text()
+    assert "secret persona" not in text and "gizli bilgi" not in text and "moth" not in text
+    assert "lock-in (focused work) mode" in text
+    feats(monkeypatch, location="local", allow_personal_data=True)
+    data.build_sft(out)
+    assert "secret persona" in out.read_text()

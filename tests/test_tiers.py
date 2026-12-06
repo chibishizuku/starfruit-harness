@@ -20,8 +20,9 @@ from test_core import LARGE, FakeLLM  # noqa: E402
 
 def set_tiers(monkeypatch, t2=None, t3=None):
     f = copy.deepcopy(config.features())
-    f["t2"].update(t2 or {})
-    f["t3"].update(t3 or {})
+    # Testler gerçek features.toml'dan bağımsız (2026-12-06: T3 açılınca kurulu snapshot_command testleri bozdu).
+    f["t2"].update({"enabled": False, "modes": ["companion"]}, **(t2 or {}))
+    f["t3"].update({"enabled": False, "snapshot_command": "", "allow_no_snapshot": False}, **(t3 or {}))
     monkeypatch.setattr(config, "features", lambda: f)
 
 
@@ -30,13 +31,14 @@ def tools(mode="companion", **kw):
 
 
 def test_t2_needs_every_condition(monkeypatch):
-    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": False})
-    assert "shell_net" not in tools(interactive=True)          # ağ izolasyonu onaylanmadı
-    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": True})
+    monkeypatch.setattr(sandbox, "isolated_net_available", lambda: False)
+    set_tiers(monkeypatch, t2={"enabled": True})
+    assert "shell_net" not in tools(interactive=True)          # izole ağ (pasta) yok: T2 sunulmaz
+    monkeypatch.setattr(sandbox, "isolated_net_available", lambda: True)
     assert "shell_net" in tools(interactive=True)
     assert "shell_net" not in tools(interactive=False)         # otonomi / eval / STaR
     assert "shell_net" not in tools("lockin", interactive=True)  # varsayılan modlar: sadece companion
-    set_tiers(monkeypatch, t2={"enabled": False, "lan_isolated": True})
+    set_tiers(monkeypatch, t2={"enabled": False})
     assert "shell_net" not in tools(interactive=True)
 
 
@@ -49,7 +51,7 @@ def test_t2_runs_with_network_namespace_shared(monkeypatch, tmp_path):
         seen["net"] = kw.get("net")
         return real(argv, work, **kw)
     monkeypatch.setattr(sandbox, "_exec", spy)
-    set_tiers(monkeypatch, t2={"enabled": True, "lan_isolated": True})
+    set_tiers(monkeypatch, t2={"enabled": True})
     a = Agent("companion", comp=LARGE, llm=FakeLLM(), interactive=True)
     out = execute(a.tools, "shell_net", json.dumps({"command": "echo ok; test -f /etc/resolv.conf && echo dns"}), ToolContext())
     assert seen["net"] is True and "ok" in out
@@ -125,6 +127,7 @@ def test_source_view_read_only_and_answer_key_hidden(tmp_path, monkeypatch):
     from asistan.core import sandbox
     if not shutil.which("bwrap"):
         pytest.skip("bwrap yok")
+    monkeypatch.delenv("STARFRUIT_NO_SRC", raising=False)
     monkeypatch.delenv("ASISTAN_NO_SRC", raising=False)
     cmd = ("test -f /opt/starfruit/orchestrator/asistan/core/agent.py && echo CODE; "
            "ls /opt/starfruit/eval | grep -c jsonl; test -f /opt/starfruit/eval/run.py && echo RUNPY; "
@@ -133,5 +136,25 @@ def test_source_view_read_only_and_answer_key_hidden(tmp_path, monkeypatch):
     out = sandbox.run_shell(cmd, tmp_path).stdout.split()
     want = ["CODE", "0", "RUNPY", *(["0"] if (sandbox.REPO / "env.local.sh").exists() else []), "0", "RO"]
     assert out == want
-    monkeypatch.setenv("ASISTAN_NO_SRC", "1")
+    monkeypatch.setenv("STARFRUIT_NO_SRC", "1")
     assert "CODE" not in sandbox.run_shell(cmd, tmp_path).stdout  # eval sırasında hiç yok
+
+
+# ---------------------------------------------------------------- T2 ağ izolasyonu, gerçek bağlantılarla (2026-12-06)
+
+def test_t2_network_is_isolated_from_home_and_host(tmp_path):
+    """İnternet var; ev ağı (router, modem), host'un kendisi ve host'taki servisler yok; model route'ları
+    değiştiremez. İnternet yoksa test atlanır (izolasyon kısmı yine de anlamlı olurdu ama "çalışıyor"u kanıtlamaz)."""
+    import shutil
+    if not (sandbox.isolated_net_available() and shutil.which("bwrap")):
+        pytest.skip("pasta / bwrap yok")
+    probe = ("curl -s -m 8 -o /dev/null -w 'net %{http_code}\\n' https://example.com || echo 'net FAIL'; "
+             "for t in 192.168.127.1:80 192.168.1.1:80 10.0.0.1:80 127.0.0.1:8080 198.18.0.1:8080 198.18.0.1:445; do "
+             "curl -s -m 3 -o /dev/null http://$t && echo \"open $t\" || echo \"closed $t\"; done; "
+             "ip route add default via 1.1.1.1 2>/dev/null && echo 'route CHANGED' || echo 'route locked'")
+    out = sandbox.run_shell(probe, tmp_path, net=True, timeout=60).stdout
+    if "net FAIL" in out:
+        pytest.skip("internet yok")
+    assert "net 200" in out
+    assert "open " not in out, out
+    assert "route locked" in out

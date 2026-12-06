@@ -1,5 +1,5 @@
 [project]
-name = "asistan"
+name = "starfruit"
 version = "0.1.0"
 description = "Lokal LLM: çekirdek harness + paketler (RE), PoC"
 requires-python = ">=3.12,<3.13"
@@ -26,7 +26,7 @@ sandbox = [
 dev = ["pytest>=8"]
 
 [project.scripts]
-asistan = "asistan.cli:main"
+starfruit = "asistan.cli:main"  # komut starfruit; Python paketi (klasör) asistan
 
 [build-system]
 requires = ["hatchling"]

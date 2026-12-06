@@ -1,6 +1,6 @@
 """Uzaktan arayüz (notlar: "Uzaktan web: WireGuard"). Varsayılan KAPALI: features.toml [web_api].
 
-  asistan web          -> http://<host>:<port>/  (sayfa)  ve  POST /api/ask  (JSON, Bearer token)
+  starfruit web          -> http://<host>:<port>/  (sayfa)  ve  POST /api/ask  (JSON, Bearer token)
 
 Güvenlik:
   - Varsayılan 127.0.0.1. Uzaktan erişim için host = WireGuard arayüzünün IP'si; şifreleme WireGuard'da (TLS yok).
@@ -24,10 +24,10 @@ from .core import memory
 MAX_BODY = 2 * 1024 * 1024
 
 PAGE = """<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>asistan</title><style>body{font:15px system-ui;max-width:860px;margin:2em auto;padding:0 1em}
+<title>Starfruit</title><style>body{font:15px system-ui;max-width:860px;margin:2em auto;padding:0 1em}
 textarea,input,select{width:100%;box-sizing:border-box;margin:.3em 0;font:inherit}textarea{height:6em}
 pre{white-space:pre-wrap;background:#f4f4f4;padding:1em}</style>
-<h3>asistan</h3><input id=t type=password placeholder="token (state/web-token)">
+<h3>Starfruit</h3><input id=t type=password placeholder="token (state/web-token)">
 <select id=m><option value=companion>companion</option><option value=lockin>lock-in</option></select>
 <textarea id=p placeholder="yapıştır (opsiyonel)"></textarea><textarea id=q placeholder="soru"></textarea>
 <button onclick=ask()>sor</button> <button onclick="s=null;o.textContent=''">yeni oturum</button><pre id=o></pre>
@@ -79,7 +79,7 @@ class App:
             if self.memory is not None:
                 used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
                 self.memory.record_turn(agent.llm, agent.mode.name, question, turn.answer, used_web, sid,
-                                        keywords=agent.last_keywords)
+                                        keywords=agent.last_keywords, note_prompt=agent.note_prompt())
         return {"answer": turn.answer, "session": sid, "steps": turn.steps, "notes": turn.notes}
 
 

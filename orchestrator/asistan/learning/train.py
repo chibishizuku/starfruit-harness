@@ -85,7 +85,7 @@ def plan(name: str | None = None) -> dict:
         stats.update(_mix_replay(raw, tc, dataset))
     n = sum(1 for l in dataset.read_text().splitlines() if l.strip())
     if n == 0:
-        problems.append("veri yok: önce STaR turu (`asistan learn star`) ya da `asistan fb ... good|bad --fix`")
+        problems.append("veri yok: önce STaR turu (`starfruit learn star`) ya da `starfruit fb ... good|bad --fix`")
     cfg = {**tc, "dataset": str(dataset), "out": str(d / "adapter_hf")}
     if tc["backend"] == "trl":
         script = d / "train_trl.py"

@@ -27,6 +27,9 @@ LABELS = {
     "refuted_model": "YANLIŞ? (modelin yazdığı kontrol kodu; kod da hatalı olabilir)",
     "contradicted_model": "KAYNAKLA ÇELİŞİYOR? (yargıç model; kaynağı kendin oku)",
     "sourced": "KAYNAKLI",
+    # Yargıç da model: desteği de yanılabilir. Deterministik "KAYNAKLI"dan (#define sayısal eşleşmesi) ayrı gösterilir
+    # (doğrulayıcı testi, 2026-12-06: çelişki kararı `?` taşıyordu, destek kararı taşımıyordu).
+    "sourced_model": "KAYNAKLI? (yargıç model; kaynağı kendin oku)",
     "contradicted": "KAYNAKLA ÇELİŞİYOR",
     "guess": "TAHMİN",
     # Deterministik ama zayıf: iddiadaki adres/sayı/semboller bu turdaki araç çıktısında geçiyor (ghidra, r2...).
@@ -171,6 +174,11 @@ def _numeric_check(text: str, query: str, hits) -> "Claim | None":
     """İddia bir sembolün değerini söylüyorsa, kaynaktaki #define ile int olarak karşılaştır (LLM'siz).
     Yargıç modeli de hex->ondalık çeviriyi kafadan yapıp aynı yanlışa düşüyordu (korelasyonlu hata)."""
     sym = query.strip()
+    # Sembol iddianın kendisinde tam kelime olarak geçmeli: yoksa sorgunun gittiği BAŞKA sembolün değeri iddiayı
+    # "KAYNAKLI" yapıyordu (iddia PAGE_EXECUTE_READWRITE = 0x04, sorgu PAGE_READWRITE = 0x04; doğrulayıcı testi,
+    # 2026-12-06). Geçmiyorsa sayısal karar yok, yargıç modele kalır (KAYNAKLI?).
+    if not re.search(rf"(?<![\w]){re.escape(sym)}(?![\w])", text):
+        return None
     for h in hits:
         for m in DEFINE.finditer(h.body):
             if m.group(1) != sym:
@@ -282,10 +290,39 @@ def _trace_check(text: str, pre) -> "Claim | None":
     if not got:
         return None
     ins = pre.steps[got[0][0]][0]
+    # Döngü: aynı komut izde birden çok kez. İddia bir tur söylüyorsa o turla kıyasla; söylemiyorsa ve turların
+    # değerleri farklıysa deterministik karar yok (yanlış tura ait doğru değer DOĞRULANDI alıyordu; doğrulayıcı
+    # testi, 2026-12-06). Hiçbir turla eşleşmeyen iddia yine YANLIŞ.
+    if len(got) > 1 and len({v for _, v in got}) > 1:
+        k = _ordinal(text, len(got))
+        if k is not None:
+            i, v = got[k]
+            st = "verified" if v == claimed else "refuted"
+            return Claim(text, "computable", st, f"emülatör izi: `{ins}` {k + 1}. kez sonrası {reg.upper()} = {v:#x}"
+                         + ("" if st == "verified" else f", iddia {claimed:#x}"))
+        if any(v == claimed for _, v in got):
+            return None
     if any(v == claimed for _, v in got):
         return Claim(text, "computable", "verified", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {claimed:#x}")
     shown = ", ".join(f"{v:#x}" for _, v in got)
     return Claim(text, "computable", "refuted", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {shown}, iddia {claimed:#x}")
+
+
+_ORD_WORDS = {"ilk": 0, "first": 0, "birinci": 0, "ikinci": 1, "second": 1, "üçüncü": 2, "third": 2}
+
+
+def _ordinal(text: str, n: int) -> int | None:
+    """İddiadaki tur sırası (0 tabanlı): "2. tur", "3rd iteration", "ilk", "son/last/final". Yoksa None."""
+    t = text.replace("İ", "i").lower()  # "İlk".lower() noktalı "i̇lk" verir (U+0307), eşleşmez
+    if re.search(r"\b(son|last|final)\b", t):
+        return n - 1
+    m = re.search(r"\b(\d+)\s*(?:\.|st|nd|rd|th)?\s*(?:tur|iterasyon|iteration|kez|loop|döngü)", t)
+    if m and 1 <= int(m.group(1)) <= n:
+        return int(m.group(1)) - 1
+    for w, k in _ORD_WORDS.items():
+        if re.search(rf"\b{w}\b", t) and k < n:
+            return k
+    return None
 
 
 def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes] | None = None) -> list[Claim]:
@@ -352,7 +389,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             idx = j.get("source_index", -1)
             cite = hits[idx].cite() if 0 <= idx < len(hits) else ""
             if j["verdict"] == "supported":
-                out.append(Claim(text, kind, "sourced", f"{cite}: {j['why']}"))
+                out.append(Claim(text, kind, "sourced_model", f"{cite}: {j['why']}"))
             elif j["verdict"] == "contradicted":
                 # Yargıç da model: baseline'da "kaynak açıkça söylüyor" yazıp "çelişiyor" dediği oldu (asm-03).
                 out.append(Claim(text, kind, "contradicted_model", f"{cite}: {j['why']}"))

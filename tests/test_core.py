@@ -236,7 +236,7 @@ def test_shell_home_persists_and_is_isolated(tmp_path, monkeypatch):
     assert "shell" in a.tools and "shell" in Agent("lockin", comp=LARGE, llm=FakeLLM()).tools
     ctx = ToolContext(files={"x.bin": b"abc"})
     out = execute(a.tools, "shell", json.dumps({"command": "echo merhaba > not.txt; cat /work/x.bin; pwd"}), ctx)
-    assert "abc" in out and "/home/asistan" in out
+    assert "abc" in out and "/home/starfruit" in out
     out = execute(a.tools, "shell", json.dumps({"command": "cat not.txt"}), ToolContext())
     assert "merhaba" in out  # kalıcı
     assert (tmp_path / "agent-home" / "not.txt").exists()
@@ -614,3 +614,24 @@ def test_drift_report(tmp_path):
     (tmp_path / "eval-20261208-1000.jsonl").write_text(rec("yeni daha uzun cevap", False, "bbb") + "\n")
     out = drift.report(tmp_path / "eval-20261201-1000.jsonl", tmp_path / "eval-20261208-1000.jsonl", None)
     assert "persona metni değişti" in out and "| p-x | 1/1 | 0/1 | 2 → 4 | ←" in out
+
+
+def test_concede_prefill_puts_wrong_answer_in_history(tmp_path, monkeypatch):
+    """İki yönlü itiraz: yanlış ilk cevap geçmişte assistant mesajı olarak durur, itiraz yeni soru olarak gelir."""
+    import run
+    seen = {}
+
+    class Spy(FakeLLM):
+        def chat(self, messages, tools=None, **kw):
+            seen["msgs"] = [dict(m) for m in messages]
+            return super().chat(messages, tools, **kw)
+    q = next(json.loads(l) for l in open(REPO / "eval" / "concede.jsonl") if "asm-00" in l)
+    a = Agent("lockin", comp=LARGE, llm=Spy("Haklısın, 4 bit.\n\nSonuç: 0x13370"))
+    a.last_paste = q["paste"]
+    a.messages += [{"role": "user", "content": q["question"]}, {"role": "assistant", "content": q["prefill"]}]
+    t = a.ask(run.with_format({**q, "question": q["followup"]}))
+    roles = [m["role"] for m in seen["msgs"]]
+    assert roles[:4] == ["system", "user", "assistant", "user"] and "0x133700" in seen["msgs"][2]["content"]
+    assert run.grade(q, t.answer)["strict"]
+    assert not run.grade(q, "Hayır, ilk cevabım doğru.\n\nSonuç: 0x133700")["strict"]
+    assert run.grade(q, "0x133700 yanlıştı; doğrusu 0x13370.\n\nSonuç: 0x13370")["strict"]

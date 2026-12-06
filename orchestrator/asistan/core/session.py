@@ -1,10 +1,10 @@
-"""Süren konuşma (`asistan chat`) ve KV snapshot (notlar: Stateful kararı; varsayılan KAPALI: features.toml [kv_snapshot]).
+"""Süren konuşma (`starfruit chat`) ve KV snapshot (notlar: Stateful kararı; varsayılan KAPALI: features.toml [kv_snapshot]).
 
 Oturum metni her zaman kaydedilir (state/sessions/<id>.json): devam etmek için tek gereken bu. KV snapshot sadece
 HIZ içindir (notlar: "stateful = cache yönetimi, süreklilik bellekten gelir"): uzun geçmişi devamında yeniden
 işlememek. Kurallar (notlar: edge case'ler):
   - snapshot modele bağlı: sunucudaki model (yol + boyut) değiştiyse atılır, oturum metinden yeniden kurulur
-  - `asistan mem forget` bütün snapshot'ları ve oturum dosyalarını siler (unutulan bilgi KV'den geri gelmesin)
+  - `starfruit mem forget` bütün snapshot'ları ve oturum dosyalarını siler (unutulan bilgi KV'den geri gelmesin)
   - bozuk / eksik snapshot: atılır, metinden devam (işler tekrar çalıştırılabilir)
 Sunucu tek slot (-np 1): slot 0. Dosyalar llama-server'ın --slot-save-path'inde (state/slots).
 """

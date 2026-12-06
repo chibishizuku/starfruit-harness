@@ -8,7 +8,7 @@ bozulmaz); içerik `skill` aracıyla, gerektiğinde context'e gelir.
 Kaynaklar (yüklenenler):
   packs/<paket>/skills/*.md     paketle gelen (repo'da)
   state/skills/*.md             Yuzuru'nun onayladıkları
-Yüklenmeyen: modelin kendi home'undaki `skills-draft/*.md` taslakları. `asistan skill approve AD` gösterip onaylatır;
+Yüklenmeyen: modelin kendi home'undaki `skills-draft/*.md` taslakları. `starfruit skill approve AD` gösterip onaylatır;
 örnekten etkilenmiş bir taslak (prompt injection) kendiliğinden kalıcı talimat olamaz.
 """
 from __future__ import annotations

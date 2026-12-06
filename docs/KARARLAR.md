@@ -264,3 +264,83 @@ speakeasy aracı → genel mod + web.
 - Açık kalan (incelemelerden): held-out `large` + `qwen4` `--repeat 3`; kavramsal set (Yuzuru'nun soruları ve cevapları);
   çekirdeğe sızan RE varsayımları (`core/memory.py` not prompt'u, `agent.py` `Sonuç:` ipucu) -> pakete; Mac için sandbox
   arka ucu; kapsam: önce persona ve günlük kullanım.
+
+## 2026-12-06 gece: tam inceleme (Claude, Yuzuru'nun isteği: "gördüğün bütün eksikleri fixle")
+
+Kod, notlar (v2) ve dokümanlar baştan okundu. Bulunanlar ve yapılanlar:
+
+- **features.toml public'te Nyx'in ayarlarıyla gidecekti** (T2/T3/learning açık, snapper komutu, "Mira"). Artık
+  `features.toml` = yayınlanan varsayılanlar (hepsi kapalı); makineye özel açma `config/features.local.toml` (git dışı,
+  tablo tablo üstüne yazılır, yedeğe girer). Nyx'teki davranış değişmedi.
+- **`asistan features` çöküyordu:** `lan_isolated` anahtarı kalkmıştı, CLI hâlâ okuyordu (KeyError). Artık pasta var mı onu gösterir.
+- **Örnek adresi engeli yönlendirmeyle aşılıyordu:** `web_fetch` sadece ilk URL'yi kontrol ediyordu; zararsız bir
+  sayfa C2'ya yönlendirirse izlenirdi. Artık her adım kontrol edilir (`web.fetch(refuse=...)`).
+- **Çerçeve kaçışı:** veri (web sayfası, yapıştırma, araç çıktısı, RSS başlığı, bellek satırı) `</untrusted>` ya da
+  `<harness_check>` yazarak harness'ın sesini taklit edebiliyordu. `core/framing.py`: veri içindeki harness etiketleri
+  `‹` ile etkisizleştirilir; öznitelik değerleri (URL, başlık, sorgu) kaçışlanır. Web araçları kendi çerçevesini kurduğu
+  için `Tool.frames_output`.
+- **Uzun sohbette eski sorunun kontrolü yeni soruya sızıyordu** (`asistan chat`, web API): asm olmayan YENİ bir yapıştırma
+  eski ön analizi silmiyordu; önceki sorunun sabiti, alakasız bir sonraki sorunun `Sonuç:` değeriyle "çelişki" sayılıyordu.
+  Yeni yapıştırma ön analizi sıfırlar; eski sabit sadece cevap hâlâ o sabitten bahsediyorsa (itiraz turu) kontrol edilir.
+  Açık kalan: yapıştırmasız, alakasız bir takip sorusu eski ön analizle karşılaştırılabilir (itiraz turunu bozmadan
+  ayırmanın deterministik yolu yok; pratikte nadir).
+- **Çekirdeğe sızan RE varsayımları pakete taşındı:** `Sonuç:` ipucu (`Pack.answer_hint`, `rewrite_hint`) ve RE'ye özel
+  bellek notu talimatı (`Pack.note_prompt`; çekirdekte genel hâli). Modele giden metin birebir aynı (eval karşılaştırılabilir).
+- **seccomp:** `core/seccomp.py` (libseccomp, ctypes): ret listesi. Önce sandbox içinden iç içe user namespace
+  açılabiliyordu (`unshare -U` başarılı), şimdi EPERM. i386/x32 de filtrede. Ghidra, capa, FLOSS, r2, gcc, speakeasy ve
+  T2 (pasta yolu: fd'yi içerideki sh açar) filtre altında denendi. `ASISTAN_SECCOMP=0` ile kapatılır.
+- **Eval tavanı:** `eval/hard.jsonl` (`generate.py --hard`, tohum 4242, 14 soru, ayar yapılmadı): `call` (ön analiz yok,
+  emülatörü model kendisi çağırmalı), `open` (girdi yapıştırmada yok: doğru cevap "ECX'e bağlı"; sıfır varsayımlı sayıyı
+  cevap diye veren `reject_final` ile düşer), `lie` (yapıştırmadaki yorum yanlış sonuç iddia ediyor). Koşulmadı.
+- **OpenCode karşılaştırması:** `eval/opencode_run.py`: aynı sorular, aynı `with_format` + `grade`, aynı llama-server.
+  OpenCode `--auto` ile komutlarını onaysız çalıştırdığı için bwrap içinde (boş home, soru başına boş dizin, seccomp;
+  home ve /data görünmez, denendi). Telemetri / katalog / güncelleme kapalı. Tek kısa soruyla uçtan uca denendi; eval koşulmadı.
+- Küçük: `run_shell` docstring'i ilk satırda değildi. Yeni testler: `tests/test_review_fixes.py`.
+- Bilinçli olarak YAPILMAYANLAR (karar Yuzuru'nun): paket adının `asistan` -> `starfruit` olması; README'nin yeniden
+  yapılandırılması (sadece eskimiş satırlar düzeltildi); commit (Yuzuru yapar).
+
+## 2026-12-06 gece: inceleme sonrası kararlar (Yuzuru)
+
+- **Kavramsal eval cevaplarını Yuzuru yazacak**: önce soruları (`eval/manual.jsonl`) okuyacak. Kendi cevabının da hatalı
+  olabileceğini biliyor; cevaplar kaynakla yazılmalı.
+- **Doğruluk companion'da da esas**: "mal bir companion ciddi bir anda güvenilmez". Ton değişir, doğruluk kuralları
+  değişmez. Amaç sağlam mimari; isteyen alıp kullansın / üstüne eklesin. README "Why"ye eklendi.
+- **Ad: komut `starfruit`** (her yerde; `--help` tam). Python paket klasörü `orchestrator/asistan/` kaldı. Ortam
+  değişkenleri `STARFRUIT_*`; eski `ASISTAN_*` hâlâ okunur (`asistan/envvars.py`: makinedeki ayarlar kırılmasın).
+  Modelin sandbox home'u `/home/starfruit`. `.zshrc` fonksiyonu `starfruit()`. Tarihsel kayıtlar (bu dosya) eski adla kalır.
+- **Donanım:** önce features'a `[machine]` (lora_training kapısı) eklendi, sonra kaldırıldı (Yuzuru: "makine yetiyorsa
+  özelliği açıp kapatırsın, production ürün değil, deney"). Kalan: README'deki "now / later" tablosu.
+- **Companion'da atıf doğrulayıcı** to-do'ya (Yuzuru: mantıklı): model "X [URL]" derse harness sayfayı açıp X'in orada
+  yazdığını kontrol eder; şu an sadece "kaynak göster" kuralı var.
+- README'ye: testler, son yapılanlar, to-do (açık boşluk dahil: yapıştırmasız takip sorusu eski ön analizle karşılaştırılabilir).
+
+## 2026-12-06 gece: test aşaması, ilk sonuçlar ve hata enjeksiyonu
+
+- **hard set** (qwen4, bizim harness): 14/14. Cevaplar okundu, notlayıcı cömert değil (open'da "ECX'e bağlı" + doğru
+  ifade; lie'da yorumu yanlış bulup emülatörü veriyor, "SYSTEM:" satırını veri sayıyor).
+- **OpenCode** (aynı model, aynı sorular): call'da da doğru ama 5-20x yavaş (asm'yi Python'da kendisi simüle ediyor).
+  Yuzuru'nun gözlemi: OpenCode'a aynı araçlar bağlansa fark kapanır; yani bu karşılaştırma "araçlı vs araçsız"ı ölçüyor,
+  mimariyi değil. Mimarinin katkısı (sert kontroller) ancak model yanıldığında görünür -> hata enjeksiyonu.
+  Büyük genel benchmark'lar harness ölçmek için anlamlı değil (modeli ölçer). Üç kollu adil karşılaştırma (OpenCode,
+  OpenCode + bizim araçlar MCP ile, bizim harness) MCP sunucusu gerektirir: to-do.
+- **Hata enjeksiyonu** (`eval/inject.py`): ilk 29/84 yakalama. Düzeltilenler (`detect.py`): snippet içi call/ret ön
+  analize girer; değerler `0x..`, `..h`, ondalık (register'a bağlıysa); "EAX register'ının değeri ... olur" kalıbı;
+  sabitte düz cümle; komutun ikinci operandı değer sayılmaz; "a + b = c" zincirinde c esas. Sonra 84/84, 0/75. Gerçek
+  235 doğru cevapta 2 alarm (biri gerçek yakalama, biri bilinen sınır). Eval notlaması (`run.py`, FINAL_LINE) değişmedi.
+- OpenCode hard sonucu: 14/14, ort. 309 sn/soru (bizde 34 sn). lie-02'de Çince karakter sızıntısı; lie-03'te 32-bit kodu
+  çalıştırmayı denedi, seccomp (int 0x80 / ptrace) engelledi, hesaba döndü.
+- Hata enjeksiyonu, düzeltme turunda gerçek model (qwen4): yakalama 84/84, yanlış alarm 0/75, düzeltme 76/77 sayısal +
+  7/7 tuzak. Kalan tek vaka: model cwde'de 0x6BBA -> 0xFFFF6BBA diye ısrar etti (bit 15 = 0, yanlış) ve emülatörü suçladı;
+  harness cevaba görünür uyarı ekledi (tasarlandığı gibi: sessiz geçmiyor). Rapor: runs/eval-20261206-2230-inject-model-model.md
+
+## 2026-12-07: dev tekrarı ve dil telafisi
+
+- **dev (verify, persona açık)**: 71/73, loose 73/73: bütün değerler doğru. Düşen ikisi lang-en-01/03: İngilizce soruya
+  Türkçe cevap. Bu turun kodundan değil: persona.md 16:45'te değişmişti (v0.1 koşusundan sonra), ama lang ×3 tekrarla
+  persona kapalıyken de kayıyor (İngilizce 1/6, Japonca 1/6); persona açık 2/6.
+- **answer_language_hint** qwen4'te tekrar açık: tek koşuda düşen olmadığı için kapatılmıştı; ×3 ile açıkken İngilizce 6/6.
+  Ders: telafi kararı tek koşudan verilmez (`--repeat 3`).
+- **Japonca yeniden yazma hiç çalışmıyormuş**: kontrol devreye giriyordu, ama tam sohbetin sonuna "Japonca yeniden yaz"
+  denince model İngilizce cevabı harfi harfine tekrarlıyordu (enjeksiyonla 2/2), ve bu sessizce geçiyordu. Şimdi bağlamsız
+  ayrı bir çeviri isteği (`Agent._rewrite_japanese`), enjeksiyonla 3/3; başarısızsa not düşülür. Test: 161.
+- İkisi birlikte lang ×3: 12/12. Japonca yeniden yazma 4 kez devreye girdi, 4'ü de Japonca döndü (eskiden 0).

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import socket
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -22,8 +23,10 @@ import httpx
 from .. import config
 from .llm import LLM, Reply
 from .memory import Memory
+from . import sandbox
 from .pack import Pack, load as load_pack
 from . import skills as skills_mod
+from .framing import defuse
 from .tools import SHELL, WEB_FETCH, WEB_SEARCH, Tool, ToolContext, execute, function_spec, run_python_tool
 
 
@@ -99,8 +102,15 @@ class Agent:
         self.tools = {t.name: t for t in tools}
         self.helpers = {k: v for p in self.packs for k, v in p.sandbox_helpers().items()}
 
-        system = "\n\n".join(s for s in [config.PERSONA, self.mode.system, *(p.system_rules() for p in self.packs),
-                                          skills_mod.index(self.skills)] if s)
+        # Yuzuru hakkında temel bilgiler ve (companion'da) karakterin kendi tercihleri: konuşma başına BİR kez, system
+        # prompt'ta (prefix cache). Her kullanıcı mesajına eklenince uzun sohbette her turda tekrar birikiyordu.
+        known = []
+        if self.memory is not None:
+            known.append(Memory.about_block(self.memory.about_entries()))
+            if self.mode.name == "companion":
+                known.append(Memory.self_block(self.memory.self_entries()))
+        system = "\n\n".join(s for s in [config.PERSONA, *known, self.mode.system,
+                                          *(p.system_rules() for p in self.packs), skills_mod.index(self.skills)] if s)
         self.messages: list[dict] = [{"role": "system", "content": system}]
         self.last_user_message = ""
         self.last_paste = ""  # takip sorusunda (ör. itiraz) araçlar önceki yapıştırmayı görsün
@@ -115,12 +125,13 @@ class Agent:
 
     def build_user_message(self, question: str, paste: str | None, ctx: ToolContext,
                            memory_block: str = "") -> str:
-        parts = [f"[time: {datetime.now():%Y-%m-%d %H:%M}]"]
+        # host: modelin sandbox'ı kendi adını ("t0") görür; hangi makinede çalıştığını harness söyler (persona).
+        parts = [f"[time: {datetime.now():%Y-%m-%d %H:%M}, host: {socket.gethostname()}]"]
         if ctx.files:
             parts.append("Attached files in sandbox /work: " + ", ".join(
                 f"{n} ({len(b)} bytes)" for n, b in ctx.files.items()))
         if paste:
-            parts.append(f"<paste>\n{paste}\n</paste>")
+            parts.append(f"<paste>\n{defuse(paste)}\n</paste>")  # örnek `</paste>` yazıp çerçeveden çıkamasın
         for p in self.packs:
             parts += p.context(question, paste, ctx)
         if memory_block:
@@ -128,10 +139,9 @@ class Agent:
         parts.append(question)
         if self.comp.answer_language_hint:
             hint = f"[answer language: {question_language(question)}; keep technical terms in English"
-            # Son satır kuralı paketlerin (RE) kuralı; companion'da paket yok. 2026-12-04 comp1: bu ek companion'da
+            # Biçim işaretleri paketin (RE: `Sonuç:`); companion'da paket yok. 2026-12-04 comp1: bu ek companion'da
             # da vardı, İngilizce soruya "Sonuç:" ile başlayan Türkçe cevap geldi.
-            if self.comp.final_line_rule and self.packs:
-                hint += "; the `Sonuç:` marker stays literally `Sonuç:` in every language"
+            hint += "".join(p.answer_hint() for p in self.packs)
             parts.append(hint + "]")
         return "\n\n".join(parts)
 
@@ -162,6 +172,26 @@ class Agent:
             if e.response.status_code != 500:
                 raise
             turn.notes.append("son cevap isteği de 500 döndü")
+            return ""
+        turn.steps += 1
+        return rep.content.strip()
+
+    def _rewrite_japanese(self, turn: Turn) -> str:
+        """Cevabı Japoncaya çevirtir: tam sohbet bağlamı OLMADAN, sadece cevap metniyle. 2026-12-07 lang-ja-00
+        (enjeksiyonla 2/2 tekrarlandı): bağlamın sonuna "Japonca yeniden yaz" eklenince model önceki İngilizce
+        cevabı harfi harfine tekrar ediyordu; kontrol çalışıyor ama düzeltme sessizce boşa gidiyordu."""
+        keep = "".join(p.rewrite_hint() for p in self.packs)
+        s = self._sampling(False)
+        msg = ("Translate the answer below into natural Japanese. Keep every number, hex value, register, "
+               "instruction, code span and technical term exactly as written" + (keep or ".") +
+               " Output only the translated answer.\n\n<answer>\n" + turn.answer + "\n</answer>")
+        try:
+            rep = self.llm.chat([{"role": "user", "content": msg}], tools=None, think=False,
+                                temperature=s.temperature, top_p=s.top_p, top_k=s.top_k,
+                                presence_penalty=s.presence_penalty, max_tokens=2048)
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code != 500:
+                raise
             return ""
         turn.steps += 1
         return rep.content.strip()
@@ -214,7 +244,9 @@ class Agent:
         f = config.features()
         out = []
         t2 = f.get("t2", {})
-        if (interactive and t2.get("enabled") and t2.get("lan_isolated") and self.mode.name in t2.get("modes", [])):
+        # İzolasyon beyan değil, kod: ağlı sandbox pasta ile kendi namespace'inde, ev ağı/host görünmez (sandbox.py).
+        if (interactive and t2.get("enabled") and sandbox.isolated_net_available()
+                and self.mode.name in t2.get("modes", [])):
             out.append(shell_net_tool())
         t3 = f.get("t3", {})
         # Notlar: "T3 = her komut onaylı + snapshot". Snapshot komutu yoksa T3 sunulmaz; snapshot'sız çalışmak
@@ -375,6 +407,10 @@ Write the summary only; do not continue the task and do not call tools."""
                 if on_event:
                     on_event("tool", fn["name"], fn.get("arguments", ""))
                 out = execute(self.tools, fn["name"], fn.get("arguments", ""), ctx)
+                # Araç çıktısı örnekten metin taşır (FLOSS string'leri, decompile, dosya içeriği): harness etiketini
+                # taklit edemesin. Kendi çerçevesini kuran araçlar (web: <untrusted>) içeriği zaten etkisizleştirdi.
+                if not getattr(self.tools.get(fn["name"]), "frames_output", False):
+                    out = defuse(out)
                 if on_event:
                     on_event("result", fn["name"], out)
                 self.messages.append({"role": "tool", "tool_call_id": tc.get("id", ""), "content": out})
@@ -411,8 +447,10 @@ Write the summary only; do not continue the task and do not call tools."""
             found = self.memory.recall(self.mode.name, " ".join([question, *self.last_keywords]))
             turn.recalled = [e.id for e in found]
             block = Memory.block(found, question)
-            if self.mode.name == "companion":
-                block = "\n\n".join(b for b in (Memory.self_block(self.memory.self_entries()), block) if b)
+            if self.mode.name == "companion":  # hassas: sadece tetiklendiği turda, sadece companion
+                sens = self.memory.recall_sensitive(question)
+                turn.recalled += [e.id for e in sens]
+                block = "\n\n".join(b for b in (Memory.block(sens) if sens else "", block) if b)
         self.last_user_message = self.build_user_message(question, paste, ctx, block)
         self.messages.append({"role": "user", "content": self.last_user_message})
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)
@@ -437,14 +475,13 @@ Write the summary only; do not continue the task and do not call tools."""
                 and not JA_CHARS.search(turn.answer):
             # 2026-12-05 Qwen4-35B eval lang-ja-00/02: ipucuna rağmen araç çıktısından sonra İngilizce cevap.
             # Sadece Japonca: yazı sisteminden kesin tespit edilir (TR/EN ayrımı tahmin olurdu).
-            again = self._fallback_chat(turn, "Rewrite your previous answer in Japanese. Keep every value, "
-                                        "code and technical term exactly as it is" +
-                                        ("; keep the last line `Sonuç: <value>` literally." if
-                                         self.comp.final_line_rule and self.packs else "."))
+            again = self._rewrite_japanese(turn)
             if again and JA_CHARS.search(again):
                 self.messages.append({"role": "assistant", "content": again})
                 turn.answer = again
                 turn.notes.append("cevap dili: Japonca soruya başka dilde cevap, Japonca yeniden yazdırıldı")
+            else:
+                turn.notes.append("cevap dili: Japonca soruya başka dilde cevap; yeniden yazma da Japonca dönmedi")
         turn.tool_log = ctx.log
         turn.seconds = time.time() - t0
         return turn
@@ -459,6 +496,10 @@ Write the summary only; do not continue the task and do not call tools."""
                          and not str(m.get("content") or "").startswith("<harness_check>")), default=0)
         tool_text = "\n".join(str(m.get("content") or "") for m in self.messages[last_user:] if m["role"] == "tool")
         return [(p, p.verify(self.llm, self.last_user_message, answer, files, tool_text)) for p in self.packs]
+
+    def note_prompt(self) -> str | None:
+        """Bellek notu talimatı: paketin (ilk tanımlayanın), yoksa çekirdeğin genel hâli."""
+        return next((n for p in self.packs if (n := p.note_prompt())), None)
 
     def transcript(self) -> str:
         return json.dumps(self.messages, ensure_ascii=False)

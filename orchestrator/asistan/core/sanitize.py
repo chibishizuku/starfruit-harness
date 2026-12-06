@@ -1,7 +1,7 @@
 """Trajectory temizleyici (notlar: "RE verisi: eğitime IOC ve örneğe özgü içerik girmez, doğrulanmış akıl
 yürütme izleri girer"). LoRA / STaR verisi bundan sonra hazırlanır.
 
-  asistan sanitize                 state/trajectories/*.jsonl -> state/trajectories-clean/ (sadece scope=re)
+  starfruit sanitize                 state/trajectories/*.jsonl -> state/trajectories-clean/ (sadece scope=re)
 
 Ne yapar: kaydın içindeki BÜTÜN string'leri dolaşır; URL, domain, IP, e-posta, hash, Windows yolu, UNC,
 registry anahtarı ve kullanıcının kendi yollarını yer tutucuyla değiştirir (<URL>, <DOMAIN>, ...). Dosya ve

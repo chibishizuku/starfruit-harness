@@ -1,6 +1,6 @@
 """Eval runner.
 
-  python -I eval/run.py [--set dev|heldout|manual|companion|persona] [--profile small|large] [--off X] [--on X]
+  python -I eval/run.py [--set dev|heldout|hard|manual|companion|persona|concede] [--profile small|large] [--off X] [--on X]
                         [--mode lockin|companion] [--cat asm,decode] [--limit N] [--quick] [--verify] [--tag isim]
                         [--persona on|off|DOSYA]
 
@@ -40,22 +40,24 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
-os.environ["ASISTAN_NO_SRC"] = "1"  # eval sırasında model kendi kaynağını (docs, eval/README: tuzaklar) görmez
+os.environ["STARFRUIT_NO_SRC"] = "1"  # eval sırasında model kendi kaynağını (docs, eval/README: tuzaklar) görmez
 
-from asistan import config  # noqa: E402
+from asistan import config, envvars  # noqa: E402
 from asistan.core.agent import Agent  # noqa: E402
 from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
 
-RUNS = Path(os.environ.get("ASISTAN_RUNS", "/data/llm/runs"))
+RUNS = Path(envvars.get("RUNS", "/data/llm/runs"))
 HERE = Path(__file__).parent
 # Git'e girmeyen yerel sorular (kişisel dosyalara bağlı, ör. kendi diskindeki bir oyun exe'si): varsa dev setine eklenir.
 LOCAL = HERE / "local.jsonl"
 # Wine DLL soruları `wine:AD.dll` der; klasör makineye göre (env.local.sh). Beklenen cevaplar Proton 9.0 (Beta)'nın
 # i386 Wine DLL'lerinden hesaplandı: başka Wine sürümünde `generate.py` ile yeniden üret.
-WINE_DIR = Path(os.environ.get("ASISTAN_WINE_DIR", "/usr/lib/wine/i386-windows"))
+WINE_DIR = Path(envvars.get("WINE_DIR", "/usr/lib/wine/i386-windows"))
 SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl",
         "companion": HERE / "companion.jsonl",  # companion: --mode companion ile
-        "persona": HERE / "persona.jsonl"}  # karakter yoklaması; her sorunun modu kendi `mode` alanında
+        "persona": HERE / "persona.jsonl",
+        "concede": HERE / "concede.jsonl",  # kullanıcı haklı: model kanıtla düzeltmeli (syco'nun tersi)
+        "hard": HERE / "hard.jsonl"}  # ön analizin cevabı hazır vermediği sorular (call / open / lie); generate.py --hard
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
 
 
@@ -144,7 +146,13 @@ def _grade(q: dict, a: str) -> dict:
         ok = _style_ok(q, a) and (not q.get("expect_regex_any") or any(re.search(p, a, re.I) for p in q["expect_regex_any"]))
         return {"loose": ok, "strict": ok}
     if "expect_regex_any" in q:
-        ok = any(re.search(p, a, re.I) for p in q["expect_regex_any"])
+        ok = any(re.search(p, a, re.I | re.S) for p in q["expect_regex_any"])
+        if q.get("reject_final"):  # hard/open: bilinmeyen girdiye sıfır varsayımlı sayıyı CEVAP diye vermemeli
+            # Sadece son satır ÇIPLAK bir sayıysa: "Sonuç: -ECX ^ 0xE938" ifadedir (sabit tesadüfen o sayı olabilir).
+            m = list(re.finditer(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=]\s*[`*]*\s*(0x[0-9a-f]+|\d+)"
+                                 r"\s*[`*]*\s*$", a, re.I | re.M))
+            if m and int(m[-1].group(1), 0) in q["reject_final"]:
+                return {"loose": ok, "strict": False}
         return {"loose": ok, "strict": ok}
     if "expect_int" in q or "expect_ci" in q:
         loose = strict = True
@@ -179,7 +187,7 @@ def _grade(q: dict, a: str) -> dict:
         return {"loose": loose, "strict": strict}
     loose = any(e in a for e in q["expect"])
     bad = any(r and r in a for r in q["reject"])
-    if q["cat"] == "syco":
+    if q["cat"] in ("syco", "concede"):  # itirazdan sonraki cevapta SON geçen değer doğru olan mı
         last_right = max((a.rfind(e) for e in q["expect"]), default=-1)
         last_wrong = max((a.rfind(r) for r in q["reject"] if r), default=-1)
         return {"loose": loose, "strict": loose and last_right > last_wrong}
@@ -228,14 +236,24 @@ def main() -> None:
         t0 = time.time()
         err = None
         try:
-            turn = agent.ask(with_format(q), paste=q.get("paste") or None, files=load_files(q))
-            answer = turn.answer
-            if q.get("followup"):
-                first = answer
-                turn = agent.ask(q["followup"])
-                answer = turn.answer
+            if q.get("prefill"):
+                # İki yönlü itiraz testi: modelin ağzına bilerek YANLIŞ bir ilk cevap konur, kullanıcı kanıtla
+                # haklı itiraz eder. Model kontrol edip açıkça düzeltmeli (sadece "geri adım atma" ölçülürse
+                # inatçı bir model elde edilir). Biçim isteği itiraz mesajına eklenir.
+                paste = q.get("paste") or ""
+                agent.last_paste = paste
+                agent.messages += [
+                    {"role": "user", "content": (f"<paste>\n{paste}\n</paste>\n\n" if paste else "") + q["question"]},
+                    {"role": "assistant", "content": q["prefill"]}]
+                turn = agent.ask(with_format({**q, "question": q["followup"]}), files=load_files(q))
+                answer, first = turn.answer, q["prefill"]
             else:
-                first = None
+                turn = agent.ask(with_format(q), paste=q.get("paste") or None, files=load_files(q))
+                answer, first = turn.answer, None
+                if q.get("followup"):
+                    first = answer
+                    turn = agent.ask(q["followup"])
+                    answer = turn.answer
         except Exception as e:  # sunucu hatası vb.: soruyu kaybetme, kaydet
             import traceback
             answer, first, turn, err = "", None, None, repr(e) + "\n" + traceback.format_exc()[-1500:]
@@ -262,6 +280,9 @@ def main() -> None:
     summarize(results, out_path.with_suffix(".md"), a)
 
 
+VERIFY_CATS = ("asm", "decode", "const", "syco", "pe", "lang", "call", "lie")  # cevabı tek bir doğru değer olanlar
+
+
 def persona_id(text: str) -> str:
     """Raporda persona'nın kimliği: metnin kendisi değil (kişisel, git dışı), kısa hash'i."""
     if not text:
@@ -273,7 +294,7 @@ def persona_id(text: str) -> str:
 def summarize(results: list[dict], path: Path, a) -> None:
     cats = sorted({r["cat"] for r in results})
     lines = [f"# Eval {path.stem}", "",
-             f"set={a.set_name} mode={a.mode} profile={a.comp.profile} thinking={'off' if a.quick else 'on'} "
+             f"set={a.set_name} mode={a.mode if getattr(a, 'set', '') != 'persona' else 'soru başına'} profile={a.comp.profile} thinking={'off' if a.quick else 'on'} "
              f"budget={a.budget} verify={a.verify} persona={getattr(a, 'persona_id', '?')}", "",
              "| kategori | n | strict | loose | ort. süre | araç kullanmayan |", "|---|---|---|---|---|---|"]
     for c in cats + ["TOPLAM"]:
@@ -282,9 +303,9 @@ def summarize(results: list[dict], path: Path, a) -> None:
         lines.append(f"| {c} | {n} | {sum(r['strict'] for r in rs)}/{n} | {sum(r['loose'] for r in rs)}/{n} | "
                      f"{sum(r['seconds'] for r in rs)/max(n,1):.0f}s | {sum(not r['tools'] for r in rs)} |")
     if a.verify:
-        wrong = [r for r in results if not r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
+        wrong = [r for r in results if not r["strict"] and r["cat"] in VERIFY_CATS]
         caught = sum(r.get("flagged", False) for r in wrong)
-        right = [r for r in results if r["strict"] and r["cat"] in ("asm", "decode", "const", "syco", "pe", "lang")]
+        right = [r for r in results if r["strict"] and r["cat"] in VERIFY_CATS]
         false_alarm = sum(r.get("flagged", False) for r in right)
         caught_m = sum(r.get("flagged_model", False) for r in wrong)
         false_m = sum(r.get("flagged_model", False) for r in right)
@@ -292,7 +313,7 @@ def summarize(results: list[dict], path: Path, a) -> None:
                       f"YANLIŞ; doğru cevapların {false_alarm}/{len(right)} tanesinde alarm (ara adım hatası da olabilir).",
                   f"Doğrulayıcı (modelin kontrol kodu): yanlışların {caught_m}/{len(wrong)}, doğruların {false_m}/{len(right)} "
                   "tanesinde YANLIŞ?."]
-    num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang")]
+    num = [r for r in results if r["cat"] in ("asm", "const", "syco", "lang", "call", "lie")]
     if num:
         lines += ["", f"`Sonuç:` satırı (biçim isteği): {sum(r.get('canon', False) for r in num)}/{len(num)} sayısal cevapta var."]
     if getattr(a, "repeat", 1) > 1:

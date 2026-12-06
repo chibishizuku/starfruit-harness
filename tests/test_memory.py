@@ -212,10 +212,11 @@ def test_self_block_only_in_companion_and_tool_only_in_companion(tmp_path):
     mem.add_self("mavi", "gece gökyüzü fotoğraflarına bakarken")
     c = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
     c.ask("en sevdiğin renk ne?")
-    assert "<self" in c.last_user_message and "mavi" in c.last_user_message and "self_note" in c.tools
+    sysmsg = c.messages[0]["content"]
+    assert "<self" in sysmsg and "mavi" in sysmsg and "<self" not in c.last_user_message and "self_note" in c.tools
     lk = Agent("lockin", comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
     lk.ask("xor eax, eax ne yapar?")
-    assert "<self" not in lk.last_user_message and "self_note" not in lk.tools
+    assert "<self" not in lk.messages[0]["content"] and "self_note" not in lk.tools
 
 
 def test_self_note_tool_writes_with_reason(tmp_path):
@@ -237,3 +238,41 @@ def test_self_note_after_web_is_untrusted(tmp_path):
     a.tools["self_note"].run({"preference": "X'i seviyorum", "reason": "bir sayfada okudum"}, ctx)
     [e] = mem.self_entries()
     assert e.untrusted and e.source == "autonomy" and "untrusted" in Memory.self_block([e])
+
+
+# ---------------------------------------------------------------- Yuzuru hakkında: içe aktarma (2026-12-06)
+
+NOTES = """# yorum satırı
+- [core] Adı Deneme, test kullanıcısı.
+- [recall] Eski bir telefon için Linux portu üzerinde çalışıyor.
+- [sensitive: alerji, polen] Polen alerjisi var, ilkbaharda ilaç kullanıyor.
+"""
+
+
+def test_import_tiers_and_reimport(tmp_path):
+    f = tmp_path / "notes.md"
+    f.write_text(NOTES)
+    mem = Memory(tmp_path / "m.sqlite")
+    assert mem.import_notes(f) == {"core": 1, "recall": 1, "sensitive": 1}
+    assert mem.import_notes(f) == {"core": 1, "recall": 1, "sensitive": 1}  # yeniden: değiştirir, çoğaltmaz
+    assert len(mem.list(limit=100)) == 3 and all(e.source == "import:notes.md" for e in mem.list())
+    f.write_text("- [sensitive] konu kelimesi yok\n")
+    import pytest
+    with pytest.raises(ValueError):
+        mem.import_notes(f)
+
+
+def test_sensitive_only_when_she_raises_it(tmp_path):
+    f = tmp_path / "notes.md"
+    f.write_text(NOTES)
+    mem = Memory(tmp_path / "m.sqlite")
+    mem.import_notes(f)
+    c = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam", "tamam"), memory=mem)
+    c.ask("bugün çok yorgunum, kullanmaya başladığım şeyler var")
+    msg = c.last_user_message
+    assert "test kullanıcısı" in c.messages[0]["content"] and "<about_user" not in msg and "Polen" not in msg  # core system'da
+    c.ask("Alerjilerim yine azdı galiba")  # "alerji" kelime başından geçiyor
+    assert "Polen alerjisi" in c.last_user_message
+    lk = Agent("lockin", comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
+    lk.ask("alerji ile ilgili bir şey sormuyorum, xor eax, eax ne yapar?")
+    assert "Polen" not in lk.last_user_message and "<about_user" in lk.messages[0]["content"]  # lock-in'de hassas asla

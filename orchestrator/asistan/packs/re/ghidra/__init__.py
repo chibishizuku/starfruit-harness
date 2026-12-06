@@ -5,7 +5,7 @@
   Sandbox'a yazılabilir olarak SADECE bu dizin bağlanır.
 - Proje, analiz başarıyla bitince `analyzed.ok` işareti alır; işaret yoksa (zaman aşımı) silinip baştan yapılır.
 - Çıktı her zaman bir `coverage:` satırıyla biter (REA'dan: yokluk, bakılmamışla karışmasın).
-- `asistan scan DOSYA` analizi zaman sınırsız (30 dk) önceden yapar.
+- `starfruit scan DOSYA` analizi zaman sınırsız (30 dk) önceden yapar.
 """
 from __future__ import annotations
 
@@ -15,10 +15,11 @@ import shutil
 from pathlib import Path
 
 from ....core import sandbox
+from .... import envvars
 
 HERE = Path(__file__).parent
 GHIDRA = Path("/opt/ghidra")
-CACHE = Path(os.environ.get("ASISTAN_STATE", "/data/llm/state")) / "cache" / "ghidra"
+CACHE = Path(envvars.get("STATE", "/data/llm/state")) / "cache" / "ghidra"
 RO = (str(GHIDRA), "/etc/java-openjdk")  # Arch'ta JDK ayarları /etc'ye bağlı
 
 _RUNNER = """
@@ -59,7 +60,7 @@ def run(name: str, data: bytes, mode: str = "list", targets: list[str] | None = 
     if res.timed_out:
         shutil.rmtree(proj, ignore_errors=True)
         return (f"ghidra did not finish in {timeout}s (analysis of a large file). coverage: NONE: nothing was "
-                f"analysed, so absence of findings means nothing. The user can run `asistan scan {base}` in the "
+                f"analysed, so absence of findings means nothing. The user can run `starfruit scan {base}` in the "
                 "background (it caches the analysis) and ask again.")
     out = res.stdout.strip() or res.stderr.strip()[-800:]
     return out + ("\n(analysis cached)" if not fresh else "")

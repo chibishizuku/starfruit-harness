@@ -2,8 +2,8 @@
  * IDA'nın kendi defs.h'ı Hex-Rays SDK'sının parçası; bu dosya aynı adları kendi tanımlarıyla verir.
  * Kurallar: _BYTE/_WORD/_DWORD/_QWORD işaretsiz; __intN işaretli; rotasyonlar maskeli (0 kaydırma güvenli);
  * BYTEn/WORDn little-endian (x86). tests/test_core.py bunları bilinen değerlerle sınar. */
-#ifndef ASISTAN_DEFS_H
-#define ASISTAN_DEFS_H
+#ifndef STARFRUIT_DEFS_H
+#define STARFRUIT_DEFS_H
 #include <stdint.h>
 #include <string.h>
 #include <stdio.h>

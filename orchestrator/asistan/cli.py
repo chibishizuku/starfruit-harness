@@ -1,22 +1,24 @@
-"""asistan — komut satırı.
+"""starfruit: komut satırı (Python paketi `asistan`, komut `starfruit`).
 
-  asistan ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
-  asistan chat [-l] [--resume ID|last]   süren konuşma (companion; -l lock-in), kaydet/devam, KV snapshot
-  asistan ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
-  asistan ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
-  asistan ask -f sample.bin "..."     (dosya sandbox /work içine konur)
-  asistan ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
+  starfruit ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
+  starfruit chat [-l] [--resume ID|last]   süren konuşma (companion; -l lock-in), kaydet/devam, KV snapshot
+  starfruit ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
+  starfruit ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
+  starfruit ask -f sample.bin "..."     (dosya sandbox /work içine konur)
+  starfruit ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
   Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
-  asistan fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
-  asistan learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
-  asistan mem list [--scope re]      bellekteki kayıtlar (--scope self: karakterin kendi tercihleri ve nedenleri)
-  asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
-  asistan mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
-  asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
-  asistan life on|off|status|tick     otonom döngü (companion); asistan sus 3h; asistan journal [--inbox]
-  asistan skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
-  asistan web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
-  asistan sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
+  starfruit fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
+  starfruit learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
+  starfruit mem list [--scope re]      bellekteki kayıtlar (--scope self: karakterin kendi tercihleri ve nedenleri)
+  starfruit mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
+  starfruit mem import DOSYA           Yuzuru hakkında notlar: [core] / [recall] / [sensitive: kelimeler] (yeniden: değiştirir)
+  starfruit mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
+  starfruit ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
+  starfruit life on|off|status|tick     otonom döngü (companion); starfruit sus 3h; starfruit journal [--inbox]
+  starfruit skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
+  starfruit web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
+  starfruit sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
+  starfruit --help / starfruit KOMUT --help
 """
 from __future__ import annotations
 
@@ -35,7 +37,7 @@ from . import config
 from .core.agent import Agent
 from .core.memory import STATE as MEMORY_STATE, Memory
 
-STATE = MEMORY_STATE  # ASISTAN_STATE ile değiştirilebilir (testler)
+STATE = MEMORY_STATE  # STARFRUIT_STATE ile değiştirilebilir (testler)
 TRAJ = STATE / "trajectories"
 FEEDBACK = STATE / "feedback.jsonl"
 
@@ -137,7 +139,7 @@ def cmd_ask(a) -> int:
         if turn.recalled:
             print(f"  · bellekten getirildi: {turn.recalled}", file=sys.stderr)
         print("  · " + memory.record_turn(agent.llm, mode, question, turn.answer, used_web, tid,
-                                                 keywords=agent.last_keywords), file=sys.stderr)
+                                                 keywords=agent.last_keywords, note_prompt=agent.note_prompt()), file=sys.stderr)
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
     print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
@@ -188,9 +190,9 @@ def cmd_chat(a) -> int:
         if memory is not None:
             used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
             print("  · " + memory.record_turn(agent.llm, mode, line, turn.answer, used_web, tid,
-                                              keywords=agent.last_keywords), file=sys.stderr)
+                                              keywords=agent.last_keywords, note_prompt=agent.note_prompt()), file=sys.stderr)
     session.save(sid, agent)
-    print(f"oturum kaydedildi: {sid} (devam: asistan chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
+    print(f"oturum kaydedildi: {sid} (devam: starfruit chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
     return 0
 
 
@@ -198,7 +200,7 @@ def cmd_web(a) -> int:
     from . import web_api
     cfg = config.features()["web_api"]
     if not cfg.get("enabled"):
-        print("web API kapalı: config/features.toml [web_api] enabled = true", file=sys.stderr)
+        print("web API kapalı: config/features.local.toml [web_api] enabled = true", file=sys.stderr)
         return 2
     if cfg["host"] not in ("127.0.0.1", "localhost"):
         print(f"UYARI: {cfg['host']} dinleniyor. Bu WireGuard arayüzünün IP'si olmalı (TLS yok, şifreleme WireGuard'da).",
@@ -213,9 +215,11 @@ def cmd_web(a) -> int:
 
 
 def cmd_features(a) -> int:
+    from .core import sandbox
     f = config.features()
     notes = {"learning": f"yer={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
-             "kv_snapshot": "asistan chat oturumları", "t2": f"lan_isolated={f['t2']['lan_isolated']} modlar={f['t2']['modes']}",
+             "kv_snapshot": "starfruit chat oturumları", "t2": f"izole ağ (pasta)={'var' if sandbox.isolated_net_available() else 'YOK -> T2 sunulmaz'} "
+                   f"modlar={f['t2']['modes']}",
              "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}"
                    + ("" if f['t3']['snapshot_command'] else
                       (" (allow_no_snapshot: snapshot'sız çalışır)" if f['t3'].get('allow_no_snapshot')
@@ -223,7 +227,7 @@ def cmd_features(a) -> int:
              "web_api": f"{f['web_api']['host']}:{f['web_api']['port']}"}
     for k, v in notes.items():
         print(f"{k:<12} {'AÇIK ' if f[k].get('enabled') else 'kapalı'}  {v}")
-    print("(config/features.toml)")
+    print("(config/features.toml" + (f" + {config.FEATURES_LOCAL.name}" if config.FEATURES_LOCAL.exists() else "") + ")")
     return 0
 
 
@@ -247,14 +251,20 @@ def cmd_mem(a) -> int:
             print("model sunucusu kapalı: ham -> özet adımı bekleyecek, diğerleri çalışıyor", file=sys.stderr)
         print(json.dumps(mem.consolidate(llm), ensure_ascii=False))
         return 0
+    if a.action == "import":
+        if len(a.ids) != 1:
+            print("hangi dosya? ör. starfruit mem import /data/llm/state/import/yuzuru.md", file=sys.stderr)
+            return 2
+        print(json.dumps(mem.import_notes(Path(a.ids[0])), ensure_ascii=False))
+        return 0
     if a.action == "list":
-        for e in mem.list(scope=a.scope):
+        for e in mem.list(scope=a.scope, limit=500):
             print(f"#{e.id:<4} {e.layer} {e.created[:16]} {e.scope:<8} imp={e.importance}"
                   f"{' untrusted' if e.untrusted else ''}  {e.text.splitlines()[0][:110]}")
         return 0
     ids = [int(x) for x in a.ids]
     if not ids:
-        print("hangi kayıtlar? ör. asistan mem forget 12 15", file=sys.stderr)
+        print("hangi kayıtlar? ör. starfruit mem forget 12 15", file=sys.stderr)
         return 2
     for line in mem.forget(ids):
         print(line)
@@ -268,7 +278,7 @@ def cmd_life(a) -> int:
         st["enabled"] = a.action == "on"
         st.pop("next_wake", None)
         autonomy.save_state(st)
-        print("otonom döngü " + ("açık (zamanlayıcı `asistan life tick` çağırmalı; bkz. docs/MIMARI.md)" if st["enabled"] else "kapalı"))
+        print("otonom döngü " + ("açık (zamanlayıcı `starfruit life tick` çağırmalı; bkz. docs/MIMARI.md)" if st["enabled"] else "kapalı"))
     elif a.action == "tick":
         print(autonomy.tick())
     else:
@@ -289,7 +299,7 @@ def cmd_sus(a) -> int:
     else:
         m = re.fullmatch(r"(\d+)\s*([mhd])", a.duration)
         if not m:
-            print("ör. asistan sus 3h | 45m | 1d | off", file=sys.stderr)
+            print("ör. starfruit sus 3h | 45m | 1d | off", file=sys.stderr)
             return 2
         unit = {"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]
         until = datetime.now() + timedelta(**{unit: int(m.group(1))})
@@ -327,7 +337,7 @@ def cmd_skill(a) -> int:
             print(f"{p.stem:<28} {s.description if s else '(geçersiz: name/description satırı yok)'}")
         return 0
     if not a.name:
-        print("hangi taslak? asistan skill approve AD", file=sys.stderr)
+        print("hangi taslak? starfruit skill approve AD", file=sys.stderr)
         return 2
     src = skills.drafts_dir() / f"{a.name}.md"
     if not src.exists():
@@ -401,70 +411,93 @@ def cmd_scan(a) -> int:
     return 0
 
 
+DESCRIPTION = """Starfruit: lokal LLM harness'ı. Hesaplanabilen hesaplanır, kaynaktan bakılabilen bakılır, gerisi
+"tahmin" diye etiketlenir.
+
+Modlar: lock-in (varsayılan: odaklı iş, RE paketi, iddia doğrulama) ve companion (-c: rahat sohbet, aynı persona).
+Soru önekleri: !q hızlı (thinking kapalı), !d derin, !v doğrulama, !c companion."""
+
+EPILOG = """örnekler:
+  starfruit ask "bu ne yapıyor?" < snippet.asm     yapıştırma stdin'den (lock-in, RE paketi)
+  starfruit ask --clip "bu fonksiyon ne yapıyor?"   Wayland clipboard'u yapıştırma olarak
+  starfruit ask -f sample.exe "packed mi?"          dosya sandbox'ta /work içinde
+  starfruit ask -c "moth'lar neden ışığa gider?"    companion modu
+  starfruit chat --resume last                      süren konuşmaya devam
+  starfruit mem list --scope self                   karakterin kendi tercihleri ve nedenleri
+  starfruit features                                hangi özellikler açık (config/features*.toml)
+
+Her alt komutun ayrıntısı: starfruit KOMUT --help. Kod ve belgeler: /data/llm/repo (docs/OKUMA.md)."""
+
+
 def main() -> None:
-    p = argparse.ArgumentParser(prog="asistan")
-    sub = p.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("ask")
-    s.add_argument("question", nargs="+")
-    s.add_argument("-f", "--file", action="append")
-    s.add_argument("--clip", action="store_true")
-    s.add_argument("--no-verify", action="store_true")
+    p = argparse.ArgumentParser(prog="starfruit", description=DESCRIPTION, epilog=EPILOG,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="KOMUT")
+
+    def cmd(name: str, help: str, fn, **kw):
+        s = sub.add_parser(name, help=help, description=help, **kw)
+        s.set_defaults(fn=fn)
+        return s
+
+    s = cmd("ask", "tek soru sor (varsayılan lock-in + RE paketi; stdin doluysa yapıştırılan içerik)", cmd_ask)
+    s.add_argument("question", nargs="+", help="soru; başına !q / !d / !v / !c öneki konabilir")
+    s.add_argument("-f", "--file", action="append", metavar="DOSYA", help="dosya ekle (sandbox /work); tekrarlanabilir")
+    s.add_argument("--clip", action="store_true", help="Wayland clipboard'unu yapıştırılan içerik olarak al")
+    s.add_argument("--no-verify", action="store_true", help="cevaptan sonra iddia doğrulayıcıyı çalıştırma (daha hızlı)")
     s.add_argument("-c", "--companion", action="store_true", help="companion modu (lock-in yerine)")
     s.add_argument("--pack", action="append", help="paket (varsayılan: modunki; lock-in -> re). Tekrarlanabilir")
     s.add_argument("--profile", help=f"telafi profili (config/profiles.toml; varsayılan {config.DEFAULT_PROFILE})")
-    s.add_argument("--off", action="append", help="profildeki bir telafiyi kapat (tekrarlanabilir)")
-    s.add_argument("--on", action="append", help="profildeki bir telafiyi aç (tekrarlanabilir)")
-    s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz/yazılmaz")
-    s.add_argument("-v", "--verbose", action="store_true")
-    s.set_defaults(fn=cmd_ask)
-    s = sub.add_parser("life", help="otonom döngü: status / tick / on / off")
+    s.add_argument("--off", action="append", metavar="TELAFİ", help="profildeki bir telafiyi kapat (tekrarlanabilir)")
+    s.add_argument("--on", action="append", metavar="TELAFİ", help="profildeki bir telafiyi aç (tekrarlanabilir)")
+    s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz / yazılmaz")
+    s.add_argument("-v", "--verbose", action="store_true", help="araç çağrılarını ve sonuçlarını göster")
+
+    s = cmd("chat", "süren konuşma (varsayılan companion); kaydedilir, KV snapshot açıksa hızlı devam", cmd_chat)
+    s.add_argument("-l", "--lockin", action="store_true", help="lock-in modunda konuş")
+    s.add_argument("--resume", metavar="ID|last", help="önceki konuşmaya devam")
+    s.add_argument("--pack", action="append", help="paket (tekrarlanabilir)")
+    s.add_argument("--profile", help="telafi profili")
+    s.add_argument("--no-memory", action="store_true", help="bellek okunmaz / yazılmaz")
+
+    s = cmd("mem", "bellek: list / forget ID... / import DOSYA / consolidate", cmd_mem)
+    s.add_argument("action", choices=["list", "forget", "consolidate", "import"],
+                   help="list: kayıtlar; forget: kayıt + indeks + kaynak trajectory + snapshot'lar; import: "
+                        "Yuzuru hakkında notlar ([core] / [recall] / [sensitive: kelimeler]); consolidate: ham -> özet")
+    s.add_argument("ids", nargs="*", help="forget için kayıt numaraları, import için dosya")
+    s.add_argument("--scope", help="list: sadece bu kapsam (re, general, personal, sensitive, about, self)")
+
+    s = cmd("fb", "bir cevaba açık geri bildirim (Seviye 2: eğitim verisinin hammaddesi)", cmd_fb)
+    s.add_argument("id", help="cevabın sonunda yazan id")
+    s.add_argument("verdict", choices=["good", "bad"], help="iyi / kötü")
+    s.add_argument("note", nargs="*", help="kısa not")
+    s.add_argument("--fix", help="doğru cevap: (kötü, düzeltilmiş) çifti olarak saklanır (DPO)")
+
+    s = cmd("scan", "capa + FLOSS + Ghidra sonuçlarını önceden hesapla (büyük exe'de dakikalar)", cmd_scan)
+    s.add_argument("files", nargs="+", metavar="DOSYA")
+
+    s = cmd("life", "otonom döngü (companion): status / on / off / tick (zamanlayıcı çağırır)", cmd_life)
     s.add_argument("action", choices=["status", "tick", "on", "off"], nargs="?", default="status")
-    s.set_defaults(fn=cmd_life)
-    s = sub.add_parser("sus", help="otonom döngüyü sustur: 3h, 45m, 1d, off")
-    s.add_argument("duration")
-    s.set_defaults(fn=cmd_sus)
-    s = sub.add_parser("journal", help="hayal kurma / araştırma günlüğü")
-    s.add_argument("-d", "--days", type=int, default=1)
-    s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajlar da")
-    s.set_defaults(fn=cmd_journal)
-    s = sub.add_parser("learn", help="öğrenme hattı (varsayılan kapalı): status/star/train/convert/gate/activate/rollback")
+    s = cmd("sus", "otonom döngüyü sustur", cmd_sus)
+    s.add_argument("duration", help="süre: 3h, 45m, 1d ya da off")
+    s = cmd("journal", "hayal kurma / araştırma günlüğünü oku", cmd_journal)
+    s.add_argument("-d", "--days", type=int, default=1, help="kaç günlük (varsayılan 1)")
+    s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajları da göster")
+
+    s = cmd("skill", "skill kütüphanesi: list / drafts / approve AD (modelin taslakları onaysız yüklenmez)", cmd_skill)
+    s.add_argument("action", choices=["list", "drafts", "approve"])
+    s.add_argument("name", nargs="?", help="approve için skill adı")
+
+    s = cmd("learn", "öğrenme hattı (anahtarlı): status / star / train / convert / gate / activate / rollback", cmd_learn)
     s.add_argument("action", choices=["status", "star", "train", "convert", "gate", "activate", "rollback"])
-    s.add_argument("name", nargs="?")
+    s.add_argument("name", nargs="?", help="adapter adı (convert / gate / activate)")
     s.add_argument("-n", type=int, help="STaR görev sayısı")
     s.add_argument("--dry-run", action="store_true", help="train: veriyi ve ayarları doğrula, eğitme")
-    s.set_defaults(fn=cmd_learn)
-    s = sub.add_parser("skill", help="skill'ler: list / drafts / approve AD")
-    s.add_argument("action", choices=["list", "drafts", "approve"])
-    s.add_argument("name", nargs="?")
-    s.set_defaults(fn=cmd_skill)
-    s = sub.add_parser("sanitize", help="trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)")
+    s = cmd("sanitize", "trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)", cmd_sanitize)
     s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
-    s.set_defaults(fn=cmd_sanitize)
-    s = sub.add_parser("mem", help="bellek: list / forget")
-    s.add_argument("action", choices=["list", "forget", "consolidate"])
-    s.add_argument("ids", nargs="*")
-    s.add_argument("--scope")
-    s.set_defaults(fn=cmd_mem)
-    s = sub.add_parser("chat", help="süren konuşma (varsayılan companion); --resume ID|last")
-    s.add_argument("-l", "--lockin", action="store_true")
-    s.add_argument("--resume")
-    s.add_argument("--pack", action="append")
-    s.add_argument("--profile")
-    s.add_argument("--no-memory", action="store_true")
-    s.set_defaults(fn=cmd_chat)
-    s = sub.add_parser("features", help="altyapısı hazır, varsayılan kapalı özelliklerin durumu")
-    s.set_defaults(fn=cmd_features)
-    s = sub.add_parser("web", help="uzaktan arayüz (varsayılan kapalı; WireGuard ile)")
-    s.set_defaults(fn=cmd_web)
-    s = sub.add_parser("scan", help="capa + FLOSS (yavaş) sonuçlarını önceden hesapla")
-    s.add_argument("files", nargs="+")
-    s.set_defaults(fn=cmd_scan)
-    s = sub.add_parser("fb")
-    s.add_argument("id")
-    s.add_argument("verdict", choices=["good", "bad"])
-    s.add_argument("note", nargs="*")
-    s.add_argument("--fix", help="doğru cevap: (kötü, düzeltilmiş) çifti olarak saklanır (DPO)")
-    s.set_defaults(fn=cmd_fb)
+
+    cmd("features", "anahtarlı özelliklerin durumu (config/features.toml + features.local.toml)",
+        cmd_features)
+    cmd("web", "uzaktan arayüz: sayfa + token'lı API (anahtarlı; uzaktan sadece WireGuard üzerinden)", cmd_web)
     a = p.parse_args()
     sys.exit(a.fn(a))
 

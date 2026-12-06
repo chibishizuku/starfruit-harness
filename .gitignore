@@ -6,3 +6,5 @@ eval/local.jsonl
 env.local.sh
 # kişisel: persona Yuzuru'nun ve konuşmalarının üzerine kurulacak, yayınlanmaz (şablon: config/persona.example.md)
 config/persona.md
+# makineye özel özellik anahtarları (features.toml varsayılanlarının üstüne yazılır)
+config/features.local.toml

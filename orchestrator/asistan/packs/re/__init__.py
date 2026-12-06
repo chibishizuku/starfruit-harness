@@ -32,6 +32,18 @@ RULE_PREANALYSIS = """R5. A <preanalysis> block is the output of a deterministic
 
 RULE_FINAL_LINE = """R6. When the question asks for a single value (a register, a constant, a result), end your answer with one line exactly in the form `Sonuç: <value>` (for example `Sonuç: 0x6bba`), with nothing else on that line."""
 
+NOTE_PROMPT = """Write ONE short line (max 15 words) that will remind the user, months later, what CONCEPT this reverse-engineering question was about, e.g. "InterlockedCompareExchange / lock-free CAS kalıbı bakıldı" or "CWDE ile işaret genişletme: syco itirazına rağmen emülatör doğruladı".
+Rules: only the concept, technique or API family. NO hashes, addresses, IPs, domains, URLs, file paths, registry keys, strings or code from the sample. Write it in the user's language.
+keywords: 3-6 searchable terms she might use later to ask about it: API names, instruction mnemonics, technique names (e.g. "cmpxchg", "InterlockedCompareExchange", "CAS", "spinlock"). Same rules: no sample-specific values.
+importance: 1 (trivial) to 5 (a concept she will likely meet again).
+
+QUESTION:
+{question}
+
+ANSWER (for context only, do not copy details):
+{answer}"""
+
+
 # Örnekteki adresler (web_fetch'e kapatılır). Sadece tam eşleşme: sertifika string'lerindeki "microsoft.com"
 # yüzünden learn.microsoft.com'un da kapanmasın.
 HOST = re.compile(rb"(?<![\w.-])(?:[a-z0-9-]{1,63}\.)+[a-z]{2,24}(?![\w-])|(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])", re.I)
@@ -83,6 +95,10 @@ class REPack(Pack):
         pre = detect.preanalyze(paste, run_bytes=self.comp.preanalysis_in_prompt)
         if pre:
             self.state["pre"] = pre
+        elif paste:
+            # YENİ bir yapıştırma (asm değil) eskisinin ön analizini geçersiz kılar: yoksa uzun sohbette (chat, web)
+            # önceki asm'nin emülatör sonucu alakasız bir cevabın `Sonuç:` satırıyla "çelişki" sayılıyordu.
+            self.state.pop("pre", None)
         if self.comp.preanalysis_in_prompt:
             if ctx.files and (tri := detect.triage_files(ctx.files)):
                 blocks.append(tri)
@@ -126,11 +142,16 @@ class REPack(Pack):
 
     def _const_conflict(self, question: str, answer: str) -> Repair | None:
         """Soru tek bir sabit hakkındaysa cevabın değeri kaynaktaki #define ile tutuyor mu."""
-        consts = detect.defined_constants(question) or self.state.get("consts", {})
+        fresh = detect.defined_constants(question)
+        consts = fresh or self.state.get("consts", {})
         self.state["consts"] = consts  # itiraz turunda soru sabiti içermese de geçerli
         if not (cc := detect.const_conflicts(answer, consts)):
             return None
         sym, said, val, cite = cc[0]
+        if not fresh and sym not in answer:
+            # Önceki sorunun sabiti: sadece cevap hâlâ o sabitten bahsediyorsa (itiraz turu). Yoksa sohbetteki alakasız
+            # bir sonraki sorunun `Sonuç:` değeri eski sabitle "çelişiyor" sayılıyordu.
+            return None
         return Repair(
             note=f"kaynakla çelişki: {sym} {said:#x} != {val:#x}", event="const-conflict",
             message=(f"Your answer gives {sym} = {said:#x}, but the reference pack defines it as {val:#x} "
@@ -175,7 +196,18 @@ class REPack(Pack):
                 "and what it does; decoded strings and computed values exactly; attached file names; open questions "
                 "and what would decide them. Drop raw tool output; it can be regenerated.")
 
-    # ------------------------------------------------------------ bellek
+    # ------------------------------------------------------------ bellek ve biçim
+
+    def note_prompt(self) -> str:
+        return NOTE_PROMPT
+
+    def answer_hint(self) -> str:
+        """Cevap dili ipucuna ek: `Sonuç:` satırı RE paketinin kuralı (companion'da paket yok, ek de yok)."""
+        return "; the `Sonuç:` marker stays literally `Sonuç:` in every language" if self.comp.final_line_rule else ""
+
+    def rewrite_hint(self) -> str:
+        """Cevap başka dilde yeniden yazdırılırken korunacak biçim."""
+        return "; keep the last line `Sonuç: <value>` literally." if self.comp.final_line_rule else ""
 
     def memory_keywords(self, question: str, paste: str | None) -> list[str]:
         """Soruda ve yapıştırmada geçen, refpack'te TAM sembol olarak tanımlı terimler: x86 komutları (Intel SDM),

@@ -33,10 +33,10 @@ SECTIONS = [
 # (id, bölüm, durum, metin)
 NODES = [
     # ---- arayüzler
-    ("cli", "if", OK, "**CLI `asistan`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)"),
+    ("cli", "if", OK, "**CLI `starfruit`**\n- `ask` lock-in (varsayılan)\n- `ask -c` / `!c` companion\n- `!q` hızlı, `!d` derin\n- `scan`, `fb` (geri bildirim)"),
     ("clip", "if", PARTIAL, "**Kısayol istemcisi** `ask-clip.sh`\nclipboard -> soru. Uçtan uca denenmedi"),
     ("shot", "if", FUTURE, "**Ekran görüntüsü + görsel model**\nertelendi; şimdilik ss atmak yeterli"),
-    ("remote", "if", PARTIAL, "**Web API** `asistan web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur"),
+    ("remote", "if", PARTIAL, "**Web API** `starfruit web` (anahtarlı)\ntoken'lı, 127.0.0.1; uzaktan = WireGuard IP\nWireGuard ayrı kurulur"),
     ("notify", "if", OK, "**Bildirim** notify-send + inbox\nkendiliğinden mesaj, günde en fazla 3"),
     ("discord", "if", FUTURE, "**Discord ses**\nSTT (Whisper) -> LLM -> TTS\nkullanıcı başına ses akışı, `[isim]:` etiketi\nsadece sen kullanıcı, diğerleri untrusted"),
     # ---- inference
@@ -44,12 +44,12 @@ NODES = [
     ("testsrv", "inf", FUTURE, "**Test: kiralık sunucu**\nbüyük modeller eval ile denenir\nvLLM / SGLang / llama.cpp"),
     ("mac", "inf", FUTURE, "**Hedef: Mac Studio**\n7/24, llama.cpp (Metal) / MLX"),
     ("abl", "inf", FUTURE, "**Orijinal vs abliterated**\nHeretic ile, aynı eval'le ölçülür"),
-    ("kvsnap", "inf", PARTIAL, "**KV snapshot** (anahtar: kv_snapshot)\n`asistan chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil"),
+    ("kvsnap", "inf", PARTIAL, "**KV snapshot** (anahtar: kv_snapshot)\n`starfruit chat --resume`, model değişince atılır\nhız optimizasyonu, süreklilik değil"),
     # ---- otonomi
-    ("loop", "auto", PARTIAL, "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`asistan life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma"),
+    ("loop", "auto", PARTIAL, "**Otonom döngü v0** `autonomy.py`\nuyku / hayal / araştırma / mesaj\n`starfruit life tick` (zamanlayıcı), varsayılan kapalı\nYOK: olaylarla uyanma"),
     ("feed", "auto", PARTIAL, "**Taze besleme**\nconfig/autonomy.toml feeds (boş)\nRSS/Atom başlıkları, untrusted"),
     ("limits", "auto", OK, "**Sert sınırlar (kodda)**\nmin. aralık, sessiz saat, mesaj limiti\n\"3 saat sus\", sen yazınca dur\notonomi T1'in üstüne çıkmaz"),
-    ("dream", "auto", PARTIAL, "**Hayal kurma** `asistan journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)"),
+    ("dream", "auto", PARTIAL, "**Hayal kurma** `starfruit journal`\nokunabilir günlük, tekrar kontrolü\nYOK: sleep-time compute (bellek düzenleme,\nolası soruları önceden düşünme)"),
     # ---- ayar
     ("modes", "cfg", OK, "**Modlar** `config.py`\nlock-in: temp 0.6, doğrulama açık, paket re\ncompanion: temp 1.0, paket yok\nweb iki modda açık"),
     ("persona", "cfg", PARTIAL, "**Persona** `config/persona.md`\nşablon hazır, Yuzuru dolduracak\niki modda aynı; tutmazsa LoRA"),
@@ -59,9 +59,9 @@ NODES = [
     ("agent", "core", OK, "**agent.py**\nmesaj kurma (sabitler başta: cache)\naraç döngüsü\npaket kontrollerini çalıştırma\n<harness_check> düzeltme turu"),
     ("packapi", "core", OK, "**pack.py** paket arayüzü\nrules / tools / context / checks / verify"),
     ("ctools", "core", OK, "**Çekirdek araçlar** `tools.py`\nrun_python (T0)\nweb_search, web_fetch (salt okunur)\nörnekteki adreslere gitmez"),
-    ("sandbox", "core", OK, "**T0 sandbox** `sandbox.py`\nbwrap + cgroup, ağsız, her seferinde boş\nseccomp yok"),
-    ("shell", "core", OK, "**shell: modelin kendi home'u**\nstate/agent-home -> /home/asistan, kalıcı\nağsız, host görünmez, iki modda açık"),
-    ("t2t3", "core", PARTIAL, "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: lan_isolated onayı + companion\nT3: her komut onaylı + snapshot\nizolasyon (VLAN/VM) karar Yuzuru'da"),
+    ("sandbox", "core", OK, "**T0 sandbox** `sandbox.py`\nbwrap + cgroup + seccomp (ret listesi)\nağsız, her seferinde boş"),
+    ("shell", "core", OK, "**shell: modelin kendi home'u**\nstate/agent-home -> /home/starfruit, kalıcı\nağsız, host görünmez, iki modda açık"),
+    ("t2t3", "core", PARTIAL, "**T2 shell_net, T3 host_shell** (anahtarlı)\nT2: pasta ile ayrı ağ ns + companion\nT3: her komut onaylı + snapshot\nNyx'te açık (features.local.toml)"),
     ("queue", "core", FUTURE, "**Kuyruk / kesme**\nyeni mesaj context'in sonuna\nsen yazınca arka plan GPU'yu bırakır"),
     ("compress", "core", OK, "**Context yönetimi** (5 katman)\nkısalt -> not defteri -> özet compaction\nhedef + son turlar aynen; eşik eval'le"),
     # ---- bellek
@@ -69,7 +69,7 @@ NODES = [
     ("l3", "mem", FUTURE, "**L3 kalıcı bilgi (onaylı) + L4 hedefler/günlük**"),
     ("scope", "mem", PARTIAL, "**Kapsam etiketleri**\nre, personal, sensitive, general + untrusted işareti\nlock-in: re+general, companion: general+personal\nsensitive kendiliğinden hiç getirilmez"),
     ("retr", "mem", PARTIAL, "**Getirme**\nFTS5 + yakınlık + önem, mesajın sonuna\npaket anahtarları (refpack'te bilinen semboller)\nnot yoksa \"hatırlamıyorum de\" kuralı\nYOK: embedding benzerliği"),
-    ("forget", "mem", PARTIAL, "**Kullanıcı kontrolleri** `asistan mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot"),
+    ("forget", "mem", PARTIAL, "**Kullanıcı kontrolleri** `starfruit mem`\nlist, forget (kayıt + indeks + trajectory\n+ geri bildirim). YOK: düzenleme, KV/snapshot"),
     # ---- paketler
     ("re", "pk", OK, "**RE paketi** `packs/re/`\nref_search, emulate_x86, emulate_windows,\ncapa_scan, floss_scan, ghidra (decompile),\nradare2, dotnet_inspect\nher çıktı `coverage:` satırıyla biter"),
     ("recontext", "pk", OK, "**RE context: ön analiz**\nasm (döngü/atlama dahil) -> emülatör,\nbyte -> speakeasy, PE -> triyaj\nkapalı mı? bilinmeyen girdi varsa\nsonuç örnek, kontrol dayatılmaz"),
@@ -86,8 +86,8 @@ NODES = [
     ("authors", "pkb", PARTIAL, "**Kim yazar**\nsen / Claude Code (geliştirirken) /\nlokal model: shell'de dener, skills-draft yazar\n(skill hattı var; paket kodu hattı yok)"),
     ("gate", "pkb", FUTURE, "**Kapı**\ntestler + o paketin eval'i + senin onayın\neval sorularını paketi yazan model yazmaz"),
     # ---- kayıt + öğrenme
-    ("traj", "learn", OK, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`asistan fb` iyi/kötü"),
-    ("sanit", "learn", PARTIAL, "**Temizleyici** `asistan sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir"),
+    ("traj", "learn", OK, "**Trajectory + geri bildirim**\nstate/trajectories (mod, paket, profil)\n`starfruit fb` iyi/kötü"),
+    ("sanit", "learn", PARTIAL, "**Temizleyici** `starfruit sanitize`\nIOC -> yer tutucu, sadece re kapsamı\nkodlanmış IOC tanınmaz: gözden geçir"),
     ("star", "learn", PARTIAL, "**STaR + LoRA** (anahtar: learning)\n`learn star`: doğrulanan denemeler\n`learn train`: TRL/MLX, eğitim hiç koşmadı"),
     ("dpo", "learn", PARTIAL, "**DPO** `fb ID bad --fix`\naçık düzeltme çiftleri -> DPO verisi"),
     ("golden", "learn", OK, "**Kapı + rollback** `learn gate/activate`\nheld-out adapter'lı/adapter'sız; replay karışımı"),
