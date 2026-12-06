@@ -223,7 +223,7 @@ systemd-run --user --unit=llm-life --on-calendar='*:0/5' -E ASISTAN_SEARX=http:/
   /data/llm/repo/.venv/bin/asistan life tick
 ```
 
-Persona: `config/persona.md` (Yuzuru yazar; HTML yorumları modele gitmez; boşsa persona yok). İki modda aynı.
+Persona: `config/persona.md` (Yuzuru yazar; git'e girmez, şablon `config/persona.example.md`; HTML yorumları modele gitmez; boşsa persona yok). İki modda aynı.
 
 Yok (nihai): sleep-time compute (gece bellek birleştirme, olası soruları önceden düşünme), uyanma kararının
 olaylara bağlanması (ör. yeni RSS girdisi), KV snapshot'tan uyanma, bildirime cevap verme.

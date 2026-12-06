@@ -4,3 +4,5 @@ __pycache__/
 # yerel, yayınlanmaz: kişisel dosyalara bağlı eval soruları ve makineye özel ayarlar
 eval/local.jsonl
 env.local.sh
+# kişisel: persona Yuzuru'nun ve konuşmalarının üzerine kurulacak, yayınlanmaz (şablon: config/persona.example.md)
+config/persona.md

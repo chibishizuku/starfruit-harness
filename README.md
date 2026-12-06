@@ -171,6 +171,8 @@ tools/serve.sh                                   # llama-server; model and place
 
 The reference pack is built from sources you download yourself into `$ASISTAN_REFPACK/src/`: `phnt/` ([phnt](https://github.com/winsiderss/phnt)), `mingw-w64/` ([mingw-w64](https://www.mingw-w64.org) source, headers under `mingw-w64-headers/include`), `x86doc/` ([x86doc](https://github.com/HJLebbink/x86doc), Intel SDM as HTML), `capa-rules/` and `capa-sigs/` ([capa](https://github.com/mandiant/capa)), `attack/enterprise-attack.json` ([ATT&CK STIX](https://github.com/mitre-attack/attack-stix-data)).
 
+The persona lives in `config/persona.md`, which is not tracked; copy `config/persona.example.md` to start one.
+
 Paths default to `/data/llm/...` and can be changed with environment variables: `ASISTAN_STATE`, `ASISTAN_REFPACK`, `ASISTAN_RUNS`, `ASISTAN_PY_HOME`, `ASISTAN_SEARX`, `ASISTAN_WINE_DIR`, `LLM_URL`, `LLM_MODEL`, `LLM_CTX`. Without the reference pack the RE pack still runs, but nothing can be looked up.
 
 ## Repository

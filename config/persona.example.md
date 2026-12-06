@@ -1,4 +1,6 @@
 <!--
+ŞABLON. Kullanmak için: cp config/persona.example.md config/persona.md  (persona.md git'e girmez: kişisel)
+
 Persona: karakteri Yuzuru seçer (notlar). İki modda da aynı; system prompt'un en başına girer (prefix cache).
 HTML yorumları (bu blok gibi) modele GİTMEZ. Yorum dışında hiçbir şey yoksa persona boş sayılır.
 
