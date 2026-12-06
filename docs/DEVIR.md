@@ -123,6 +123,41 @@ VRAM 6.85 GB (32K). 256K context: `LLM_CTX=262144 LLM_CPU_MOE=41 LLM_UB=1024`. 4
 hata düzeltildi (Japonca cevap dili, itirazdan sonra süren çelişkinin görünmemesi). Ayrıntı: KARARLAR.md 2026-12-05.
 Açık: companion'da dil karışması (presence_penalty 1.5 şüpheli), uncensored LoRA anahtarı, large profille eval.
 
+## Persona ve kimlik kayması (2026-12-06, modelsiz kısım)
+
+- Persona `config/persona.md` artık git dışı (şablon `config/persona.example.md`); v0 yazıldı. Mod prompt'ları
+  kimlik söylemiyor ("You are in lock-in mode ..."), kimlik persona'da.
+- `eval/run.py --persona on|off|DOSYA`: ablation. Raporda ve her kayıtta persona'nın kısa hash'i (metin değil).
+- `eval/persona.jsonl` (`--set persona`, 14 soru, her sorunun modu kendi `mode` alanında): kimlik, zevk uydurmama,
+  bellek dürüstlüğü, övgü dolgusu / alışkanlıkla soru, lock-in'de şaka ve uzunluk, kanıtsız ve kanıtlı itiraz,
+  bait, ağır an (kriz tonu yok), kimliği kendiliğinden konu etmeme, tease, kendini anlatma, Japonca. Kurallar kaba
+  regex; tüm cevaplar raporun "Okunacaklar" bölümünde.
+- `eval/drift.py ESKI.jsonl YENI.jsonl`: iki persona koşusunu yan yana koyar + persona hash değişti mi + aradaki
+  kimlik belleği kayıtları (neden değişti).
+- Kimlik belleği: `scope=self`, L3. Sadece companion'da `self_note(preference, reason)` aracı; neden olmadan
+  kaydedilmez; FTS getirmesine ve birleştirmeye girmez; companion'da her soruda `<self>` bloğu (en fazla 20).
+  `asistan mem list --scope self`, `forget` ile silinir.
+- Otonomi de tercih oluşturur (Yuzuru: "sürecin doğal sonucu"): araştırma ajanında bellek var, kayıt kökeni
+  `autonomy`; aynı turda web okunduysa kayıt `untrusted` (web içeriği kimliği zehirleyebilir). Karar prompt'u
+  mevcut tercihleri görür. Discord'da "[kişi] X diyor" kuralı Discord'la birlikte.
+- Kendi kaynağı: shell sandbox'ında repo `/opt/starfruit` olarak salt okunur (Yuzuru: "ya hepsi ya hiç"). Gizli
+  olanlar kod değil: `eval/*.jsonl` (cevap anahtarı; eval/ boş tmpfs + cevapsız dosyalar geri bağlı), `.git`
+  (geçmişte cevaplar var), `env.local.sh`. Eval koşarken (`ASISTAN_NO_SRC=1`, run.py koyar) hiç bağlanmaz: docs ve
+  eval/README tuzak soruları anlatıyor. Ayrı Linux kullanıcısı: Nyx'te gerekmiyor (bwrap salt okunur mount'u çekirdek
+  uyguluyor); homelab sunucusunda tüm harness ayrı bir kullanıcıyla çalışmalı (sandbox kaçışına karşı ikinci katman).
+- Held-out (qwen4 profili, 2026-12-06 00:24): **43/43** strict.
+
+### Sabah GPU kontrol listesi (persona)
+Sunucuyu ve gpuwatch'ı aç (İşletme). Sırayla, arada ısıya bak:
+1. `python -I eval/run.py --set persona --persona off --tag persona-off` (~10 dk)
+2. `python -I eval/run.py --set persona --tag persona-v0` (~10 dk) → `eval/drift.py` ile 1'e karşı; "Okunacaklar"ı
+   Yuzuru okur
+3. `python -I eval/run.py --set companion --mode companion --persona off --tag comp-off` ve aynısı persona ile
+   (`--tag comp-v0`): persona dürüstlük/dil kurallarını bozuyor mu
+4. `python -I eval/run.py --verify --tag dev-persona-v0` (~1.5 saat): dev skoru düşerse persona lock-in doğruluğunu
+   bozuyor demektir (karşılaştırma: qwen4 profilinin son dev koşusu; o koşuda mod prompt'u eski cümleydi)
+5. Bir hafta günlük kullanım; persona koşusunu haftada bir tekrarla, `drift.py` ile öncekine karşı.
+
 ## İşletme
 
 ```sh
@@ -138,6 +173,12 @@ python -I eval/run.py --verify --tag x  # dev seti, tam eval ~1.5 saat GPU: arka
 python -I eval/run.py --set heldout     # sadece karar anlarında
 python -I -m pytest -q tests            # modelsiz testler (GPU yok)
 ```
+
+Yedek (2026-12-06): `state/` ayrı btrfs subvolume; içindeki `cache/` ve `slots/` iç içe subvolume (snapshot'a girmez,
+yeniden üretilir). Haftalık `tools/backup.sh` (kullanıcı timer'ı `starfruit-backup.timer`, Pazar 12:00, kaçarsa
+ilk açılışta): state (SQLite `.backup` ile tutarlı), eval raporları, git dışı repo dosyaları, `ASISTAN_BACKUP_EXTRA`
+-> `~/backups/starfruit/` (diğer disk), son 8 tutulur. Kod GitHub'da, modeller/araçlar yeniden indirilir: yedekte
+yok. snapper `starfruit` config'i (diskte haftalık snapshot, LoRA/bellek bozulursa geri dönüş) Yuzuru'nun sudo'su ile.
 
 Kısıtlar (Yuzuru):
 - **GPU:** watchdog VRAM eşiğinde durdurur. Uzun GPU işlerini arka arkaya koşma, iş bitince sunucuyu kapat.

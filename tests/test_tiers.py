@@ -115,3 +115,23 @@ def test_t3_prompt_shows_control_characters():
     assert "\x1b" not in shown and "\r" not in shown  # ham kontrol karakteri yok
     assert "\\x0d" in shown and "\\x1b" in shown and "rm -rf" in shown
     assert visible("ls \u202e") == "ls \\u202e"  # sağdan-sola işareti de görünür
+
+
+# ---------------------------------------------------------------- kendi kaynağı, salt okunur (2026-12-06)
+
+def test_source_view_read_only_and_answer_key_hidden(tmp_path, monkeypatch):
+    import shutil
+    import pytest
+    from asistan.core import sandbox
+    if not shutil.which("bwrap"):
+        pytest.skip("bwrap yok")
+    monkeypatch.delenv("ASISTAN_NO_SRC", raising=False)
+    cmd = ("test -f /opt/starfruit/orchestrator/asistan/core/agent.py && echo CODE; "
+           "ls /opt/starfruit/eval | grep -c jsonl; test -f /opt/starfruit/eval/run.py && echo RUNPY; "
+           "wc -c < /opt/starfruit/env.local.sh; ls -A /opt/starfruit/.git | wc -l; "
+           "touch /opt/starfruit/x 2>/dev/null || echo RO")
+    out = sandbox.run_shell(cmd, tmp_path).stdout.split()
+    want = ["CODE", "0", "RUNPY", *(["0"] if (sandbox.REPO / "env.local.sh").exists() else []), "0", "RO"]
+    assert out == want
+    monkeypatch.setenv("ASISTAN_NO_SRC", "1")
+    assert "CODE" not in sandbox.run_shell(cmd, tmp_path).stdout  # eval sırasında hiç yok

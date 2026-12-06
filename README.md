@@ -155,6 +155,14 @@ Toward a general assistant. The model is the biggest lever; the harness can make
 
 What must not change: crutches stay switches, the sandbox and permission tiers stay, data is never instructions, and new features go into packs so the core stays small.
 
+Questions I hope it helps answer along the way (side goals, not promises; it won't settle whether a model "really understands"):
+
+- How much of a character comes from the prompt, and how much from the weights?
+- How much does memory create a sense of continuity, and how much does the model invent when memory is empty?
+- Does a self-training loop teach skills, or only memorization?
+- With the same model, how much does the harness change the result?
+- Given its own harness code, how well can the model explain its own behavior?
+
 ## Setup
 
 *Rough notes, not a polished installer. Linux only.*

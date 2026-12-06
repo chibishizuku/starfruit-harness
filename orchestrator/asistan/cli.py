@@ -9,7 +9,7 @@
   Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
   asistan fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
   asistan learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
-  asistan mem list [--scope re]      bellekteki kayıtlar
+  asistan mem list [--scope re]      bellekteki kayıtlar (--scope self: karakterin kendi tercihleri ve nedenleri)
   asistan mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
   asistan mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
   asistan ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz

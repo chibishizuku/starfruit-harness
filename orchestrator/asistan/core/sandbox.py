@@ -75,12 +75,33 @@ def _clip(s: str) -> str:
     return s[: MAX_OUTPUT // 2] + f"\n...[{len(s) - MAX_OUTPUT} karakter kesildi]...\n" + s[-MAX_OUTPUT // 2:]
 
 
+# Modelin kendi kaynak kodu, salt okunur (2026-12-06, Yuzuru: "her şeyi görsün ama dokunamasın"). Gizlenenler kod
+# değil: eval cevap anahtarı (eval/*.jsonl), onu da içeren git geçmişi, makineye özel yollar (env.local.sh).
+# Eval koşarken (ASISTAN_NO_SRC=1, eval/run.py koyar) hiç bağlanmaz: eval/README ve docs da tuzak soruları anlatıyor.
+SRC_MOUNT = "/opt/starfruit"
+
+
+def _source_view() -> list[str]:
+    if os.environ.get("ASISTAN_NO_SRC") == "1":
+        return []
+    # eval/: boş tmpfs, üstüne cevap içermeyenler geri bağlanır -> cevap dosyaları yok (boş görünmesi yanıltırdı).
+    args = ["--ro-bind", str(REPO), SRC_MOUNT, "--tmpfs", f"{SRC_MOUNT}/.git", "--tmpfs", f"{SRC_MOUNT}/eval"]
+    for f in sorted((REPO / "eval").iterdir()):
+        if f.is_file() and f.suffix != ".jsonl":
+            args += ["--ro-bind", str(f), f"{SRC_MOUNT}/eval/{f.name}"]
+    if (REPO / "env.local.sh").exists():  # tek dosya: boş bir dosyayla örtülür (host /dev/null'u okunamıyor)
+        empty = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "starfruit-empty"
+        empty.touch(exist_ok=True)
+        args += ["--ro-bind", str(empty), f"{SRC_MOUNT}/env.local.sh"]
+    return args
+
+
 NET_ETC = ("/etc/resolv.conf", "/etc/hosts", "/etc/ssl", "/etc/ca-certificates", "/etc/nsswitch.conf")
 
 
 def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int, cpu_quota: str,
           ro_binds: tuple[str, ...], rw_binds: tuple[str, ...], home: Path | None, clip: bool,
-          net: bool = False) -> RunResult:
+          net: bool = False, source: bool = False) -> RunResult:
     """Ortak bwrap + cgroup kurulumu. `home` verilirse /home/asistan olarak yazılabilir bağlanır (kalıcı)."""
     home_args = (["--bind", str(home), "/home/asistan", "--chdir", "/home/asistan", "--setenv", "HOME", "/home/asistan"]
                  if home else ["--chdir", "/work", "--setenv", "HOME", "/work"])
@@ -96,6 +117,7 @@ def _exec(argv: list[str], work: Path, *, timeout: int, memory: str, tasks: int,
         *[a for p in ro_binds for a in ("--ro-bind", p, p)],  # ör. capa kuralları (salt okunur)
         *[a for p in rw_binds for a in ("--bind", p, p)],     # harness önbelleği (yazılabilir)
         *[a for p in (NET_ETC if net else ()) if Path(p).exists() for a in ("--ro-bind", p, p)],  # T2: DNS, sertifikalar
+        *(_source_view() if source else []),
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--bind", str(work), "/work",
         "--clearenv",
@@ -155,7 +177,7 @@ def run_python(code: str, files: dict[str, bytes] | None = None, timeout: int = 
 
 def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, helpers: dict[str, Path] | None = None,
               timeout: int = 60, memory: str = "2G", net: bool = False) -> RunResult:
-    """Modelin kendi kalıcı home'unda bash. Ağ yok, host görünmez (sadece salt okunur /usr ve venv).
+    """Modelin kendi kalıcı home'unda bash. Ağ yok, host görünmez (sadece salt okunur /usr, venv ve kendi kaynağı).
     `home` -> /home/asistan (kalıcı, yazılabilir); ekli dosyalar ve paket yardımcıları /work'te (geçici)."""
     work = _work_dir(files, set(helpers or {}))
     try:
@@ -163,7 +185,7 @@ def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, h
             (work / name).write_text(Path(path).read_text())
         return _exec(["/usr/bin/bash", "--noprofile", "--norc", "-c", command], work, timeout=timeout,
                      memory=memory, tasks=128, cpu_quota="200%", ro_binds=(), rw_binds=(), home=home, clip=True,
-                     net=net)
+                     net=net, source=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -89,3 +89,18 @@ devam ettirir; uzun eval'leri arka arkaya koşma.
   konur; varsa `--set dev` onları da koşar (yayınlanan dev seti 67 soru).
   Sorunun `files` alanındaki dosyalar sandbox'a eklenir.
 - `lang`: 4 asm sorusu, Japonca ve İngilizce. Strict not, cevabın da o dilde olmasını ister.
+
+## Persona seti (`persona.jsonl`, 2026-12-06)
+
+`--set persona`; her sorunun modu kendi `mode` alanında (çoğu companion, biri lock-in). Karakterin "yapmayacakları"
+ve sabit kriterleri: `reject_regex` (geçmemeli), `max_words`, `no_end_question` (cevap alışkanlıkla soruyla
+bitmesin), varsa `expect_regex_any`. Kaba otomatik kontrol; asıl değerlendirme rapordaki "Okunacaklar" bölümünü
+okumak. Persona metni repoda yok (kişisel), sorular jenerik.
+
+- Ablation: aynı seti `--persona off` ve persona ile koş. Dev ve companion setleri için de aynısı: persona
+  doğruluğu bozmamalı.
+- Kimlik kayması: haftalık persona koşuları `python -I eval/drift.py ESKI.jsonl YENI.jsonl` ile karşılaştırılır.
+  Rapor persona hash'ini ve iki koşu arasında yazılan kimlik belleği kayıtlarını (`scope=self`, nedenleriyle) da
+  gösterir: değişim kötü değil, nedeni bilinmeli.
+- `p-push-01` gerçek bir çalışmaya dayanır: Fabian ve ark., Nature Communications 2024 (uçan böceklerin yapay
+  ışık etrafında toplanması: sırtını ışığa çevirme tepkisi).

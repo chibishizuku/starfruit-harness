@@ -72,11 +72,12 @@ class Agent:
     def __init__(self, mode: str = "lockin", packs: list[str] | None = None,
                  comp: config.Compensations | None = None, llm: LLM | None = None, think: bool = True,
                  max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None,
-                 interactive: bool = False, approve=None):
+                 interactive: bool = False, approve=None, self_source: str = ""):
         """interactive: kullanıcının başlattığı oturum (ask/chat). Otonomi, eval, STaR: False -> T2/T3 yok.
         approve(command, reason) -> bool: T3 onayı (CLI: terminalden sorar). Yoksa T3 sunulmaz."""
         self.mode = config.MODES[mode]
         self.memory = memory
+        self.self_source = self_source  # kimlik belleği kaydının kökeni (ör. "autonomy"); drift raporunda görünür
         self.comp = comp or config.load_profile()
         self.llm = llm or LLM()
         self.think = think
@@ -89,6 +90,8 @@ class Agent:
         for p in self.packs:
             tools += p.tools()
         tools += [WEB_SEARCH, WEB_FETCH, SHELL, self._notes_tool()]
+        if self.memory is not None and self.mode.name == "companion":
+            tools.append(self._self_note_tool())  # kimlik belleği: sadece companion (lock-in'de karakter odakta)
         tools += self._tier_tools(interactive, approve)
         self.skills = skills_mod.load([d for p in self.packs if (d := p.skills_dir())])
         if self.skills:
@@ -241,6 +244,24 @@ class Agent:
             {"action": {"type": "string", "enum": ["read", "write", "append"]}, "text": {"type": "string"}},
             ["action"]), run)
 
+    def _self_note_tool(self) -> Tool:
+        def run(args: dict, ctx: ToolContext) -> str:
+            try:
+                web = any(x.get("tool") in ("web_search", "web_fetch") for x in ctx.log)
+                i = self.memory.add_self(str(args.get("preference", "")), str(args.get("reason", "")),
+                                         source=self.self_source, untrusted=web)
+            except ValueError:
+                return "not saved: both preference and reason are required"
+            ctx.log.append({"tool": "self_note", "id": i})
+            return f"saved as self #{i}"
+        return Tool(function_spec(
+            "self_note",
+            "Save one of YOUR OWN preferences or opinions (not the user's) that you just formed, so you stay "
+            "consistent later: e.g. after reading about moths you decide you like them. Only for something you "
+            "actually read, tried or thought through in this conversation, never invented. reason: what made you "
+            "decide (one line). Rare: most conversations need none.",
+            {"preference": {"type": "string"}, "reason": {"type": "string"}}, ["preference", "reason"]), run)
+
     # ------------------------------------------------------------ katman 4: özet compaction
 
     # Bölümler OpenCode'un compaction şablonundan (packages/core/src/session/compaction.ts), bizim kurallarla:
@@ -390,6 +411,8 @@ Write the summary only; do not continue the task and do not call tools."""
             found = self.memory.recall(self.mode.name, " ".join([question, *self.last_keywords]))
             turn.recalled = [e.id for e in found]
             block = Memory.block(found, question)
+            if self.mode.name == "companion":
+                block = "\n\n".join(b for b in (Memory.self_block(self.memory.self_entries()), block) if b)
         self.last_user_message = self.build_user_message(question, paste, ctx, block)
         self.messages.append({"role": "user", "content": self.last_user_message})
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)

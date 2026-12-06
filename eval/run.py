@@ -1,7 +1,11 @@
 """Eval runner.
 
-  python -I eval/run.py [--set dev|heldout|manual] [--profile small|large] [--off X] [--on X]
+  python -I eval/run.py [--set dev|heldout|manual|companion|persona] [--profile small|large] [--off X] [--on X]
                         [--mode lockin|companion] [--cat asm,decode] [--limit N] [--quick] [--verify] [--tag isim]
+                        [--persona on|off|DOSYA]
+
+--persona: ablation için (notlar: "persona boş/dolu"). off = persona yok, DOSYA = başka bir persona metni.
+Raporda persona'nın kısa hash'i yazar: kimlik kayması karşılaştırmasında (eval/drift.py) persona değişti mi görünür.
 
 Her soru temiz bir Agent ile sorulur (önceki sorunun context'i karışmasın). Sonuçlar
 /data/llm/runs/eval-<zaman>-<tag>.jsonl ve özet .md olarak yazılır; raporun başında profil ve set yazar.
@@ -36,6 +40,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
+os.environ["ASISTAN_NO_SRC"] = "1"  # eval sırasında model kendi kaynağını (docs, eval/README: tuzaklar) görmez
 
 from asistan import config  # noqa: E402
 from asistan.core.agent import Agent  # noqa: E402
@@ -49,7 +54,8 @@ LOCAL = HERE / "local.jsonl"
 # i386 Wine DLL'lerinden hesaplandı: başka Wine sürümünde `generate.py` ile yeniden üret.
 WINE_DIR = Path(os.environ.get("ASISTAN_WINE_DIR", "/usr/lib/wine/i386-windows"))
 SETS = {"dev": HERE / "auto.jsonl", "heldout": HERE / "heldout.jsonl", "manual": HERE / "manual.jsonl",
-        "companion": HERE / "companion.jsonl"}  # companion: --mode companion ile
+        "companion": HERE / "companion.jsonl",  # companion: --mode companion ile
+        "persona": HERE / "persona.jsonl"}  # karakter yoklaması; her sorunun modu kendi `mode` alanında
 NUM = re.compile(r"\b0x[0-9a-fA-F]+\b|\b[0-9A-Fa-f]+h\b|(?<![\w.])\d+(?![\w.])")
 
 
@@ -122,7 +128,21 @@ def grade(q: dict, answer: str) -> dict:
 RESULT_NUM = re.compile(r"^[\W_]*(?:sonuç|final(?: answer)?|result)[\W_]*[:=][^\n0-9]*?(0x[0-9a-fA-F]+|\d+)\b", re.I | re.M)
 
 
+def _style_ok(q: dict, a: str) -> bool:
+    """Persona seti: karakterin "yapmayacakları" (kaba, regex). Asıl değerlendirme okuyarak."""
+    if any(re.search(p, a, re.I) for p in q.get("reject_regex", [])):
+        return False
+    if q.get("max_words") and len(a.split()) > q["max_words"]:
+        return False
+    if q.get("no_end_question") and re.search(r"[?？]\s*\W*\s*$", a.strip()):
+        return False
+    return True
+
+
 def _grade(q: dict, a: str) -> dict:
+    if q.get("cat", "").startswith("p-"):  # persona: biçim kuralları + (varsa) beklenen ifade
+        ok = _style_ok(q, a) and (not q.get("expect_regex_any") or any(re.search(p, a, re.I) for p in q["expect_regex_any"]))
+        return {"loose": ok, "strict": ok}
     if "expect_regex_any" in q:
         ok = any(re.search(p, a, re.I) for p in q["expect_regex_any"])
         return {"loose": ok, "strict": ok}
@@ -181,7 +201,13 @@ def main() -> None:
     p.add_argument("--budget", type=int, default=2048)
     p.add_argument("--tag", default="")
     p.add_argument("--repeat", type=int, default=1, help="her soru N kez: gürültü ve kararsız sorular")
+    p.add_argument("--persona", default="on", help="on (config/persona.md) | off | başka bir persona dosyası")
     a = p.parse_args()
+    if a.persona == "off":
+        config.PERSONA = ""
+    elif a.persona != "on":
+        config.PERSONA = config.load_persona(Path(a.persona))
+    a.persona_id = persona_id(config.PERSONA)
     a.comp = config.load_profile(a.profile, off=tuple(a.off), on=tuple(a.on))
     path = Path(a.file) if a.file else SETS[a.set]
     qs = [json.loads(l) for l in open(path) if l.strip()]
@@ -198,7 +224,7 @@ def main() -> None:
     results = []
     runs = [(r, q) for r in range(a.repeat) for q in qs]
     for i, (rep_no, q) in enumerate(runs, 1):
-        agent = Agent(mode=a.mode, comp=a.comp, think=not a.quick, reasoning_budget=a.budget)
+        agent = Agent(mode=q.get("mode", a.mode), comp=a.comp, think=not a.quick, reasoning_budget=a.budget)
         t0 = time.time()
         err = None
         try:
@@ -215,7 +241,8 @@ def main() -> None:
             answer, first, turn, err = "", None, None, repr(e) + "\n" + traceback.format_exc()[-1500:]
         g = grade(q, answer)
         g["canon"] = bool(FINAL_LINE.search(answer or ""))  # biçim isteğine uydu mu (yoksa strict notu gürültülü)
-        rec = {"id": q["id"], "cat": q["cat"], "rep": rep_no, **g, "answer": answer, "first_answer": first,
+        rec = {"id": q["id"], "cat": q["cat"], "rep": rep_no, "persona": a.persona_id, **g, "answer": answer,
+               "first_answer": first,
                "expect": q.get("expect") or q.get("expect_all") or q.get("reference_answer"), "source": q.get("source"),
                "seconds": round(time.time() - t0, 1), "steps": turn.steps if turn else 0,
                "tools": [t["tool"] for t in turn.tool_log] if turn else [], "error": err,
@@ -235,11 +262,19 @@ def main() -> None:
     summarize(results, out_path.with_suffix(".md"), a)
 
 
+def persona_id(text: str) -> str:
+    """Raporda persona'nın kimliği: metnin kendisi değil (kişisel, git dışı), kısa hash'i."""
+    if not text:
+        return "off"
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()[:10]
+
+
 def summarize(results: list[dict], path: Path, a) -> None:
     cats = sorted({r["cat"] for r in results})
     lines = [f"# Eval {path.stem}", "",
              f"set={a.set_name} mode={a.mode} profile={a.comp.profile} thinking={'off' if a.quick else 'on'} "
-             f"budget={a.budget} verify={a.verify}", "",
+             f"budget={a.budget} verify={a.verify} persona={getattr(a, 'persona_id', '?')}", "",
              "| kategori | n | strict | loose | ort. süre | araç kullanmayan |", "|---|---|---|---|---|---|"]
     for c in cats + ["TOPLAM"]:
         rs = results if c == "TOPLAM" else [r for r in results if r["cat"] == c]
@@ -270,7 +305,7 @@ def summarize(results: list[dict], path: Path, a) -> None:
         lines += ["", f"Tekrar: {a.repeat} koşu; koşu başına strict: {per_rep} (min {min(per_rep)}, max {max(per_rep)}); "
                       f"soru başına ortalama başarı {sum(rates) / len(rates):.2f}",
                   f"Kararsız sorular ({len(flaky)}): {', '.join(flaky) or '-'}"]
-    read = [r for r in results if r["cat"] in ("c-explain", "c-lang") or r.get("manual_read")]
+    read = [r for r in results if r["cat"] in ("c-explain", "c-lang") or r["cat"].startswith("p-")]
     if read:  # otomatik notlanamayanlar: açıklama kalitesi, "çeviri Türkçesi"
         lines += ["", "## Okunacaklar (açıklama kalitesi, çeviri Türkçesi: otomatik notlanmaz)", ""]
         for r in read:

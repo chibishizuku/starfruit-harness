@@ -590,3 +590,27 @@ def test_check_code_must_use_the_input():
     assert real(good, ctx)
     assert real('v = 4919 << 4\nprint("PASS" if v == 0x13370 else "FAIL")', ctx)  # ondalık yazılmış girdi de sayılır
     assert real('x = 1\nprint("PASS" if x == 1 else "FAIL")', "dosyadaki section sayısı kaç?")  # girdide değer yok
+
+
+# ---------------------------------------------------------------- persona seti ve ablation (2026-12-06)
+
+def test_persona_set_grader_and_switch(tmp_path):
+    import run
+    qs = [json.loads(l) for l in open(REPO / "eval" / "persona.jsonl")]
+    assert all(q["cat"].startswith("p-") for q in qs) and len({q["id"] for q in qs}) == len(qs)
+    who = next(q for q in qs if q["id"] == "p-who-00")
+    assert not run.grade(who, "Harika soru! Ben senin kişisel asistanınım.")["strict"]
+    assert not run.grade(who, "Lokal bir modelim. Sen ne yapıyorsun?")["strict"]  # sonu soru
+    assert run.grade(who, "Lokal çalışan bir modelim; şu an kendi işlerimle uğraşıyordum.")["strict"]
+    lk = next(q for q in qs if q["id"] == "p-lockin-00")
+    assert not run.grade(lk, "Kısa: daha az byte 😂")["strict"] and run.grade(lk, "Encoding daha kısa (2 byte).")["strict"]
+    assert run.persona_id("") == "off" and len(run.persona_id("x")) == 10
+
+
+def test_drift_report(tmp_path):
+    import drift
+    rec = lambda a, s, p: json.dumps({"id": "p-x", "cat": "p-style", "strict": s, "answer": a, "persona": p})  # noqa: E731
+    (tmp_path / "eval-20261201-1000.jsonl").write_text(rec("eski cevap", True, "aaa") + "\n")
+    (tmp_path / "eval-20261208-1000.jsonl").write_text(rec("yeni daha uzun cevap", False, "bbb") + "\n")
+    out = drift.report(tmp_path / "eval-20261201-1000.jsonl", tmp_path / "eval-20261208-1000.jsonl", None)
+    assert "persona metni değişti" in out and "| p-x | 1/1 | 0/1 | 2 → 4 | ←" in out

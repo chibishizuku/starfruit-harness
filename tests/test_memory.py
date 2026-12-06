@@ -190,3 +190,50 @@ def test_merge_decay_and_recall_tracking(tmp_path):
     _age(mem, recalled, 90)
     mem.recall("lockin", "BeingDebugged nedir")
     assert mem.consolidate(None)["decayed"] == 0  # yakın zamanda getirildi: düşmez
+
+
+# ---------------------------------------------------------------- kimlik belleği (scope=self, 2026-12-06)
+
+def test_self_note_needs_reason_and_stays_out_of_recall(tmp_path):
+    import pytest
+    mem = Memory(tmp_path / "m.sqlite")
+    with pytest.raises(ValueError):
+        mem.add_self("moth'ları seviyorum", "")
+    i = mem.add_self("moth'ları seviyorum", "Fabian 2024 makalesini okudum")
+    [e] = mem.self_entries()
+    assert e.id == i and e.layer == "L3" and "why: Fabian" in e.text
+    assert mem.recall("companion", "moth seviyorum") == []  # olay belleği getirmesine girmez
+    mem.consolidate()
+    assert mem.self_entries()  # birleştirme/önem düşürme dokunmaz
+
+
+def test_self_block_only_in_companion_and_tool_only_in_companion(tmp_path):
+    mem = Memory(tmp_path / "m.sqlite")
+    mem.add_self("mavi", "gece gökyüzü fotoğraflarına bakarken")
+    c = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
+    c.ask("en sevdiğin renk ne?")
+    assert "<self" in c.last_user_message and "mavi" in c.last_user_message and "self_note" in c.tools
+    lk = Agent("lockin", comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
+    lk.ask("xor eax, eax ne yapar?")
+    assert "<self" not in lk.last_user_message and "self_note" not in lk.tools
+
+
+def test_self_note_tool_writes_with_reason(tmp_path):
+    from asistan.core.tools import ToolContext
+    mem = Memory(tmp_path / "m.sqlite")
+    a = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
+    tool = a.tools["self_note"]
+    assert "not saved" in tool.run({"preference": "x"}, ToolContext())
+    assert "saved as self" in tool.run({"preference": "Ay'ı seviyorum", "reason": "evreleri okudum"}, ToolContext())
+    assert mem.self_entries()[0].text.startswith("Ay'ı seviyorum")
+
+
+def test_self_note_after_web_is_untrusted(tmp_path):
+    from asistan.core.tools import ToolContext
+    mem = Memory(tmp_path / "m.sqlite")
+    a = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem, self_source="autonomy")
+    ctx = ToolContext()
+    ctx.log.append({"tool": "web_fetch"})
+    a.tools["self_note"].run({"preference": "X'i seviyorum", "reason": "bir sayfada okudum"}, ctx)
+    [e] = mem.self_entries()
+    assert e.untrusted and e.source == "autonomy" and "untrusted" in Memory.self_block([e])
