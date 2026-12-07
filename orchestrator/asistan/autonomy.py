@@ -27,7 +27,8 @@ from .core.memory import Memory
 from . import envvars
 
 CFG_FILE = config.REPO / "config" / "autonomy.toml"
-SERVER_HEALTH = "http://127.0.0.1:8080/health"
+from .core.llm import BASE_URL as _LLM_URL  # noqa: E402
+SERVER_HEALTH = f"{_LLM_URL}/health"
 GPU_STATE = Path(envvars.get("RUNS", "/data/llm/runs")) / "gpu-state.json"
 
 DECIDE_SCHEMA = {"type": "object", "properties": {
@@ -296,6 +297,8 @@ def _research(topic: str) -> str:
     from .core.agent import Agent
     # Bellek: kimlik belleği (`self_note`) için (Yuzuru 2026-12-06: "oluştursun, sürecin doğal sonucu"). Web okunan
     # turda yazılan tercih untrusted işaretlenir; drift raporu ve `mem list --scope self` kökeni gösterir.
-    agent = Agent("companion", packs=[], memory=Memory(), max_steps=6, self_source="autonomy")
+    # memory_read=False: Yuzuru hakkındaki bilgiler ve hassas kayıtlar bu ajanın context'ine hiç girmez (web'de arama
+    # yapıyor; kişisel bilgi sorguya sızmasın). Kimlik belleği ve self_note kalır.
+    agent = Agent("companion", packs=[], memory=Memory(), max_steps=6, self_source="autonomy", memory_read=False)
     turn = agent.ask(f"Kısaca araştır ve kaynak göster (en fazla 10 satır): {topic}")
     return turn.answer[:3000]

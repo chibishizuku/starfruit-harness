@@ -153,9 +153,14 @@ class Memory:
         return cur.lastrowid
 
     def record_turn(self, llm, mode: str, question: str, answer: str, used_web: bool, source: str,
-                    keywords: list[str] | None = None, note_prompt: str | None = None) -> str:
+                    keywords: list[str] | None = None, note_prompt: str | None = None,
+                    sensitive_topics: list[str] | None = None) -> str:
         """Bir soru bittiğinde ne kalacağı. Kullanıcıya gösterilecek kısa bir durum metni döner.
-        `keywords`: paketin deterministik anahtar terimleri (modelinkilere eklenir)."""
+        `keywords`: paketin deterministik anahtar terimleri (modelinkilere eklenir).
+        `sensitive_topics`: bu konuşmada context'e girmiş hassas kayıtların konu kelimeleri (Turn.sensitive_topics).
+        Varsa companion ham kaydı `personal` değil `sensitive` kapsamında, aynı konu kelimeleriyle yazılır: cevap hassas
+        bilgiyi tekrar ettiyse sonra sadece Yuzuru o konuyu açınca geri gelir (2026-12-07 inceleme: `personal` ham
+        kayıt FTS ile tetiksiz geri geliyordu)."""
         if not answer:
             return "bellek: cevap yok, kayıt yok"
         if RECALL_ASK.search(question):
@@ -181,6 +186,10 @@ class Memory:
             i = self.add(note, "re", "L2", int(out.get("importance", 2)), used_web, source)
             return f"bellek #{i}: {note}"
         raw = f"Soru: {question[:1500]}\nCevap: {answer[:3000]}"
+        if sensitive_topics:
+            raw += f" (konu: {', '.join(sensitive_topics)})"
+            i = self.add(raw, "sensitive", "L1", 2, used_web, source, ttl_days=L1_DAYS)
+            return f"bellek #{i}: ham kayıt, hassas ({L1_DAYS} gün; sadece konu açılınca)"
         i = self.add(raw, WRITE_SCOPE[mode], "L1", 2, used_web, source, ttl_days=L1_DAYS)
         return f"bellek #{i}: ham kayıt ({L1_DAYS} gün)"
 
@@ -190,7 +199,7 @@ class Memory:
         terms = [t for t in re.findall(r"\w{3,}", query, re.U) if not t.isdigit()][:24]
         if not terms:
             return []
-        match = " OR ".join('"' + t.replace('"', "") + '"' for t in terms)
+        match = " OR ".join(_fts_terms(terms))
         scopes = READ_SCOPES[mode]
         rows = self.db.execute(
             f"SELECT e.id, e.created, e.layer, e.scope, e.text, e.importance, e.untrusted, e.source, "
@@ -245,13 +254,22 @@ class Memory:
         ("bugün") hassas bir kaydı çekmesin."""
         q = question.replace("İ", "i").replace("I", "ı").lower()
         out = []
-        for e in self.list(scope="sensitive", limit=500):
-            m = re.search(r"\(konu:\s*([^)]*)\)\s*$", e.text)
-            kws = [k.strip().replace("İ", "i").lower() for k in (m.group(1).split(",") if m else []) if len(k.strip()) >= 3]
+        now = datetime.now().isoformat(timespec="seconds")
+        for e in self.list(scope="sensitive", limit=500, alive_at=now):
+            kws = [k.replace("İ", "i").lower() for k in self.sensitive_topics(e) if len(k) >= 3]
             # Kelime BAŞINDAN eşleşir ("alerji" -> "alerjilerim" tutar; "aşk" -> "başka" tutmaz).
             if any(re.search(rf"(?<!\w){re.escape(k)}", q) for k in kws):
                 out.append(e)
+        # Önce Yuzuru'nun kendi yazdığı kalıcı notlar (L3), sonra en yeni konuşma kayıtları: biriken ham kayıtlar asıl
+        # notu SENSITIVE_MAX sınırının dışına itmesin.
+        out.sort(key=lambda e: (e.layer != "L3", -e.id))
         return out[:SENSITIVE_MAX]
+
+    @staticmethod
+    def sensitive_topics(e: Entry) -> list[str]:
+        """Hassas kaydın sonundaki `(konu: a, b)` kelimeleri."""
+        m = re.search(r"\(konu:\s*([^)]*)\)\s*$", e.text)
+        return [k.strip() for k in m.group(1).split(",") if k.strip()] if m else []
 
     def import_notes(self, path: Path) -> dict[str, int]:
         """`- [core] ...` -> about (her soruda), `- [recall] ...` -> general (konu geçince FTS ile),
@@ -323,6 +341,13 @@ class Memory:
                     importance = int(out.get("importance", 2))
                 except Exception:
                     summary = None
+            if summary and scope == "sensitive":
+                # Hassas özet de sadece konu açılınca gelsin: ham kayıtların konu kelimeleri özete taşınır. Konusu
+                # olmayan hassas özet hiç getirilemezdi: özetlenmemiş sayılır (süresi dolunca silinir).
+                topics = list(dict.fromkeys(t for x in items for t in Memory.sensitive_topics(
+                    Entry(x[0], x[1], "L1", scope, x[3], 2, False, ""))))
+                summary = re.sub(r"\s*\(konu:[^)]*\)\s*$", "", summary)
+                summary = f"{summary} (konu: {', '.join(topics)})" if topics else None
             if summary:
                 # Köken (OpenClaw'daki "entry origins" fikri): özet, türediği ham kayıtların trajectory kimliklerini
                 # taşır. Ham silinince tek iz bu; `forget` özeti silerken kaynak trajectory'leri de siler.
@@ -368,11 +393,14 @@ class Memory:
 
     # ------------------------------------------------------------ kullanıcı kontrolleri
 
-    def list(self, scope: str | None = None, limit: int = 50) -> list[Entry]:
-        q = "SELECT id, created, layer, scope, text, importance, untrusted, source FROM entries"
+    def list(self, scope: str | None = None, limit: int = 50, alive_at: str | None = None) -> list[Entry]:
+        """alive_at: bu zamanda süresi dolmamış olanlar (getirme için; `mem list` hepsini gösterir)."""
+        q = "SELECT id, created, layer, scope, text, importance, untrusted, source FROM entries WHERE 1=1"
         args: tuple = ()
         if scope:
-            q, args = q + " WHERE scope = ?", (scope,)
+            q, args = q + " AND scope = ?", (scope,)
+        if alive_at:
+            q, args = q + " AND (expires IS NULL OR expires > ?)", (*args, alive_at)
         rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
         return [Entry(*r[:6], bool(r[6]), r[7]) for r in rows]
 
@@ -427,6 +455,22 @@ def _split_sources(source: str | None) -> list[str]:
 
 def _join_sources(sources) -> str:
     return " ".join(dict.fromkeys(s for src in sources for s in _split_sources(src)))
+
+
+# Türkçe ekler: "alerjilerim" sorusu "alerji" notunu bulmalı. FTS5 unicode61 kök bulmaz; kaba ama deterministik
+# çözüm: uzun harf kelimelerine ilk PREFIX_LEN harfiyle önek sorgusu da eklenir. Tam eşleşen terim hem tam hem önek
+# olarak sayıldığı için bm25'te öne geçer. Tanımlayıcılar (rakam/alt çizgi içeren) olduğu gibi kalır.
+PREFIX_LEN = 5
+
+
+def _fts_terms(terms: list[str]) -> list[str]:
+    out = []
+    for t in dict.fromkeys(terms):
+        t = t.replace('"', "")
+        out.append(f'"{t}"')
+        if len(t) > PREFIX_LEN and t.isalpha():
+            out.append(f'"{t[:PREFIX_LEN]}"*')
+    return list(dict.fromkeys(out))
 
 
 def _plain(text: str) -> str:

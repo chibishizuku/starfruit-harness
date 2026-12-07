@@ -20,7 +20,7 @@ import httpx
 from .. import config
 from . import memory
 
-SERVER = "http://127.0.0.1:8080"
+from .llm import BASE_URL as SERVER  # LLM_URL; sabit adres değil
 
 
 def sessions_dir() -> Path:
@@ -41,6 +41,7 @@ def save(sid: str, agent) -> Path:
     p = sessions_dir() / f"{sid}.json"
     p.write_text(json.dumps({"id": sid, "mode": agent.mode.name, "packs": [x.name for x in agent.packs],
                              "messages": agent.messages[1:], "notes": agent.notes, "last_paste": agent.last_paste,
+                             "sensitive_topics": agent.sensitive_topics,
                              "saved": datetime.now().isoformat(timespec="seconds")}, ensure_ascii=False))
     return p
 
@@ -60,6 +61,8 @@ def restore_into(agent, saved: dict) -> None:
     agent.messages = [agent.messages[0], *saved["messages"]]
     agent.notes = saved.get("notes", "")
     agent.last_paste = saved.get("last_paste", "")
+    # Geri yüklenen mesajlarda hassas blok olabilir: devamdaki ham kayıtlar da hassas yazılsın.
+    agent.sensitive_topics = list(saved.get("sensitive_topics", []))
 
 
 # ---------------------------------------------------------------- KV snapshot

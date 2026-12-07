@@ -7,7 +7,8 @@ state/adapters/
   ACTIVE                etkin adapter'ın .gguf yolu; tools/serve.sh okur (`--lora`)
   history.json          etkinleştirme geçmişi (geri alma için)
 
-Kapı: sunucu adapter'la yeniden başlatılır, held-out seti koşulur, adapter'sız skorla karşılaştırılır.
+Kapı: sunucu adapter'la yeniden başlatılır, kapı seti (features.toml learning.gate.eval_set; varsayılan dev,
+held-out değil: her kapı koşusu bir bakış) koşulur, adapter'sız skorla karşılaştırılır.
 Düşüş `max_regression`'dan büyükse reddedilir. Base model kilidi (notlar): adapter eski base'e bağlıdır; model
 değişince yeniden eğitilir (veri seti taşınır, adapter taşınmaz).
 """
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from .. import config
 from ..core import memory
+from ..core.llm import BASE_URL
 
 LLAMA = config.REPO.parent / "llama.cpp-new"  # convert_lora_to_gguf.py; Qwen4 desteği olan sürüm
 SERVE = config.REPO / "tools" / "serve.sh"
@@ -88,7 +90,7 @@ def restart_server(lora: str | None) -> None:
     import httpx
     for _ in range(120):
         try:
-            if httpx.get("http://127.0.0.1:8080/health", timeout=2).status_code == 200:
+            if httpx.get(f"{BASE_URL}/health", timeout=2).status_code == 200:
                 return
         except Exception:
             pass
@@ -96,8 +98,8 @@ def restart_server(lora: str | None) -> None:
     raise RuntimeError("model sunucusu açılmadı")
 
 
-def heldout_score(tag: str) -> dict[str, tuple[int, int]]:
-    """Held-out eval'i koşar; kategori -> (strict doğru, toplam)."""
+def gate_score(tag: str) -> dict[str, tuple[int, int]]:
+    """Kapı setini koşar; kategori -> (strict doğru, toplam)."""
     gate = config.features()["learning"]["gate"]
     res = subprocess.run([sys.executable, "-I", str(config.REPO / "eval" / "run.py"), "--set", gate["eval_set"],
                           "--tag", tag], capture_output=True, text=True, cwd=config.REPO)
@@ -116,7 +118,7 @@ def _total(cats: dict[str, tuple[int, int]]) -> tuple[int, int]:
     return sum(v[0] for v in cats.values()), sum(v[1] for v in cats.values())
 
 
-def gate(name: str, *, restart=restart_server, score=heldout_score) -> dict:
+def gate(name: str, *, restart=restart_server, score=gate_score) -> dict:
     """Toplam düşüş `max_regression`'ı, HERHANGİ bir kategorideki düşüş `max_category_regression`'ı geçerse ret.
     Kategori kontrolü OpenJarvis'in BenchmarkGate'inden (küme başına gerileme): toplam aynı kalırken asm düşüp
     trap yükselirse tek sayı bunu gizler."""

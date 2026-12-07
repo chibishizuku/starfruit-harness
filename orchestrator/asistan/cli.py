@@ -35,11 +35,14 @@ from pathlib import Path
 
 from . import config
 from .core.agent import Agent
-from .core.memory import STATE as MEMORY_STATE, Memory
+from .core import memory as _memory
+from .core.memory import Memory
 
-STATE = MEMORY_STATE  # STARFRUIT_STATE ile değiştirilebilir (testler)
-TRAJ = STATE / "trajectories"
-FEEDBACK = STATE / "feedback.jsonl"
+
+def _state() -> Path:
+    """Çalışma anında okunur (STARFRUIT_STATE; testler memory.STATE'i geçici dizine çevirir). Import anında sabitlenen
+    yol, web API testinin trajectory'sini gerçek state'e yazdırıyordu (2026-12-07)."""
+    return _memory.STATE
 
 
 def _parse_overrides(q: str) -> tuple[str, bool, bool]:
@@ -85,9 +88,20 @@ def _approve_tty(command: str, reason: str) -> bool | str:
 
 
 def _save_trajectory(rec: dict) -> None:
-    TRAJ.mkdir(parents=True, exist_ok=True)
-    with open(TRAJ / f"{datetime.now():%Y-%m}.jsonl", "a") as f:
+    traj = _state() / "trajectories"
+    traj.mkdir(parents=True, exist_ok=True)
+    with open(traj / f"{datetime.now():%Y-%m}.jsonl", "a") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def save_trajectory(agent, turn, question: str, **extra) -> str:
+    """Süren konuşmanın (chat, web API) bir turu için trajectory kaydı. Kimliği döner (`starfruit fb ID`)."""
+    tid = uuid.uuid4().hex[:8]
+    _save_trajectory({"id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": agent.mode.scope,
+                      "mode": agent.mode.name, "packs": [p.name for p in agent.packs], "profile": agent.comp.profile,
+                      "sanitized": False, **extra, "question": question, "messages": agent.messages,
+                      "tool_log": turn.tool_log, "claims": [], "steps": turn.steps, "recalled": turn.recalled})
+    return tid
 
 
 def cmd_ask(a) -> int:
@@ -139,7 +153,8 @@ def cmd_ask(a) -> int:
         if turn.recalled:
             print(f"  · bellekten getirildi: {turn.recalled}", file=sys.stderr)
         print("  · " + memory.record_turn(agent.llm, mode, question, turn.answer, used_web, tid,
-                                                 keywords=agent.last_keywords, note_prompt=agent.note_prompt()), file=sys.stderr)
+                                          keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
+                                          sensitive_topics=turn.sensitive_topics), file=sys.stderr)
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
     print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
@@ -182,15 +197,12 @@ def cmd_chat(a) -> int:
         autonomy.touch_user_active()
         turn = agent.ask(line, paste=paste, on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
         print(turn.answer + "\n")
-        tid = uuid.uuid4().hex[:8]
-        _save_trajectory({"id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": agent.mode.scope,
-                          "mode": mode, "packs": [p.name for p in agent.packs], "profile": comp.profile,
-                          "sanitized": False, "session": sid, "question": line, "messages": agent.messages,
-                          "tool_log": turn.tool_log, "claims": [], "steps": turn.steps, "recalled": turn.recalled})
+        tid = save_trajectory(agent, turn, line, session=sid)
         if memory is not None:
             used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
             print("  · " + memory.record_turn(agent.llm, mode, line, turn.answer, used_web, tid,
-                                              keywords=agent.last_keywords, note_prompt=agent.note_prompt()), file=sys.stderr)
+                                              keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
+                                              sensitive_topics=turn.sensitive_topics), file=sys.stderr)
     session.save(sid, agent)
     print(f"oturum kaydedildi: {sid} (devam: starfruit chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
     return 0
@@ -385,8 +397,8 @@ def cmd_learn(a) -> int:
 def cmd_sanitize(a) -> int:
     from .core.sanitize import sanitize_dir
     scopes = tuple(a.scope or ["re"])
-    rep = sanitize_dir(TRAJ, STATE / "trajectories-clean", scopes)
-    print(f"temiz kopya: {STATE / 'trajectories-clean'} (kapsam: {', '.join(scopes)})")
+    rep = sanitize_dir(_state() / "trajectories", _state() / "trajectories-clean", scopes)
+    print(f"temiz kopya: {_state() / 'trajectories-clean'} (kapsam: {', '.join(scopes)})")
     print(json.dumps(rep, ensure_ascii=False))
     print("not: kodlanmış/parçalanmış IOC'ler tanınmaz; dışarı (kiralık GPU) göndermeden önce gözden geçir.")
     return 0

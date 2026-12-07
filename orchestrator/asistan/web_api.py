@@ -76,11 +76,15 @@ class App:
             turn = agent.ask(question, paste=body.get("paste") or None)
             from .core import session
             session.save(sid, agent)
+            # CLI ile aynı kayıt: `starfruit fb ID` web cevaplarına da işler, bellek kökeni (unut) trajectory'ye ulaşır.
+            from .cli import save_trajectory
+            tid = save_trajectory(agent, turn, question, session=sid)
             if self.memory is not None:
                 used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
-                self.memory.record_turn(agent.llm, agent.mode.name, question, turn.answer, used_web, sid,
-                                        keywords=agent.last_keywords, note_prompt=agent.note_prompt())
-        return {"answer": turn.answer, "session": sid, "steps": turn.steps, "notes": turn.notes}
+                self.memory.record_turn(agent.llm, agent.mode.name, question, turn.answer, used_web, tid,
+                                        keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
+                                        sensitive_topics=turn.sensitive_topics)
+        return {"answer": turn.answer, "session": sid, "id": tid, "steps": turn.steps, "notes": turn.notes}
 
 
 def make_handler(app: App):

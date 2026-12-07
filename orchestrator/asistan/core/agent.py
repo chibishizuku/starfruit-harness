@@ -42,6 +42,9 @@ class Turn:
     notes: list[str] = field(default_factory=list)
     repaired: bool = False
     recalled: list[int] = field(default_factory=list)  # getirilen bellek kayıtları
+    # Bu konuşmada context'e girmiş hassas kayıtların konu kelimeleri (bu tur dahil, öncekiler de). Ham kayıt bunlarla
+    # `sensitive` kapsamında yazılır: hassas bilgi cevaba geçip `personal` ham kaydından tetiksiz geri gelmesin.
+    sensitive_topics: list[str] = field(default_factory=list)
 
 
 def repetition_loop(text: str, min_len: int = 30, times: int = 4) -> int | None:
@@ -75,11 +78,16 @@ class Agent:
     def __init__(self, mode: str = "lockin", packs: list[str] | None = None,
                  comp: config.Compensations | None = None, llm: LLM | None = None, think: bool = True,
                  max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None,
-                 interactive: bool = False, approve=None, self_source: str = ""):
+                 interactive: bool = False, approve=None, self_source: str = "", memory_read: bool = True):
         """interactive: kullanıcının başlattığı oturum (ask/chat). Otonomi, eval, STaR: False -> T2/T3 yok.
-        approve(command, reason) -> bool: T3 onayı (CLI: terminalden sorar). Yoksa T3 sunulmaz."""
+        approve(command, reason) -> bool: T3 onayı (CLI: terminalden sorar). Yoksa T3 sunulmaz.
+        memory_read=False: Yuzuru hakkındaki bloklar, getirme ve hassas kayıtlar HİÇ context'e girmez (kimlik belleği
+        kalır). Otonominin araştırma ajanı böyle kurulur: web'de kendi seçtiği konuyu arayan bir ajanın context'inde
+        kişisel bilgi olursa arama sorgusuna sızabilir (2026-12-07 inceleme)."""
         self.mode = config.MODES[mode]
         self.memory = memory
+        self.memory_read = memory_read
+        self.sensitive_topics: list[str] = []  # konuşma boyunca context'e girmiş hassas konular (birikir)
         self.self_source = self_source  # kimlik belleği kaydının kökeni (ör. "autonomy"); drift raporunda görünür
         self.comp = comp or config.load_profile()
         self.llm = llm or LLM()
@@ -106,7 +114,8 @@ class Agent:
         # prompt'ta (prefix cache). Her kullanıcı mesajına eklenince uzun sohbette her turda tekrar birikiyordu.
         known = []
         if self.memory is not None:
-            known.append(Memory.about_block(self.memory.about_entries()))
+            if memory_read:
+                known.append(Memory.about_block(self.memory.about_entries()))
             if self.mode.name == "companion":
                 known.append(Memory.self_block(self.memory.self_entries()))
         system = "\n\n".join(s for s in [config.PERSONA, *known, self.mode.system,
@@ -182,13 +191,15 @@ class Agent:
         cevabı harfi harfine tekrar ediyordu; kontrol çalışıyor ama düzeltme sessizce boşa gidiyordu."""
         keep = "".join(p.rewrite_hint() for p in self.packs)
         s = self._sampling(False)
+        # presence_penalty 0: Qwen4 kartı yüksek presence'ın dil karışması yaptığını söylüyor; companion'ın no-think
+        # ayarı 1.5 ve dil düzeltmesinin kendisi karışmayı tetiklemesin (2026-12-07 inceleme).
         msg = ("Translate the answer below into natural Japanese. Keep every number, hex value, register, "
                "instruction, code span and technical term exactly as written" + (keep or ".") +
                " Output only the translated answer.\n\n<answer>\n" + turn.answer + "\n</answer>")
         try:
             rep = self.llm.chat([{"role": "user", "content": msg}], tools=None, think=False,
                                 temperature=s.temperature, top_p=s.top_p, top_k=s.top_k,
-                                presence_penalty=s.presence_penalty, max_tokens=2048)
+                                presence_penalty=0.0, max_tokens=2048)
         except httpx.HTTPStatusError as e:
             if e.response.status_code != 500:
                 raise
@@ -443,13 +454,15 @@ Write the summary only; do not continue the task and do not call tools."""
         turn = Turn(question=question, answer="")
         block = ""
         self.last_keywords = list(dict.fromkeys(k for p in self.packs for k in p.memory_keywords(question, paste)))
-        if self.memory is not None:
+        if self.memory is not None and self.memory_read:
             found = self.memory.recall(self.mode.name, " ".join([question, *self.last_keywords]))
             turn.recalled = [e.id for e in found]
             block = Memory.block(found, question)
             if self.mode.name == "companion":  # hassas: sadece tetiklendiği turda, sadece companion
                 sens = self.memory.recall_sensitive(question)
                 turn.recalled += [e.id for e in sens]
+                for e in sens:
+                    self.sensitive_topics += [t for t in Memory.sensitive_topics(e) if t not in self.sensitive_topics]
                 block = "\n\n".join(b for b in (Memory.block(sens) if sens else "", block) if b)
         self.last_user_message = self.build_user_message(question, paste, ctx, block)
         self.messages.append({"role": "user", "content": self.last_user_message})
@@ -483,6 +496,7 @@ Write the summary only; do not continue the task and do not call tools."""
             else:
                 turn.notes.append("cevap dili: Japonca soruya başka dilde cevap; yeniden yazma da Japonca dönmedi")
         turn.tool_log = ctx.log
+        turn.sensitive_topics = list(self.sensitive_topics)
         turn.seconds = time.time() - t0
         return turn
 

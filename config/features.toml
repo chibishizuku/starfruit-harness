@@ -33,8 +33,10 @@ replay_ratio = 0.3
 # Her eğitim zaten birikmiş TÜM veriyle base'den sıfırdan (üst üste adapter eklenmez): notlardaki önlemin en basit hâli.
 
 [learning.gate]                # notlar: "her eğitimden önce/sonra golden set + rollback"
-eval_set = "heldout"
-max_regression = 0             # held-out strict'te izin verilen düşüş (soru sayısı)
+# Kapı dev setiyle: her kapı koşusu sete bir "bakış" demek; held-out kapıda kullanılırsa held-out olmaktan çıkar
+# (2026-12-07 inceleme). Held-out sadece son kararda (adapter'ı kalıcı yapmadan önce) elle koşulur.
+eval_set = "dev"
+max_regression = 0             # kapı setinde strict'te izin verilen düşüş (soru sayısı)
 max_category_regression = 1    # tek bir kategoride (asm, trap, ...) izin verilen düşüş: toplam aynıyken kayma olmasın
 
 # ---------------------------------------------------------------- stateful oturum (KV snapshot)

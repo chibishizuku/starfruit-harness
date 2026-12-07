@@ -146,7 +146,8 @@ off-by-one; tuzaklarda uydurma değer. Yazım biçimleri: `Sonuç:` satırı, d�
 
 İlk koşu 29/84 yakalama / 0/70 yanlış alarm buldu: call'lı asm'de ön analiz yoktu (0/17), `h` ve ondalık okunmuyordu
 (0/27), düz cümle (7/24) ve sabitlerde düz cümle (0/7) kaçıyordu. Düzeltmelerden sonra 84/84 / 0/75. Bu set bu
-düzeltmeler için kullanıldı: iyimser. Yanlış alarmın asıl ölçüsü gerçek model cevapları: önceki koşulardaki 235 doğru asm
+düzeltmeler için kullanıldı: iyimser. 84/84, dedektörün bu beş yazım kalıbını okuduğunu gösterir; gerçek yanlış
+cevapların ne kadarının yakalandığını değil (o, kullanımdan toplanan gerçek yanlış cevaplarla ölçülür). Yanlış alarmın asıl ölçüsü gerçek model cevapları: önceki koşulardaki 235 doğru asm
 cevabında 2 alarm (biri gerçek yakalama: açıklamada yanlış ara değer; diğeri bilinen sınır: "that's the value *before*
 the add" gibi varsayımsal/önceki değer cümlesi, regex anlamı ayırt edemez).
 
