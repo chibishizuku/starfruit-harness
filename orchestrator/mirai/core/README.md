@@ -8,8 +8,8 @@ permission levels, keep state and enforce checks.
 | [agent.py](/data/llm/repo/orchestrator/mirai/core/agent.py) | turn loop, modes, prompt assembly, compaction, tool loop, image/budget guards |
 | [llm.py](/data/llm/repo/orchestrator/mirai/core/llm.py) | OpenAI-compatible `/v1/chat/completions` client; `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`; `ContextBudgetError` |
 | [memory.py](/data/llm/repo/orchestrator/mirai/core/memory.py) | SQLite + FTS5; scopes `about`, `self`, `sensitive`, `re`, `general`; forget reaches derived data |
-| [session.py](/data/llm/repo/orchestrator/mirai/core/session.py) | chat session files, `--resume`, optional KV snapshots |
-| [tools.py](/data/llm/repo/orchestrator/mirai/core/tools.py) | tool definitions and dispatch; T0–T3 permission boundaries |
+| [session.py](/data/llm/repo/orchestrator/mirai/core/session.py) | chat session files, `--resume`, optional KV snapshots (llama.cpp only; off with Strata) |
+| [tools.py](/data/llm/repo/orchestrator/mirai/core/tools.py) | tool definitions and dispatch; T0–T3 boundaries; pre/post execute hooks |
 | [sandbox.py](/data/llm/repo/orchestrator/mirai/core/sandbox.py) | bubblewrap + cgroup isolation for T0/T1; host namespaces are separate |
 | [seccomp.py](/data/llm/repo/orchestrator/mirai/core/seccomp.py) | seccomp denylist for the sandbox |
 | [web.py](/data/llm/repo/orchestrator/mirai/core/web.py) | SearXNG search and guarded GET fetches (private addresses, redirects, DNS rebinding) |

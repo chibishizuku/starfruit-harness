@@ -14,5 +14,5 @@ Environment lives in [../env.sh](/data/llm/repo/env.sh) and, locally, `env.local
 machine setup keeps working.
 
 The main inference settings are `LLM_URL`, `LLM_CTX` (131072 for the current Strata profile),
-`LLM_MODEL` and optional `LLM_API_KEY`. The systemd `llm-server` starts `tools/serve.sh`; no
-instance is started by the harness itself.
+`MIRAI_COMPANION_CTX` (98304 by default) and optional `LLM_API_KEY`. `mirai llm-server start`
+starts `tools/serve.sh`; no instance is started by the harness itself.

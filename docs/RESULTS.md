@@ -49,6 +49,19 @@ The detailed eval rules and sets are in [../eval/README.md](/data/llm/repo/eval/
 | model | Qwen4-35B-A3B (MoE, 3B active), Unsloth UD-Q4_K_XL |
 | main engine | Strata 0.2.36 / `strata-q4-lite` 0.1.84, 128K context, vision on CPU |
 
+### Context profile memory (2026-12-21, one loaded instance)
+
+| server context | VRAM used | RAM used | swap used |
+|---|---:|---:|---:|
+| 64K | 7271 MiB | 29 GiB | 5.4 GiB |
+| 96K | 7269 MiB | 28 GiB | 7.0 GiB |
+| 128K | 7271 MiB | 28 GiB | 7.9 GiB |
+
+The VRAM is the model itself, not the context: all three profiles sit at ~7.27 GB of the
+8 GB card. A lower context profile helps the RAM/swap side somewhat, not VRAM. The harness's
+96K companion limit is a working-window limit; it does not lower the loaded model's VRAM.
+Starting the server with `--context 96k` also leaves VRAM essentially unchanged.
+
 What changes with better hardware:
 
 | | now (laptop, 8 GB VRAM) | later (server / Mac Studio) |
@@ -69,5 +82,7 @@ What changes with better hardware:
 - The published scores are close to the ceiling, so they no longer separate harness variants
   well.
 - Everything has been run on one machine with one model.
-- At 128K the current laptop is tight: about 7.3 GB of 8 GB VRAM and nearly all 32 GB RAM/swap.
-  Long sessions can be unstable; lower the context if needed.
+- At 64K/96K/128K the loaded model uses about 7.3 GB of 8 GB VRAM and nearly all 32 GB
+  RAM/swap. The context profile changes RAM/swap pressure a little, not VRAM. Lower the
+  server context if RAM/swap pressure is the problem; a smaller model/quant is needed for
+  VRAM headroom.

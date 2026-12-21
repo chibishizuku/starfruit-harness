@@ -10,6 +10,7 @@ Start here, then follow the links:
 - [READING.md](/data/llm/repo/docs/READING.md) — reading guide for the code (Turkish).
 - [OPEN-SOURCE.md](/data/llm/repo/docs/OPEN-SOURCE.md) — comparisons with other harnesses (Turkish).
 - [DSH-COMPARISON.md](/data/llm/repo/docs/DSH-COMPARISON.md) — design lessons from DeepSeek Harness.
+- [VISION.md](/data/llm/repo/docs/VISION.md) — image input, OCR and cross-checking plan.
 - [REFERENCES.md](/data/llm/repo/docs/REFERENCES.md) — papers, projects and prior work.
 - [ARCHITECTURE-HISTORY.md](/data/llm/repo/docs/ARCHITECTURE-HISTORY.md) — old llama.cpp/9B architecture (Turkish).
 

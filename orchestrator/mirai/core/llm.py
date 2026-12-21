@@ -1,4 +1,4 @@
-"""llama-server istemcisi (OpenAI uyumlu /v1/chat/completions)."""
+"""OpenAI-compatible model client (Strata, llama.cpp or a remote endpoint)."""
 from __future__ import annotations
 
 import json
@@ -15,8 +15,9 @@ API_KEY = os.environ.get("LLM_API_KEY", "")
 class ContextBudgetError(RuntimeError):
     """The prompt is already larger than the context served by the model server.
 
-    The server and the harness must agree on the same LLM_CTX. Raising this before the request
-    gives the CLI one clear error instead of a server 400 / 500 traceback or a truncated answer.
+    The active server context is the ceiling; `Agent` caps its working context to it. Raising
+    this before the request gives the CLI one clear error instead of a server 400 / 500
+    traceback or a truncated answer.
     """
 
 

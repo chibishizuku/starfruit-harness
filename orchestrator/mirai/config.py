@@ -21,6 +21,14 @@ REPO = Path(__file__).resolve().parents[2]
 PROFILES_FILE = REPO / "config" / "profiles.toml"
 DEFAULT_PROFILE = envvars.get("PROFILE", "qwen4")  # config/profiles.toml
 CTX_TOKENS = int(os.environ.get("LLM_CTX", "131072"))  # main engine: Strata 128K (tools/serve.sh)
+# Companion conversations use a smaller working window; if 96K is still tight, set
+# MIRAI_COMPANION_CTX=65536. The engine context is the hard ceiling.
+COMPANION_CTX_TOKENS = int(envvars.get("COMPANION_CTX", "98304"))
+
+
+def ctx_tokens(mode_name: str) -> int:
+    """Working context for a mode, never above the engine ceiling in CTX_TOKENS."""
+    return min(CTX_TOKENS, COMPANION_CTX_TOKENS) if mode_name == "companion" else CTX_TOKENS
 
 FEATURES_FILE = REPO / "config" / "features.toml"
 # Makineye özel açma/ayar (git dışı). Yayınlanan varsayılanlar features.toml'da kapalı kalır; kişisel yollar ve

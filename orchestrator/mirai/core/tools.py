@@ -32,6 +32,10 @@ class ToolContext:
     blocked_hosts: set[str] = field(default_factory=set)        # web_fetch'in gitmeyeceği adresler (ör. IOC)
     paste: str = ""                                             # yapıştırılan içerik (takip sorusunda öncekisi)
     log: list[dict] = field(default_factory=list)
+    # DSH-style seams: inspect an argument before the tool runs (return a denial string to block),
+    # and inspect/rewrite the result afterwards. Both default to no-op.
+    pre_execute: Callable[[str, dict, "ToolContext"], str | None] | None = None
+    post_execute: Callable[[str, dict, str, "ToolContext"], str] | None = None
 
 
 @dataclass
@@ -252,4 +256,12 @@ def execute(tools: dict[str, Tool], name: str, args_json: str, ctx: ToolContext)
     tool = tools.get(name)
     if tool is None:
         return f"HATA: bilinmeyen araç {name}"
-    return tool.run(args, ctx)
+    if ctx.pre_execute is not None:
+        decision = ctx.pre_execute(name, args, ctx)
+        if decision:
+            ctx.log.append({"tool": name, "denied": decision})
+            return decision
+    out = tool.run(args, ctx)
+    if ctx.post_execute is not None:
+        out = ctx.post_execute(name, args, out, ctx)
+    return out

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Main inference server: Strata, foreground (127.0.0.1:8080, 128K context).
+# Main inference server: Strata, foreground (127.0.0.1:8080, 128K default;
+# STRATA_PROFILE selects the 64K/96K/128K run profile).
 # The old llama.cpp server is kept as a fallback at tools/serve-llama.sh.
 #
 # Strata's run profile (state/strata/launch/ud-q4_k_xl-128k.json) is generated once by

@@ -57,8 +57,9 @@ The full diagram, the state tree and the file map are in
   engineering is the first pack; a new domain should be a new pack, not a new branch in the core.
 - **Memory.** Work mode keeps a one-line concept note, not sample code or indicators. Relaxed
   conversations fade into day summaries. “Forget” also removes what was derived from it.
-- **Inference is replaceable.** The main engine is Strata (128K context, vision on CPU);
-  `tools/serve-llama.sh` is the fallback. The harness only speaks an OpenAI-compatible HTTP API.
+- **Inference is replaceable.** The main engine is Strata (128K server context; companion
+  uses 96K, vision on CPU); `tools/serve-llama.sh` is the fallback. The harness only speaks
+  an OpenAI-compatible HTTP API.
 - **Autonomy is bounded.** Wake-up, quiet hours, rate limits and “wait while I'm busy” live in
   code and are off by default.
 
@@ -69,21 +70,22 @@ The full diagram, the state tree and the file map are in
 | | |
 |---|---|
 | works | lock-in / companion, RE pack (emulation, PE/.NET triage, capa, FLOSS, Ghidra, radare2, local references), claim labels, web search, memory, skills, context compaction, image and screenshot input |
-| built, off by default | autonomy loop, feedback/STaR/LoRA learning pipeline, long-running chat sessions with KV snapshots, T2/T3 shell tiers, remote API |
+| built, off by default | autonomy loop, feedback/STaR/LoRA learning pipeline, KV snapshots (llama.cpp only; off with Strata), T2/T3 shell tiers, remote API |
 | private | persona ([config/persona.md](/data/llm/repo/config/persona.md)); the template is public |
 | not yet | voice, a second pack, training on the target hardware |
 
 Results, hardware and known limits: [docs/RESULTS.md](/data/llm/repo/docs/RESULTS.md).
+Context profiles change the working window and RAM/swap pressure, not the model's ~7.3 GB VRAM.
 
 ### To-do
 
 - [ ] write the conceptual evaluation reference answers myself
 - [ ] use Mirai for real RE work for a few weeks; turn every failure into an eval question
-- [ ] check long-session stability at 128K context on the 8 GB laptop
+- [ ] check long-session stability at 96K companion / 128K RE context on the 8 GB laptop
 - [x] capability check before image requests (DSH-inspired: read `/v1/models`, refuse images when the server says text-only)
-- [ ] choose and implement the next harness improvement: tool policy hooks and/or a
-  model-visible request log, inspired by DSH but not its framework
-- [ ] richer `mirai chat`: clipboard/image paste, readline keybindings, `/status` context display, a prompt mark
+- [x] pre/post tool hooks (DSH-inspired seams in `core/tools.py`)
+- [ ] next harness improvement: model-visible request log and/or step-boundary retry
+- [ ] richer `mirai chat`: `/image`, `/clip`, `/status` and the `✦` prompt are in; Ctrl+V image interception and custom readline bindings remain
 - [ ] self-modification proposals: source stays read-only (`/opt/mirai`); model works on a copy and produces a diff for human review
 - [ ] companion citation checker: open the cited page and verify the claim
 - [ ] a second pack to prove packs are independent
@@ -115,8 +117,9 @@ and a GGUF model. Optional: Ghidra (`/opt/ghidra`), radare2, a local
 
 ```sh
 uv sync
+# or, without uv: pip install -r requirements.txt
 .venv/bin/python -I -m mirai.packs.re.refpack build   # local references
-llm-server start                                      # Strata, 128K
+mirai llm-server start                                # Strata, 128K (or --context 96k for companion)
 .venv/bin/mirai ask "what does this do?" < snippet.asm
 .venv/bin/python -I -m pytest -q tests                # no model needed
 ```
@@ -127,7 +130,8 @@ one. Feature defaults are in `config/features.toml`; machine-local overrides go 
 
 Paths default to `/data/llm/...` and can be changed with `MIRAI_STATE`, `MIRAI_REFPACK`,
 `MIRAI_RUNS`, `MIRAI_PY_HOME`, `MIRAI_SEARX`, `MIRAI_WINE_DIR`, `LLM_URL`, `LLM_MODEL` and
-`LLM_CTX`. `STARFRUIT_*` and `ASISTAN_*` are still read as old-name fallbacks.
+`LLM_CTX`; companion working context is `MIRAI_COMPANION_CTX` (default 98304). `STARFRUIT_*`
+and `ASISTAN_*` are still read as old-name fallbacks.
 
 ## How this was built
 

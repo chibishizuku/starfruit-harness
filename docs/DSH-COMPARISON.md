@@ -65,7 +65,8 @@ Inspected installation: DeepSeek Harness (DSH) **0.3.0-rc.4**, `web` profile. So
 The lesson is not “build a framework”. It is: **keep seams explicit, log what the model sees, run
 tools through a policy pipeline, and keep the provider replaceable.**
 
-Implemented so far (2026-12-21): a small capability check in `core/llm.py` (`GET /v1/models`);
-the CLI refuses image requests when the server declares image input unsupported. The larger
-items above (request log, tool policy pipeline, step-boundary retry) remain candidates, not
-committed changes.
+Implemented so far (2026-12-21): a small capability check in `core/llm.py` (`GET /v1/models`;
+the CLI refuses image requests when the server declares image input unsupported) and
+pre/post tool hooks in `core/tools.py` (`ToolContext.pre_execute` / `post_execute`). The
+larger items above (request log, a full policy/guard layer, step-boundary retry) remain
+candidates, not committed changes.

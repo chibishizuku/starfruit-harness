@@ -78,7 +78,7 @@ flowchart TD
   PACK --> SANDBOX
   LEARNING --> STATE
 
-  ZSH -->|"llm-server start/stop"| SYSTEMD
+  ZSH -->|"mirai llm-server start/stop"| SYSTEMD
   SYSTEMD --> SERVE
   SERVE --> PROFILE
   SERVE --> STRATA
@@ -102,12 +102,12 @@ flowchart TD
 
 | Layer | Path | Role |
 |---|---|---|
-| Command | `~/.zshrc` → `mirai()` | Loads `env.sh`, sets `LLM_CTX=131072`, runs `.venv/bin/mirai` |
+| Command | `~/.zshrc` → `mirai()` | Loads `env.sh`, runs `.venv/bin/mirai`; context is chosen per mode |
 | Command | [pyproject.toml](/data/llm/repo/pyproject.toml) | `mirai = mirai.cli:main` |
 | CLI | [orchestrator/mirai/cli.py](/data/llm/repo/orchestrator/mirai/cli.py) | `mirai ask/chat/mem/fb/scan/...`; `--image`, `--screenshot` |
-| Main engine | [tools/serve.sh](/data/llm/repo/tools/serve.sh) | `strata serve --profile ...128k.json`; 128K, vision on |
+| Main engine | [tools/serve.sh](/data/llm/repo/tools/serve.sh) | `strata serve --profile $STRATA_PROFILE` (default 128K); vision on |
 | Fallback engine | [tools/serve-llama.sh](/data/llm/repo/tools/serve-llama.sh) | Old llama.cpp server; run with matching `LLM_CTX` |
-| Strata environment | `/data/llm/strata/env.sh` | Strata binary, XDG dirs, `STRATA_CTX=131072` |
+| Strata environment | `/data/llm/strata/env.sh` | Strata binary, data dir, port; profile controls context |
 | Strata profile | `/data/llm/strata/state/strata/launch/ud-q4_k_xl-128k.json` | Model paths, `--max-context 131072`, vision, port |
 | Model | `/data/llm/models/qwen4-35b-a3b/UD-Q4_K_XL/` | Two Unsloth GGUF shards + `mmproj-BF16.gguf` symlink |
 | Model | `/data/llm/models/qwen4-35b-a3b/engram/` | Q8_0 n-gram table for the llama.cpp fallback |
@@ -121,7 +121,7 @@ flowchart TD
 | Learning | [learning/data.py](/data/llm/repo/orchestrator/mirai/learning/data.py) | `state/feedback.jsonl`, `state/star/`, `state/trajectories-clean/` |
 | Eval | [eval/run.py](/data/llm/repo/eval/run.py) | `eval/*.jsonl`; target engine via `LLM_URL` |
 | Config | `config/persona.md`, `config/profiles.toml`, `config/features*.toml`, `config/autonomy.toml` | Character, compensation profile, switches, autonomy |
-| Service | `~/.zshrc` `llm-server start|stop|status` → systemd → `tools/serve.sh` | Main engine lifecycle |
+| Service | `mirai llm-server start|stop|status [--context ...]` → systemd → `tools/serve.sh` | Main engine lifecycle |
 
 ## One question, end to end
 
@@ -135,8 +135,12 @@ flowchart TD
 
 ## Notes
 
-- **Main engine is Strata at 128K.** The llama.cpp code is kept as `tools/serve-llama.sh`.
-  `LLM_CTX` and the Strata profile must agree: 131072.
+- **Main engine is Strata at 128K by default.** The llama.cpp code is kept as
+  `tools/serve-llama.sh`. The active Strata profile sets the server ceiling; `Agent` caps its
+  working context to that ceiling.
+- **Per-mode working context:** lock-in uses 128K; companion uses 96K (override with
+  `MIRAI_COMPANION_CTX=65536` if needed). The server profile can be started at 64K/96K/128K
+  with `mirai llm-server start --context ...`.
 - **Sessions:** text sessions resume from `state/sessions/`. The optional KV snapshot path is
   llama.cpp-specific (`/slots`); it is disabled for the Strata profile.
 - **Vision:** Strata runs the vision encoder on CPU (`vision.gpu: false`); llama.cpp loads `mmproj`

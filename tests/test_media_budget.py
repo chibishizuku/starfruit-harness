@@ -16,6 +16,7 @@ from mirai import config  # noqa: E402
 from mirai.cli import _image_data_url  # noqa: E402
 from mirai.core.agent import Agent  # noqa: E402
 from mirai.core.llm import ContextBudgetError, LLM, Reply  # noqa: E402
+from mirai.core.tools import Tool, ToolContext, execute, function_spec  # noqa: E402
 from test_core import FakeLLM, LARGE  # noqa: E402
 
 
@@ -69,3 +70,16 @@ def test_llm_capabilities_image_support():
     llm.http = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
     assert llm.supports_images() is True
     assert llm.capabilities()["context"] == 131072
+
+
+def test_mode_context_and_tool_hooks(monkeypatch):
+    monkeypatch.setattr(config, "CTX_TOKENS", 131072)
+    monkeypatch.setattr(config, "COMPANION_CTX_TOKENS", 98304)
+    assert config.ctx_tokens("lockin") == 131072
+    assert config.ctx_tokens("companion") == 98304
+
+    tool = Tool(function_spec("x", "test", {}, []), lambda args, ctx: "ran")
+    blocked = ToolContext(pre_execute=lambda name, args, ctx: "denied")
+    assert execute({"x": tool}, "x", "{}", blocked) == "denied"
+    rewritten = ToolContext(post_execute=lambda name, args, out, ctx: out + "!")
+    assert execute({"x": tool}, "x", "{}", rewritten) == "ran!"

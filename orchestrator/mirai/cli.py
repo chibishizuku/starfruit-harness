@@ -19,6 +19,7 @@
   mirai life on|off|status|tick     otonom döngü (companion); mirai sus 3h; mirai journal [--inbox]
   mirai skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
   mirai web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
+  mirai llm-server start|stop|status [--context 64k|96k|128k]   Strata sunucusu (systemd --user)
   mirai sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
   mirai --help / mirai KOMUT --help
 """
@@ -37,6 +38,8 @@ import time
 import uuid
 from datetime import datetime, timedelta
 from pathlib import Path
+
+import httpx
 
 from . import config
 from .core.agent import Agent
@@ -110,6 +113,31 @@ def _image_data_url(path: str) -> str:
     mime = mimetypes.guess_type(p.name)[0] or "image/png"
     if not mime.startswith("image/"):
         raise ValueError(f"resim değil: {path} ({mime})")
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def _clipboard_image_data_url() -> str | None:
+    """Image currently on the Wayland clipboard (PNG/JPEG/WebP); None if there is none."""
+    if not shutil.which("wl-paste"):
+        print("pano için wl-paste (wl-clipboard) kurulu değil", file=sys.stderr)
+        return None
+    try:
+        types = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=10).stdout.split()
+    except subprocess.TimeoutExpired:
+        print("pano okunamadı (zaman aşımı)", file=sys.stderr)
+        return None
+    mime = next((t for t in types if t.startswith("image/")), None)
+    if not mime:
+        print("panoda görsel yok (metin veya boş)", file=sys.stderr)
+        return None
+    try:
+        data = subprocess.run(["wl-paste", "--type", mime], capture_output=True, timeout=20).stdout
+    except subprocess.TimeoutExpired:
+        print("pano görseli okunamadı (zaman aşımı)", file=sys.stderr)
+        return None
+    if not data:
+        print("pano görseli boş", file=sys.stderr)
+        return None
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
@@ -199,6 +227,8 @@ def cmd_ask(a) -> int:
         print(f"hata: {e}", file=sys.stderr)
         return 2
     print(turn.answer)
+    if images:
+        print("  · not: görselden okunan metin/ayrıntılar doğrulanmadı; kritikse metin olarak doğrula.", file=sys.stderr)
     claims = []
     if not a.no_verify and turn.answer and agent.mode.verify:  # companion'da doğrulama = kaynak gösterme
         print("\n  · iddialar doğrulanıyor...", file=sys.stderr)
@@ -231,7 +261,8 @@ def cmd_ask(a) -> int:
 
 
 def cmd_chat(a) -> int:
-    """Süren konuşma. Komutlar: /exit (kaydet, çık), /paste (yapıştır; tek satırda EOF ile biter), /notes."""
+    """Süren konuşma. Komutlar: /exit, /paste (EOF ile biter), /notes, /image DOSYA,
+    /clip (panodaki görsel), /status."""
     from . import autonomy
     from .core import session
     mode = "lockin" if a.lockin else "companion"
@@ -249,9 +280,10 @@ def cmd_chat(a) -> int:
         session.restore_into(agent, saved)
         print(f"oturum {sid} devam ediyor ({len(saved['messages'])} mesaj); {session.restore(sid)}", file=sys.stderr)
     print(f"[{mode} · oturum {sid} · /exit ile çık]", file=sys.stderr)
+    pending_images: list[str] = []
     while True:
         try:
-            line = input("> ").strip()
+            line = input("✦ > ").strip()
         except (EOFError, KeyboardInterrupt):
             line = "/exit"
         if not line:
@@ -260,6 +292,25 @@ def cmd_chat(a) -> int:
             break
         if line == "/notes":
             print(agent.notes or "(not yok)")
+            continue
+        if line == "/image":
+            print("kullanım: /image DOSYA", file=sys.stderr)
+            continue
+        if line.startswith("/image "):
+            try:
+                pending_images.append(_image_data_url(line[len("/image "):].strip()))
+                print(f"görsel eklendi ({len(pending_images)}); soruyu yaz", file=sys.stderr)
+            except (OSError, ValueError) as e:
+                print(f"resim okunamadı: {e}", file=sys.stderr)
+            continue
+        if line == "/clip":
+            if (img := _clipboard_image_data_url()):
+                pending_images.append(img)
+                print(f"panodaki görsel eklendi ({len(pending_images)}); soruyu yaz", file=sys.stderr)
+            continue
+        if line == "/status":
+            print(f"mod={mode} · oturum={sid} · ~{agent._estimate_tokens()}/{agent.ctx_tokens} token"
+                  f" · bekleyen görsel={len(pending_images)}")
             continue
         paste = None
         if line == "/paste":
@@ -272,13 +323,16 @@ def cmd_chat(a) -> int:
             agent, epoch, sid = new_agent(), session.forget_epoch(), session.new_id()
             print(f"(unut komutu çalıştı: konuşma geçmişi atıldı, yeni oturum {sid})", file=sys.stderr)
         autonomy.touch_user_active()
+        images, pending_images = pending_images, []
         try:
-            turn = agent.ask(line, paste=paste,
+            turn = agent.ask(line, paste=paste, images=images or None,
                              on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
         except ContextBudgetError as e:
             print(f"hata: {e}", file=sys.stderr)
             continue
         print(turn.answer + "\n")
+        if images:
+            print("  · not: görselden okunan metin/ayrıntılar doğrulanmadı; kritikse metin olarak doğrula.", file=sys.stderr)
         tid = save_trajectory(agent, turn, line, session=sid)
         if memory is not None:
             used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
@@ -489,6 +543,85 @@ def cmd_sanitize(a) -> int:
     return 0
 
 
+def _server_health() -> dict | None:
+    try:
+        return httpx.get("http://127.0.0.1:8080/health", timeout=2).json()
+    except Exception:
+        return None
+
+
+def _vram_line() -> str:
+    if not shutil.which("nvidia-smi"):
+        return ""
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=memory.used,memory.total", "--format=csv,noheader"],
+            capture_output=True, text=True, timeout=5,
+        ).stdout.strip().splitlines()
+    except Exception:
+        return ""
+    return f" · VRAM: {out[0].replace(', ', ' / ')}" if out else ""
+
+
+def cmd_llm_server(a) -> int:
+    """Start/stop/inspect the local Strata server through the transient user unit."""
+    systemctl = ["systemctl", "--user"]
+    if a.action == "status":
+        state = subprocess.run([*systemctl, "is-active", "llm-server"], capture_output=True, text=True).stdout.strip()
+        health = _server_health()
+        print(f"llm-server: {state or 'inactive'}")
+        if health:
+            print(f"context: {health.get('max_context')} · model: {health.get('model')} · images: {health.get('images')}")
+        if (vram := _vram_line()):
+            print(vram.lstrip(" ·"))
+        return 0
+    if a.action == "stop":
+        r = subprocess.run([*systemctl, "stop", "llm-server"], capture_output=True, text=True)
+        if r.returncode:
+            print(f"hata: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
+            return 2
+        print("llm-server durduruldu")
+        return 0
+    profile = Path(f"/data/llm/strata/state/strata/launch/ud-q4_k_xl-{a.context}.json")
+    if not profile.exists():
+        print(f"hata: Strata profili yok: {profile}", file=sys.stderr)
+        return 2
+    health = _server_health()
+    if health:
+        expected = {"64k": 65536, "96k": 98304, "128k": 131072}[a.context]
+        current = health.get("max_context")
+        if current == expected:
+            print(f"llm-server zaten çalışıyor (context {current})")
+            return 0
+        print(f"llm-server şu an context {current} ile çalışıyor; {a.context} için önce "
+              f"`mirai llm-server stop` çalıştır", file=sys.stderr)
+        return 2
+    subprocess.run([*systemctl, "reset-failed", "llm-server"], capture_output=True)
+    r = subprocess.run([
+        "systemd-run", "--user", "--unit=llm-server", "--collect",
+        f"--setenv=STRATA_PROFILE={profile}", "/data/llm/repo/tools/serve.sh",
+    ], capture_output=True, text=True)
+    if r.returncode:
+        print(f"hata: sunucu başlatılamadı: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
+        return 2
+    print(f"Strata yükleniyor ({a.context})", end="", flush=True)
+    for _ in range(120):
+        if (health := _server_health()):
+            print(f" hazır (context {health.get('max_context')})")
+            return 0
+        active = subprocess.run([*systemctl, "is-active", "llm-server"], capture_output=True, text=True).stdout.strip()
+        if active not in ("activating", "active"):
+            print(" başlatılamadı", file=sys.stderr)
+            log = subprocess.run([*systemctl, "status", "--no-pager", "-n", "8", "llm-server"],
+                                 capture_output=True, text=True).stdout
+            print(log, file=sys.stderr)
+            return 1
+        print(".", end="", flush=True)
+        time.sleep(1)
+    print(" (hâlâ yükleniyor)", file=sys.stderr)
+    return 1
+
+
 def cmd_scan(a) -> int:
     """capa + FLOSS + Ghidra analizini zaman sınırsız (30 dk) çalıştırıp önbelleğe yazar; `ask -f` bunları kullanır."""
     from .packs.re import scans
@@ -522,6 +655,7 @@ EPILOG = """örnekler:
   mirai ask -f sample.exe "packed mi?"          dosya sandbox'ta /work içinde
   mirai ask -c "moth'lar neden ışığa gider?"    companion modu
   mirai chat --resume last                      süren konuşmaya devam
+  mirai llm-server start --context 96k          Strata'yı 96K ile başlat (RE için 128k)
   mirai mem list --scope self                   karakterin kendi tercihleri ve nedenleri
   mirai features                                hangi özellikler açık (config/features*.toml)
 
@@ -555,7 +689,7 @@ def main() -> None:
     s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz / yazılmaz")
     s.add_argument("-v", "--verbose", action="store_true", help="araç çağrılarını ve sonuçlarını göster")
 
-    s = cmd("chat", "süren konuşma (varsayılan companion); kaydedilir, KV snapshot açıksa hızlı devam", cmd_chat)
+    s = cmd("chat", "süren konuşma (companion); /image, /clip, /status, /paste, /exit", cmd_chat)
     s.add_argument("-l", "--lockin", action="store_true", help="lock-in modunda konuş")
     s.add_argument("--resume", metavar="ID|last", help="önceki konuşmaya devam")
     s.add_argument("--pack", action="append", help="paket (tekrarlanabilir)")
@@ -601,6 +735,10 @@ def main() -> None:
     cmd("features", "anahtarlı özelliklerin durumu (config/features.toml + features.local.toml)",
         cmd_features)
     cmd("web", "uzaktan arayüz: sayfa + token'lı API (anahtarlı; uzaktan sadece WireGuard üzerinden)", cmd_web)
+    s = cmd("llm-server", "Strata sunucusu: start / stop / status (context 64k|96k|128k)", cmd_llm_server)
+    s.add_argument("action", choices=["start", "stop", "status"])
+    s.add_argument("--context", choices=["64k", "96k", "128k"], default="128k",
+                   help="start için Strata context'i (varsayılan 128k)")
     a = p.parse_args()
     sys.exit(a.fn(a))
 

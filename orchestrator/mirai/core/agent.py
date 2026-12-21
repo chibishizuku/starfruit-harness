@@ -83,7 +83,8 @@ class Agent:
     def __init__(self, mode: str = "lockin", packs: list[str] | None = None,
                  comp: config.Compensations | None = None, llm: LLM | None = None, think: bool = True,
                  max_steps: int = 10, reasoning_budget: int = 2048, memory: Memory | None = None,
-                 interactive: bool = False, approve=None, self_source: str = "", memory_read: bool = True):
+                 interactive: bool = False, approve=None, self_source: str = "", memory_read: bool = True,
+                 tool_pre=None, tool_post=None):
         """interactive: kullanıcının başlattığı oturum (ask/chat). Otonomi, eval, STaR: False -> T2/T3 yok.
         approve(command, reason) -> bool: T3 onayı (CLI: terminalden sorar). Yoksa T3 sunulmaz.
         memory_read=False: Yuzuru hakkındaki bloklar, getirme ve hassas kayıtlar HİÇ context'e girmez (kimlik belleği
@@ -96,6 +97,17 @@ class Agent:
         self.self_source = self_source  # kimlik belleği kaydının kökeni (ör. "autonomy"); drift raporunda görünür
         self.comp = comp or config.load_profile()
         self.llm = llm or LLM()
+        self.ctx_tokens = config.ctx_tokens(self.mode.name)
+        caps = getattr(self.llm, "capabilities", None)
+        if callable(caps):
+            try:
+                server_ctx = caps().get("context")
+            except Exception:
+                server_ctx = None
+            if server_ctx:
+                self.ctx_tokens = min(self.ctx_tokens, int(server_ctx))
+        self.tool_pre = tool_pre
+        self.tool_post = tool_post
         self.think = think
         self.max_steps = max_steps
         self.reasoning_budget = reasoning_budget
@@ -167,17 +179,18 @@ class Agent:
     def _check_budget(self) -> None:
         """Fail with a clear message before sending a request that cannot fit.
 
-        The model server silently has a fixed LLM_CTX; the harness and the server must agree. This
-        guard is the last line of defence: `_compress` runs before `_step` and aims at 60% of the
+        The agent's working context is already capped to the server's declared context. This guard
+        is the last line of defence: `_compress` runs before `_step` and aims at 60% of the
         context, so the normal path never reaches it. The reserve for the answer is the server's
         job (llama.cpp truncates max_tokens; Strata's fit_max_tokens shortens it), so only a prompt
         that is already larger than the context is refused here.
         """
         estimate = self._estimate_tokens()
-        if estimate > config.CTX_TOKENS:
+        if estimate > self.ctx_tokens:
             raise ContextBudgetError(
-                f"context bütçesi aşıldı: ~{estimate} token > {config.CTX_TOKENS} (LLM_CTX). "
-                f"Girdiyi küçültün, yeni oturum açın ya da sunucuyu daha büyük LLM_CTX ile başlatın.")
+                f"context bütçesi aşıldı: ~{estimate} token > {self.ctx_tokens} (mode: {self.mode.name}). "
+                f"Girdiyi küçültün, yeni oturum açın ya da sunucuyu daha büyük context ile başlatın "
+                f"(mirai llm-server start --context 128k).")
 
     def _step(self) -> Reply:
         self._check_budget()
@@ -295,7 +308,7 @@ class Agent:
         Deterministik: eski ARAÇ çıktıları baş + son kısmına indirilir. System prompt, kullanıcı mesajları (hedef)
         ve son KEEP_RECENT mesaj aynen kalır; mesaj yapısı (araç çağrısı -> araç cevabı) bozulmaz. Sıkıştırılan
         noktadan sonrası prefix cache'ten gelmez (bilinçli bedel)."""
-        limit = int(config.CTX_TOKENS * self.COMPRESS_AT)
+        limit = int(self.ctx_tokens * self.COMPRESS_AT)
         if self._estimate_tokens() <= limit:
             return
         old = self.messages[1:-self.KEEP_RECENT] if len(self.messages) > self.KEEP_RECENT + 1 else []
@@ -515,7 +528,8 @@ Write the summary only; do not continue the task and do not call tools."""
         files do not store screenshots. Text-only callers are unchanged."""
         if paste:
             self.last_paste = paste
-        ctx = ToolContext(files=files or {}, helpers=self.helpers, paste=self.last_paste)
+        ctx = ToolContext(files=files or {}, helpers=self.helpers, paste=self.last_paste,
+                          pre_execute=self.tool_pre, post_execute=self.tool_post)
         t0 = time.time()
         turn = Turn(question=question, answer="")
         block = ""
