@@ -3,7 +3,7 @@
 # Sadece 127.0.0.1. Model ve ayarlar env ile değiştirilebilir.
 #
 # Varsayılan model (2026-12-05): Qwen4-35B-A3B (MoE, 3B aktif), resmi Unsloth UD-Q4_K_XL + Q8_0 engram.
-# Ayrıntı: docs/KARARLAR.md 2026-12-05. PoC modeli Qwen3.5-9B aynı gün silindi.
+# Ayrıntı: docs/DECISIONS.md 2026-12-05. PoC modeli Qwen3.5-9B aynı gün silindi.
 # llama.cpp: /data/llm/llama.cpp-new (Qwen4 desteği #33626, b12932 sonrası).
 #
 # Yerleşim (8 GB VRAM, 32 GB RAM):

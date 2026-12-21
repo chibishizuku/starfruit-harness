@@ -10,9 +10,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
-from asistan import config  # noqa: E402
-from asistan.core import memory  # noqa: E402
-from asistan.learning import adapters, data, star, train  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core import memory  # noqa: E402
+from mirai.learning import adapters, data, star, train  # noqa: E402
 
 BASE = config.features()
 
@@ -142,8 +142,8 @@ def test_gate_activate_rollback(st, monkeypatch):
 def test_training_data_has_no_persona_or_personal_blocks(st, monkeypatch, tmp_path):
     """2026-12-06: ilk STaR koşusunda persona'nın tamamı her örneğin system mesajındaydı. Kiralık GPU'da (ya da
     kişisel veri izni yokken) çıkarılır; yerel + izinliyken (Yuzuru'nun seçimi) kalır."""
-    from asistan import config
-    from asistan.learning import data
+    from mirai import config
+    from mirai.learning import data
     feats(monkeypatch, location="rented", allow_personal_data=True)
     monkeypatch.setattr(config, "PERSONA", "## Who\nYou are Mirai, a secret persona text.")
     system = (config.PERSONA + "\n\n<about_user note=\"x\">\n- Adı Yuzuru, gizli bilgi\n</about_user>\n\n"

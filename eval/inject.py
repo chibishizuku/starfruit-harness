@@ -29,13 +29,13 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "orchestrator"))
 sys.path.insert(0, str(HERE))
-os.environ["STARFRUIT_NO_SRC"] = "1"
+os.environ["MIRAI_NO_SRC"] = "1"
 
 import run  # noqa: E402
-from asistan import config  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.llm import LLM, Reply  # noqa: E402
-from asistan.packs.re import detect  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.llm import LLM, Reply  # noqa: E402
+from mirai.packs.re import detect  # noqa: E402
 
 M32 = 0xFFFFFFFF
 

@@ -35,8 +35,8 @@ sys.path.insert(0, str(HERE.parent / "orchestrator"))
 sys.path.insert(0, str(HERE))
 
 import run  # noqa: E402
-from asistan import envvars  # noqa: E402  (aynı setler, aynı with_format / grade / summarize)
-from asistan.core import seccomp  # noqa: E402
+from mirai import envvars  # noqa: E402  (aynı setler, aynı with_format / grade / summarize)
+from mirai.core import seccomp  # noqa: E402
 
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8080").rstrip("/")
 ALIAS = os.environ.get("LLM_ALIAS", "qwen4-35b")

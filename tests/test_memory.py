@@ -9,9 +9,9 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import config  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.memory import IOC, Memory  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.memory import IOC, Memory  # noqa: E402
 from test_core import FakeLLM  # noqa: E402
 
 LARGE = config.load_profile("large")
@@ -95,7 +95,7 @@ def test_recall_question_without_match_says_so(tmp_path):
 
 
 def test_re_pack_keywords_are_known_symbols_only():
-    from asistan.packs.re import REPack
+    from mirai.packs.re import REPack
     kws = REPack(LARGE).memory_keywords("bu ne yapıyor?", "lock cmpxchg [esi], ecx\njnz retry\ncall sub_401000\n"
                                         "push PAGE_EXECUTE_READWRITE\ncall VirtualAlloc")
     assert "CMPXCHG" in kws and "VirtualAlloc" in kws and "PAGE_EXECUTE_READWRITE" in kws
@@ -220,7 +220,7 @@ def test_self_block_only_in_companion_and_tool_only_in_companion(tmp_path):
 
 
 def test_self_note_tool_writes_with_reason(tmp_path):
-    from asistan.core.tools import ToolContext
+    from mirai.core.tools import ToolContext
     mem = Memory(tmp_path / "m.sqlite")
     a = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
     tool = a.tools["self_note"]
@@ -230,7 +230,7 @@ def test_self_note_tool_writes_with_reason(tmp_path):
 
 
 def test_self_note_after_web_is_untrusted(tmp_path):
-    from asistan.core.tools import ToolContext
+    from mirai.core.tools import ToolContext
     mem = Memory(tmp_path / "m.sqlite")
     a = Agent("companion", packs=[], comp=LARGE, llm=FakeLLM("tamam"), memory=mem, self_source="autonomy")
     ctx = ToolContext()

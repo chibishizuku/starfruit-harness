@@ -11,8 +11,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import autonomy  # noqa: E402
-from asistan.core import memory  # noqa: E402
+from mirai import autonomy  # noqa: E402
+from mirai.core import memory  # noqa: E402
 from test_core import FakeLLM  # noqa: E402
 
 DAY = datetime(2026, 12, 4, 14, 0)       # sessiz saat dışında

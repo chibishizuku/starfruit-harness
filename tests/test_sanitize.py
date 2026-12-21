@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
-from asistan.core.sanitize import sanitize_dir, sanitize_record  # noqa: E402
+from mirai.core.sanitize import sanitize_dir, sanitize_record  # noqa: E402
 
 SAMPLE = {
     "id": "t1", "scope": "re", "sanitized": False,
@@ -47,7 +47,7 @@ def test_personal_scopes_skipped(tmp_path):
 
 def test_code_is_not_mistaken_for_iocs():
     from collections import Counter
-    from asistan.core.sanitize import clean_text
+    from mirai.core.sanitize import clean_text
     code = ("for section in pe.sections:\n    print(section.Name, os.path.join(a, b), symbol.name)\n"
             "data = b'\\x00\\x00\\x00'\nprint(f\"a\\n\\nb\")\nimport pefile; pefile.PE(p).sections")
     c = Counter()

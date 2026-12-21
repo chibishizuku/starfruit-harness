@@ -22,10 +22,10 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import config  # noqa: E402
-from asistan.core import memory  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.memory import Memory  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core import memory  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.memory import Memory  # noqa: E402
 from test_core import LARGE, FakeLLM  # noqa: E402
 
 NOTES = """- [core] Adı Deneme, test kullanıcısı.
@@ -118,7 +118,7 @@ def test_research_agent_sees_no_personal_memory(mem):
 
 
 def test_autonomy_research_uses_memory_read_false():
-    src = (REPO / "orchestrator" / "asistan" / "autonomy.py").read_text()
+    src = (REPO / "orchestrator" / "mirai" / "autonomy.py").read_text()
     assert "memory_read=False" in src.split("def _research", 1)[1]
 
 
@@ -160,7 +160,7 @@ def test_japanese_rewrite_uses_zero_presence():
 # ---------------------------------------------------------------- web API ve trajectory yolu
 
 def test_web_api_saves_trajectory_under_runtime_state(tmp_path, monkeypatch):
-    from asistan import web_api
+    from mirai import web_api
     monkeypatch.setattr(memory, "STATE", tmp_path)
     app = web_api.App(agent_factory=lambda mode: Agent(mode, comp=LARGE, llm=FakeLLM("cevap"), interactive=True),
                       use_memory=False)

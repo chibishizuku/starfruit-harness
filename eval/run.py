@@ -40,11 +40,11 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
-os.environ["STARFRUIT_NO_SRC"] = "1"  # eval sırasında model kendi kaynağını (docs, eval/README: tuzaklar) görmez
+os.environ["MIRAI_NO_SRC"] = "1"  # eval sırasında model kendi kaynağını (docs, eval/README: tuzaklar) görmez
 
-from asistan import config, envvars  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.packs.re.detect import FINAL_LINE  # noqa: E402
+from mirai import config, envvars  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.packs.re.detect import FINAL_LINE  # noqa: E402
 
 RUNS = Path(envvars.get("RUNS", "/data/llm/runs"))
 HERE = Path(__file__).parent

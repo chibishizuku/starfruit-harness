@@ -15,9 +15,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
-from asistan.packs.re.claims import Claim, _numeric_check, _same_bits, _trace_check, ground_in_tools  # noqa: E402
-from asistan.packs.re.detect import PreAnalysis  # noqa: E402
-from asistan.packs.re.refpack import Hit  # noqa: E402
+from mirai.packs.re.claims import Claim, _numeric_check, _same_bits, _trace_check, ground_in_tools  # noqa: E402
+from mirai.packs.re.detect import PreAnalysis  # noqa: E402
+from mirai.packs.re.refpack import Hit  # noqa: E402
 
 TRUSTED = {"verified", "sourced", "tool_seen"}
 

@@ -17,13 +17,13 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import config  # noqa: E402
-from asistan.core import web  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.framing import attr, defuse  # noqa: E402
-from asistan.core.tools import ToolContext, execute  # noqa: E402
-from asistan.packs.re import REPack  # noqa: E402
-from asistan.packs.re.detect import PreAnalysis  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core import web  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.framing import attr, defuse  # noqa: E402
+from mirai.core.tools import ToolContext, execute  # noqa: E402
+from mirai.packs.re import REPack  # noqa: E402
+from mirai.packs.re.detect import PreAnalysis  # noqa: E402
 from test_core import LARGE, FakeLLM  # noqa: E402
 
 
@@ -146,7 +146,7 @@ def test_note_prompt_comes_from_pack():
 # ---------------------------------------------------------------- seccomp
 
 def test_seccomp_blocks_nested_namespaces_but_not_normal_work(tmp_path):
-    from asistan.core import sandbox, seccomp
+    from mirai.core import sandbox, seccomp
     if not seccomp.available():
         pytest.skip("libseccomp yok")
     r = sandbox.run_python("import subprocess\n"
@@ -163,7 +163,7 @@ def test_seccomp_blocks_nested_namespaces_but_not_normal_work(tmp_path):
 # ---------------------------------------------------------------- hata enjeksiyonunun bulduğu açıklar (2026-12-06)
 
 def test_internal_call_ret_is_preanalyzed():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     pre = detect.preanalyze("mov eax, 5\ncall f\nadd eax, 1\njmp done\nf:\nshl eax, 2\nret\ndone:\nnop")
     assert pre and pre.closed and pre.registers["eax"] == 21
     assert detect.preanalyze("mov eax, 1\ncall GetTickCount\nadd eax, 1") is None  # dış çağrı: girmez
@@ -182,13 +182,13 @@ def test_internal_call_ret_is_preanalyzed():
     ("`add eax, 0x10` → EAX = 0x6BAA + 0x10 = **0x6BBA**", False),          # zincirin sonucu esas
 ])
 def test_conflict_value_formats(text, caught):
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     pre = PreAnalysis(text="", registers={"eax": 0x6BBA, "ecx": 0x2B}, closed=True)
     assert bool(detect.conflicts(text, pre)) is caught
 
 
 def test_const_conflict_in_prose():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     consts = {"PAGE_EXECUTE_READ": (0x20, "[mingw] winnt.h:1")}
     assert detect.const_conflicts("PAGE_EXECUTE_READ sabitinin değeri 0x40'tır.", consts)
     assert not detect.const_conflicts("PAGE_EXECUTE_READ sabitinin değeri 0x20'dir.", consts)

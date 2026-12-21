@@ -8,3 +8,5 @@ env.local.sh
 config/persona.md
 # makineye özel özellik anahtarları (features.toml varsayılanlarının üstüne yazılır)
 config/features.local.toml
+# private notes carried over from Claude's memory; not part of the public repo
+claude-transfered-memory/

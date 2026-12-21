@@ -24,7 +24,7 @@ from keystone import KS_ARCH_X86, KS_MODE_32, KS_MODE_64, Ks
 from unicorn import x86_const as X
 
 sys.path.insert(0, str(_P(__file__).resolve().parents[1] / "orchestrator"))
-from asistan import envvars  # noqa: E402
+from mirai import envvars  # noqa: E402
 
 SEED = 1203
 rnd = random.Random(SEED)
@@ -289,7 +289,7 @@ def gen_traps_more() -> list[dict]:
 
 
 # PE dosyaları: zararsız Wine DLL'leri (açık kaynak). Doğru cevap pefile ile hesaplanır. Soru `wine:AD.dll` der,
-# klasör STARFRUIT_WINE_DIR (run.py çözer). Dev'deki pe-00..05 kişisel dosyalara bağlıydı: git dışındaki eval/local.jsonl'da.
+# klasör MIRAI_WINE_DIR (run.py çözer). Dev'deki pe-00..05 kişisel dosyalara bağlıydı: git dışındaki eval/local.jsonl'da.
 WINE = envvars.get("WINE_DIR", "/usr/lib/wine/i386-windows").rstrip("/") + "/"
 
 

@@ -12,9 +12,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import web_api  # noqa: E402
-from asistan.core import memory  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
+from mirai import web_api  # noqa: E402
+from mirai.core import memory  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
 from test_core import LARGE, FakeLLM  # noqa: E402
 
 

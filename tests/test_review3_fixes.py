@@ -18,12 +18,12 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import autonomy  # noqa: E402
-from asistan.core import memory, session  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.memory import Memory  # noqa: E402
-from asistan.packs.re import detect  # noqa: E402
-from asistan.packs.re.detect import PreAnalysis  # noqa: E402
+from mirai import autonomy  # noqa: E402
+from mirai.core import memory, session  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.memory import Memory  # noqa: E402
+from mirai.packs.re import detect  # noqa: E402
+from mirai.packs.re.detect import PreAnalysis  # noqa: E402
 from test_core import LARGE, SMALL, FakeLLM  # noqa: E402
 
 # eax: 0x10 -> 0x20, ecx: 5 -> 8
@@ -137,7 +137,7 @@ def test_autonomy_decision_prompt_has_no_personal_memory(tmp_path, monkeypatch):
 
 def test_forget_marks_epoch_and_web_drops_open_sessions(tmp_path, monkeypatch):
     monkeypatch.setattr(memory, "STATE", tmp_path)
-    from asistan import web_api
+    from mirai import web_api
 
     class NoServer:  # forget_all slot'u boşaltmaya çalışır: sahte istemci
         def post(self, *a, **k):

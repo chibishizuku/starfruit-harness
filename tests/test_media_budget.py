@@ -7,14 +7,15 @@ import sys
 from pathlib import Path
 
 import pytest
+import httpx
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 
-from asistan import config  # noqa: E402
-from asistan.cli import _image_data_url  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.llm import ContextBudgetError, Reply  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.cli import _image_data_url  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.llm import ContextBudgetError, LLM, Reply  # noqa: E402
 from test_core import FakeLLM, LARGE  # noqa: E402
 
 
@@ -54,3 +55,17 @@ def test_image_data_url(tmp_path):
     p.write_bytes(b"\x89PNG\r\n\x1a\nfake")
     url = _image_data_url(str(p))
     assert url.startswith("data:image/png;base64,")
+
+
+def test_llm_capabilities_image_support():
+    def handler(request):
+        assert request.url.path == "/v1/models"
+        return httpx.Response(200, json={"data": [{
+            "id": "qwen4", "context_length": 131072,
+            "architecture": {"input_modalities": ["text", "image"]},
+        }]})
+
+    llm = LLM(base_url="http://test")
+    llm.http = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://test")
+    assert llm.supports_images() is True
+    assert llm.capabilities()["context"] == 131072

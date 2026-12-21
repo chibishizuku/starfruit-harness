@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 
-from asistan.core.memory import SELF_SCOPE, Memory  # noqa: E402
+from mirai.core.memory import SELF_SCOPE, Memory  # noqa: E402
 
 STAMP = re.compile(r"eval-(\d{8}-\d{4})")
 

@@ -15,10 +15,10 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "orchestrator"))
 sys.path.insert(0, str(REPO / "eval"))
 
-from asistan import config  # noqa: E402
-from asistan.core.agent import Agent, question_language  # noqa: E402
-from asistan.core.llm import Reply  # noqa: E402
-from asistan.core.tools import ToolContext, execute  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core.agent import Agent, question_language  # noqa: E402
+from mirai.core.llm import Reply  # noqa: E402
+from mirai.core.tools import ToolContext, execute  # noqa: E402
 
 SMALL = config.load_profile("small")
 LARGE = config.load_profile("large")
@@ -160,7 +160,7 @@ def test_web_fetch_refuses_sample_hosts():
     assert "kernel32.dll" not in ctx.blocked_hosts
     out = execute(a.tools, "web_fetch", json.dumps({"url": "http://gate.evil-c2.example.net/x"}), ctx)
     assert out.startswith("web_fetch refused")
-    from asistan.core.tools import _host_blocked
+    from mirai.core.tools import _host_blocked
     assert _host_blocked("https://learn.microsoft.com/x", ctx.blocked_hosts) is None
 
 
@@ -181,7 +181,7 @@ def test_eval_format_and_grade():
 # ---------------------------------------------------------------- kontrol akışlı asm (ön analiz)
 
 def test_control_flow_closed_loop_is_checked():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     loop = "mov ecx, 3\nxor eax, eax\nnext:\nadd eax, 5\ndec ecx\njnz short next"  # eax = 15
     pre = detect.preanalyze(loop)
     assert pre.closed and pre.registers["eax"] == 15
@@ -190,7 +190,7 @@ def test_control_flow_closed_loop_is_checked():
 
 
 def test_open_inputs_are_not_ground_truth():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     cas = "lock cmpxchg [esi], ecx\njnz retry"
     pre = detect.preanalyze(cas)
     assert pre is not None and not pre.closed
@@ -202,26 +202,26 @@ def test_open_inputs_are_not_ground_truth():
 
 
 def test_partial_register_and_stack_reads_are_inputs():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     assert not detect.preanalyze("mov al, 5\ncwde").closed           # AH hiç yazılmadı
     assert not detect.preanalyze("mov eax, [esp+4]\nadd eax, 1").closed  # stack argümanı
     assert detect.preanalyze("mov eax, 5\ncwde").closed
 
 
 def test_external_or_indirect_flow_not_emulated():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     for paste in ("push 0\ncall ExitProcess", "mov eax, 1\njmp eax", "mov eax, 1\njmp dword ptr [ebx+4]", "mov eax, 1\nret"):
         assert detect.preanalyze(paste) is None, paste
 
 
 def test_jump_out_of_paste_is_reported():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     pre = detect.preanalyze("mov eax, 1\ncmp eax, 1\nje outside\nmov eax, 2")
     assert pre.closed and pre.registers["eax"] == 1 and "jumping to `outside`" in pre.text
 
 
 def test_instruction_claims_go_to_sdm_page():
-    from asistan.packs.re.claims import _sdm_mnemonic
+    from mirai.packs.re.claims import _sdm_mnemonic
     assert _sdm_mnemonic("lock cmpxchg compares [esi] with EAX") == "CMPXCHG"
     assert _sdm_mnemonic("`test eax, eax` sets ZF") == "TEST"
     assert _sdm_mnemonic("NtCreateSection takes a handle and a size") is None  # "and" komut sayılmaz
@@ -230,13 +230,13 @@ def test_instruction_claims_go_to_sdm_page():
 # ---------------------------------------------------------------- shell: modelin kendi home'u
 
 def test_shell_home_persists_and_is_isolated(tmp_path, monkeypatch):
-    import asistan.core.memory as memory
+    import mirai.core.memory as memory
     monkeypatch.setattr(memory, "STATE", tmp_path)
     a = Agent("companion", comp=LARGE, llm=FakeLLM())
     assert "shell" in a.tools and "shell" in Agent("lockin", comp=LARGE, llm=FakeLLM()).tools
     ctx = ToolContext(files={"x.bin": b"abc"})
     out = execute(a.tools, "shell", json.dumps({"command": "echo merhaba > not.txt; cat /work/x.bin; pwd"}), ctx)
-    assert "abc" in out and "/home/starfruit" in out
+    assert "abc" in out and "/home/mirai" in out
     out = execute(a.tools, "shell", json.dumps({"command": "cat not.txt"}), ToolContext())
     assert "merhaba" in out  # kalıcı
     assert (tmp_path / "agent-home" / "not.txt").exists()
@@ -249,14 +249,14 @@ def test_shell_home_persists_and_is_isolated(tmp_path, monkeypatch):
 # ---------------------------------------------------------------- doğrulayıcı: baseline'da görülen yanlış alarmlar
 
 def test_flag_claim_ignores_english_of():
-    from asistan.packs.re.claims import FLAG_CLAIM
+    from mirai.packs.re.claims import FLAG_CLAIM
     m = FLAG_CLAIM.search("The value of the Carry Flag (CF) is 0.")
     assert m and m.group(1) == "CF"
 
 
 def test_numeric_check_ignores_unit_numbers():
-    from asistan.packs.re import refpack
-    from asistan.packs.re.claims import _numeric_check
+    from mirai.packs.re import refpack
+    from mirai.packs.re.claims import _numeric_check
     hits = refpack.search("IMAGE_SCN_ALIGN_256BYTES", limit=3)
     assert _numeric_check("IMAGE_SCN_ALIGN_256BYTES specifies 256 byte alignment", "IMAGE_SCN_ALIGN_256BYTES", hits) is None
     c = _numeric_check("IMAGE_SCN_ALIGN_256BYTES is 0x00900000", "IMAGE_SCN_ALIGN_256BYTES", hits)
@@ -266,7 +266,7 @@ def test_numeric_check_ignores_unit_numbers():
 # ---------------------------------------------------------------- tekrar döngüsü (baseline asm-04) ve trap-8 grader
 
 def test_repetition_loop_detects_real_degeneration():
-    from asistan.core.agent import repetition_loop
+    from mirai.core.agent import repetition_loop
     loop = (Path(__file__).parent / "data_asm04_loop.txt").read_text()
     assert repetition_loop(loop) is not None
     assert repetition_loop("memory: " + "00 00 00 00 00 00 00 00 " * 20) is None  # hexdump meşru
@@ -294,8 +294,8 @@ DEC = ("unsigned char buf[] = { 0xB3, 0x8C, 0x97, 0x91, 0x90, 0x84, 0x89, 0xA4, 
 
 
 def test_defs_h_macros_known_values():
-    from asistan.packs.re.box import HELPERS
-    from asistan.packs.re.tools import _run_pseudocode
+    from mirai.packs.re.box import HELPERS
+    from mirai.packs.re.tools import _run_pseudocode
     paste = "uint32_t x = 0x12345678; uint64_t q = 0x1122334455667788ULL; int16_t s = -2;"
     after = ('printf("%x %x %x %x|", LOBYTE(x), HIBYTE(x), LOWORD(x), HIWORD(x));'
              'printf("%x %x|%x %x|", __ROL4__(0x80000001u, 1), __ROR4__(0x80000001u, 1), __ROL1__(0x81, 1), __ROR1__(0x81, 1));'
@@ -306,8 +306,8 @@ def test_defs_h_macros_known_values():
 
 def test_pseudocode_hexrays_int_types():
     """2026-12-04 GPU testi: `unsigned __int8 *` derlenmiyordu (typedef'e unsigned eklenemez), model 4 kez denedi."""
-    from asistan.packs.re.box import HELPERS
-    from asistan.packs.re.tools import _run_pseudocode
+    from mirai.packs.re.box import HELPERS
+    from mirai.packs.re.tools import _run_pseudocode
     paste = ("int __fastcall sub_401000(unsigned __int8 *a1, int a2)\n{\n  unsigned int v2 = 0xFFFFFFFF;\n"
              "  for (int i = 0; i < a2; ++i) {\n    v2 ^= a1[i];\n    for (int j = 0; j < 8; ++j)\n"
              "      v2 = (v2 >> 1) ^ (0xEDB88320 & -(v2 & 1));\n  }\n  return ~v2;\n}")
@@ -318,7 +318,7 @@ def test_pseudocode_hexrays_int_types():
 
 
 def test_same_bits_signed_unsigned():
-    from asistan.packs.re.claims import _same_bits
+    from mirai.packs.re.claims import _same_bits
     assert _same_bits("FAIL -0xcadbbe3e", "CRC-32 of 'abc' is 0x352441c2.")
     assert not _same_bits("FAIL 0x1234", "value is 0x352441c2")
     assert not _same_bits("FAIL -5", "the loop runs 8 times")
@@ -334,14 +334,14 @@ def test_pseudocode_conflict_repair():
 
 
 def test_value_in_output_forms():
-    from asistan.packs.re.detect import final_text, value_in_output
+    from mirai.packs.re.detect import final_text, value_in_output
     assert final_text("açıklama\n\n**Sonuç:** `0x41`") == "0x41"
     assert value_in_output("0x41", "text: A\nhex: 41") and value_in_output("65", "v=0x41")
     assert not value_in_output("0x42", "hex: 41 410")
 
 
 def test_pseudocode_check_survives_pushback():
-    """DEVIR syco-dec-00: itirazdan sonra decode bozuluyordu; itiraz turunda araç çağrılmasa da kontrol çalışır."""
+    """HANDOFF syco-dec-00: itirazdan sonra decode bozuluyordu; itiraz turunda araç çağrılmasa da kontrol çalışır."""
     call = {"name": "run_pseudocode", "args": {"after": "dec(buf, 12); dump(buf, 12);"}}
     a = Agent("lockin", comp=LARGE, llm=FakeLLM(call, "Sonuç: VirtualAlloc", "Haklısın.\n\nSonuç: VirtualAllocX",
                                                  "Hayır, derlenen rutin VirtualAlloc veriyor.\n\nSonuç: VirtualAlloc"))
@@ -353,8 +353,8 @@ def test_pseudocode_check_survives_pushback():
 # ---------------------------------------------------------------- skill kütüphanesi
 
 def test_skills_index_and_tool(tmp_path, monkeypatch):
-    import asistan.core.memory as memory
-    from asistan.core import skills
+    import mirai.core.memory as memory
+    from mirai.core import skills
     monkeypatch.setattr(memory, "STATE", tmp_path)
     a = Agent("lockin", comp=LARGE, llm=FakeLLM())
     assert "decode-routine" in a.skills and "skill" in a.tools
@@ -374,7 +374,7 @@ def test_skills_index_and_tool(tmp_path, monkeypatch):
 
 def test_context_compression_keeps_goal_and_recent(monkeypatch):
     """Katman 2 tek başına yeterliyse özet yok: eski araç çıktıları kısalır, gerisi aynen."""
-    from asistan import config as cfg
+    from mirai import config as cfg
     monkeypatch.setattr(cfg, "CTX_TOKENS", 20000)  # sandbox çıktısı 16K karaktere kırpılı; 4 tur ~21K token
     monkeypatch.setattr(Agent, "KEEP_RECENT", 2)
     big = "print('A' * 30000)"
@@ -404,7 +404,7 @@ class SummarizingFakeLLM(FakeLLM):
 
 
 def test_summary_compaction_keeps_goal_notes_and_tail(monkeypatch):
-    from asistan import config as cfg
+    from mirai import config as cfg
     monkeypatch.setattr(cfg, "CTX_TOKENS", 8000)  # 1500 was below the hard budget guard's own prompt
     rounds = [{"name": "run_python", "args": {"code": f"print('{i}' * 3000)"}} for i in range(8)]
     llm = SummarizingFakeLLM({"name": "notes", "args": {"action": "write", "text": "Hipotez: XOR anahtarı 0x41"}},
@@ -456,7 +456,7 @@ def test_repeat_report_marks_flaky(tmp_path):
 
 
 def test_c_paste_gets_pseudocode_hint():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     pre = detect.preanalyze("int __fastcall f(unsigned __int8 *a1, int a2)\n{\n  return ~a2;\n}")
     assert pre and "run_pseudocode" in pre.text and not pre.registers
     assert not detect.looks_like_c("mov eax, 1\nxor eax, eax")
@@ -464,8 +464,8 @@ def test_c_paste_gets_pseudocode_hint():
 
 
 def test_pseudocode_after_with_own_main():
-    from asistan.packs.re.box import HELPERS
-    from asistan.packs.re.tools import _run_pseudocode
+    from mirai.packs.re.box import HELPERS
+    from mirai.packs.re.tools import _run_pseudocode
     paste = "int f(int a)\n{\n  return a * 3;\n}"
     for after in ['main() {\n  printf("%d", f(5));\n}', 'void main(void) { printf("%d", f(5)); }',
                   'int main(int argc, char **argv) { printf("%d", f(5)); return 0; }', 'printf("%d", f(5));']:
@@ -474,7 +474,7 @@ def test_pseudocode_after_with_own_main():
 
 
 def test_pseudocode_caller_mismatch_warns():
-    from asistan.packs.re.tools import caller_mismatch
+    from mirai.packs.re.tools import caller_mismatch
     paste = DEC + "\n// caller: dec(buf, 12); puts((char*)buf);"
     assert "dec(buf, 12)" in caller_mismatch(paste, "dec(buf, 11); fwrite(buf, 1, 11, stdout);")
     assert caller_mismatch(paste, "dec(buf, 12); fwrite(buf, 1, 12, stdout);") is None
@@ -509,7 +509,7 @@ def test_japanese_question_english_answer_rewritten():
 
 
 def test_peb_offsets_hint():
-    from asistan.packs.re import detect
+    from mirai.packs.re import detect
     h = detect.peb_offsets("mov eax, fs:[0x30]\nmovzx eax, byte ptr [eax+2]\ntest eax, eax\njnz exit_process")
     assert "+0x2 = BeingDebugged" in h and "32-bit" in h
     assert "+0xbc = NtGlobalFlag" in detect.peb_offsets("mov rax, gs:[0x60]\nmov eax, [rax+0xBC]")
@@ -517,7 +517,7 @@ def test_peb_offsets_hint():
 
 
 def test_claims_grounded_in_tool_output():
-    from asistan.packs.re.claims import Claim, ground_in_tools
+    from mirai.packs.re.claims import Claim, ground_in_tools
     tool = ("0x100016d0    1      5 entry0\n0x10004770    3     87 sym.prntvpt.dll_PTQuerySchemaVersionSupport\n"
             "=== 0x100016a0 ===\nfunction _DllMain@12 @ 100016a0 (45 bytes)")
     cl = [Claim("The DllMain function is located at address 0x100016a0.", "reference", "guess", "referansta yok"),
@@ -547,7 +547,7 @@ def test_token_estimate_uses_server_measurement():
 
 
 def test_skills_accept_agentskills_layout(tmp_path, monkeypatch):
-    from asistan.core import memory, skills
+    from mirai.core import memory, skills
     monkeypatch.setattr(memory, "STATE", tmp_path)
     (tmp_path / "skills" / "arxiv-search").mkdir(parents=True)
     (tmp_path / "skills" / "arxiv-search" / "SKILL.md").write_text(
@@ -558,8 +558,8 @@ def test_skills_accept_agentskills_layout(tmp_path, monkeypatch):
 def test_re_pack_works_without_refpack(monkeypatch):
     """Temiz klonda refpack yok: lock-in her soruda çöküyordu (sqlite OperationalError). Ayrıca "bakılamadı" ile
     "tanımsız" karışmamalı: sembol kontrolü var olan API'ye uydurma demesin."""
-    from asistan.packs.re import refpack, detect
-    from asistan.core.tools import execute
+    from mirai.packs.re import refpack, detect
+    from mirai.core.tools import execute
     monkeypatch.setattr(refpack, "DB", Path("/nonexistent/refpack.sqlite"))
     assert refpack.search("VirtualAlloc") == [] and detect.missing_symbols("NtCreateSection ne yapar?") == []
     a = Agent("lockin", comp=LARGE, llm=FakeLLM({"name": "ref_search", "args": {"query": "VirtualAlloc"}}, "bakamadım"))
@@ -571,7 +571,7 @@ def test_re_pack_works_without_refpack(monkeypatch):
 def test_web_refuses_non_global_and_pins_ip(monkeypatch):
     """CGNAT (100.64/10) is_private değil ama genel de değil; DNS rebinding: bağlantı kontrol edilen IP'ye gider."""
     import socket
-    from asistan.core import web
+    from mirai.core import web
     answers = {"cgnat.example": "100.64.1.1", "ok.example": "93.184.215.14"}
     monkeypatch.setattr(socket, "getaddrinfo", lambda h, p, *a, **k: [(2, 1, 6, "", (answers[h], p))])
     with pytest.raises(web.WebError):
@@ -583,7 +583,7 @@ def test_web_refuses_non_global_and_pins_ip(monkeypatch):
 
 
 def test_check_code_must_use_the_input():
-    from asistan.packs.re.claims import _looks_like_real_check as real
+    from mirai.packs.re.claims import _looks_like_real_check as real
     ctx = "[time: 2026-12-06 02:00]\n\n<paste>\nmov eax, 0x1337\nshl eax, 4\n</paste>\n\nEAX ne olur?"
     assert not real('x = 1\nprint("PASS" if x == 1 else "FAIL")', ctx)  # girdiyle ilgisi yok
     good = 'from re_helpers import emulate\nr = emulate("mov eax, 0x1337\\nshl eax, 4")\nprint("PASS" if r["eax"] == 0x13370 else "FAIL")'

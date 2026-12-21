@@ -1,5 +1,5 @@
 # Altyapısı hazır, varsayılan KAPALI özellikler. Hedef sunucuda / Mac Studio'da açılır.
-# Her biri bağımsız; açmadan önce yorumlarındaki önkoşula bak. `starfruit features` hepsinin durumunu gösterir.
+# Her biri bağımsız; açmadan önce yorumlarındaki önkoşula bak. `mirai features` hepsinin durumunu gösterir.
 #
 # Bu dosya yayınlanan varsayılanlar: hepsi kapalı. Makineye özel açma/ayar git'e girmeyen
 # `config/features.local.toml`'a yazılır; aynı anahtarlar orada bu dosyanın üstüne yazılır (tablo tablo birleşir),
@@ -41,9 +41,9 @@ max_category_regression = 1    # tek bir kategoride (asm, trap, ...) izin verile
 
 # ---------------------------------------------------------------- stateful oturum (KV snapshot)
 [kv_snapshot]
-enabled = false                # `starfruit chat` oturumu kapanınca slot KV'si diske, devamında geri yüklenir
+enabled = false                # `mirai chat` oturumu kapanınca slot KV'si diske, devamında geri yüklenir
 # Snapshot modele bağlı: sunucudaki model değiştiyse snapshot atılır, oturum metinden yeniden kurulur.
-# `starfruit mem forget` bütün snapshot'ları siler (unutulan bilgi KV'den geri gelmesin).
+# `mirai mem forget` bütün snapshot'ları siler (unutulan bilgi KV'den geri gelmesin).
 
 # ---------------------------------------------------------------- yetki seviyeleri
 [t2]                           # ağlı shell (modelin kendi home'u + internet)
@@ -59,7 +59,7 @@ snapshot_command = ""          # onaylanan her komuttan önce çalışır (ör. 
 allow_no_snapshot = false      # snapshot_command boşken T3 HİÇ sunulmaz; snapshot'sız çalışmak için bunu açıkça true yap
 
 # ---------------------------------------------------------------- arayüzler
-[web_api]                      # `starfruit web`: basit HTTP API + sayfa, token'lı
+[web_api]                      # `mirai web`: basit HTTP API + sayfa, token'lı
 enabled = false
 host = "127.0.0.1"             # WireGuard arayüzünün IP'si yapılırsa uzaktan erişilir (WireGuard ayrı kurulur)
 port = 8765

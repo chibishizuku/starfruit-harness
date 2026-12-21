@@ -11,10 +11,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "orchestrator"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from asistan import config  # noqa: E402
-from asistan.core import memory, sandbox  # noqa: E402
-from asistan.core.agent import Agent  # noqa: E402
-from asistan.core.tools import ToolContext, execute  # noqa: E402
+from mirai import config  # noqa: E402
+from mirai.core import memory, sandbox  # noqa: E402
+from mirai.core.agent import Agent  # noqa: E402
+from mirai.core.tools import ToolContext, execute  # noqa: E402
 from test_core import LARGE, FakeLLM  # noqa: E402
 
 
@@ -111,7 +111,7 @@ def test_t3_timeout_is_reported_not_raised(monkeypatch, tmp_path):
 
 def test_t3_prompt_shows_control_characters():
     """Terminal escape injection: ekranda zararsız görünen komut başka bir şey çalıştıramamalı."""
-    from asistan.cli import visible
+    from mirai.cli import visible
     evil = "rm -rf ~/x\r\x1b[2Kecho merhaba"
     shown = visible(evil)
     assert "\x1b" not in shown and "\r" not in shown  # ham kontrol karakteri yok
@@ -124,19 +124,20 @@ def test_t3_prompt_shows_control_characters():
 def test_source_view_read_only_and_answer_key_hidden(tmp_path, monkeypatch):
     import shutil
     import pytest
-    from asistan.core import sandbox
+    from mirai.core import sandbox
     if not shutil.which("bwrap"):
         pytest.skip("bwrap yok")
+    monkeypatch.delenv("MIRAI_NO_SRC", raising=False)
     monkeypatch.delenv("STARFRUIT_NO_SRC", raising=False)
     monkeypatch.delenv("ASISTAN_NO_SRC", raising=False)
-    cmd = ("test -f /opt/starfruit/orchestrator/asistan/core/agent.py && echo CODE; "
-           "ls /opt/starfruit/eval | grep -c jsonl; test -f /opt/starfruit/eval/run.py && echo RUNPY; "
-           "wc -c < /opt/starfruit/env.local.sh; ls -A /opt/starfruit/.git | wc -l; "
-           "touch /opt/starfruit/x 2>/dev/null || echo RO")
+    cmd = ("test -f /opt/mirai/orchestrator/mirai/core/agent.py && echo CODE; "
+           "ls /opt/mirai/eval | grep -c jsonl; test -f /opt/mirai/eval/run.py && echo RUNPY; "
+           "wc -c < /opt/mirai/env.local.sh; ls -A /opt/mirai/.git | wc -l; "
+           "touch /opt/mirai/x 2>/dev/null || echo RO")
     out = sandbox.run_shell(cmd, tmp_path).stdout.split()
     want = ["CODE", "0", "RUNPY", *(["0"] if (sandbox.REPO / "env.local.sh").exists() else []), "0", "RO"]
     assert out == want
-    monkeypatch.setenv("STARFRUIT_NO_SRC", "1")
+    monkeypatch.setenv("MIRAI_NO_SRC", "1")
     assert "CODE" not in sandbox.run_shell(cmd, tmp_path).stdout  # eval sırasında hiç yok
 
 
