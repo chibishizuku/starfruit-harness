@@ -83,6 +83,8 @@ Results, hardware and known limits: [docs/RESULTS.md](/data/llm/repo/docs/RESULT
 - [x] capability check before image requests (DSH-inspired: read `/v1/models`, refuse images when the server says text-only)
 - [ ] choose and implement the next harness improvement: tool policy hooks and/or a
   model-visible request log, inspired by DSH but not its framework
+- [ ] richer `mirai chat`: clipboard/image paste, readline keybindings, `/status` context display, a prompt mark
+- [ ] self-modification proposals: source stays read-only (`/opt/mirai`); model works on a copy and produces a diff for human review
 - [ ] companion citation checker: open the cited page and verify the claim
 - [ ] a second pack to prove packs are independent
 - [ ] friend beta (text Discord) after single-user stability
