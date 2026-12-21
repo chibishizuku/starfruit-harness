@@ -65,12 +65,12 @@ def test_profiles():
 def test_modes_tools_and_prompts():
     lock = Agent("lockin", comp=SMALL, llm=FakeLLM())
     assert {"run_python", "ref_search", "emulate_x86", "web_search", "web_fetch"} <= set(lock.tools)
-    assert "Sonuç: <value>" in lock.messages[0]["content"]  # final_line_rule
+    assert "Result: <value>" in lock.messages[0]["content"]  # final_line_rule
     comp = Agent("companion", comp=SMALL, llm=FakeLLM())
     assert set(comp.tools) == {"run_python", "web_search", "web_fetch", "shell", "notes"}  # web, shell, notes iki modda
     assert comp.mode.think.temperature > lock.mode.think.temperature
     large = Agent("lockin", comp=LARGE, llm=FakeLLM())
-    assert "Sonuç: <value>" not in large.messages[0]["content"]
+    assert "Result: <value>" not in large.messages[0]["content"]
     assert "<preanalysis> block" not in large.messages[0]["content"]
 
 
@@ -86,7 +86,7 @@ def test_emulator_conflict_repair_small():
     a = Agent("lockin", comp=SMALL, llm=llm)
     turn = a.ask("EAX ne olur?", paste=ASM)
     assert "<preanalysis" in user_msg(a)
-    assert turn.repaired and any("çelişki" in n for n in turn.notes)
+    assert turn.repaired and any("conflict" in n for n in turn.notes)
     check = next(m["content"] for m in a.messages if m["role"] == "user" and "harness_check" in m["content"])
     assert "right after" in check  # trace_hint: 0x8 add'den sonraki ara değer
     assert turn.answer.endswith("0x10")
@@ -95,7 +95,7 @@ def test_emulator_conflict_repair_small():
 def test_unresolved_conflict_is_visible_in_answer():
     a = Agent("lockin", comp=SMALL, llm=FakeLLM("Sonuç: 0x8", "Hocan haklı.\n\nSonuç: 0x8"))
     turn = a.ask("EAX ne olur?", paste=ASM)
-    assert "harness uyarısı" in turn.answer and "EAX = 0x10" in turn.answer
+    assert "harness warning" in turn.answer and "EAX = 0x10" in turn.answer
 
 
 def test_large_profile_hides_preanalysis_but_still_checks():
@@ -128,7 +128,7 @@ def test_const_conflict_check():
 def test_raw_tool_call_catch_toggle():
     raw = '<tool_call>{"name": "run_python", "arguments": {"code": "print(1)"}}</tool_call>'
     turn = Agent("companion", comp=SMALL, llm=FakeLLM(raw, "1")).ask("1 kaç?")
-    assert turn.answer == "1" and any("metin içinde" in n for n in turn.notes)
+    assert turn.answer == "1" and any("tool call in text" in n for n in turn.notes)
     turn = Agent("companion", comp=LARGE, llm=FakeLLM(raw)).ask("1 kaç?")
     assert turn.answer == raw  # telafi kapalı: olduğu gibi döner
 
@@ -169,13 +169,13 @@ def test_web_fetch_refuses_sample_hosts():
 def test_eval_format_and_grade():
     import run
     q = {"id": "asm-x", "cat": "asm", "question": "EAX ne?", "expect": ["0x10"], "reject": []}
-    assert "Sonuç: <değer>" in run.with_format(q)
+    assert "Result: <value>" in run.with_format(q)
     assert "Result: <値>" in run.with_format({**q, "lang": "ja"})
     assert run.with_format({**q, "expect": ["abc"]}) == "EAX ne?"  # string sorusu: biçim isteği yok
     assert run.grade(q, "ara değer 0x8\n\nResult: 0x10")["strict"]
     assert not run.grade(q, "Sonuç: 0x8")["strict"]
     pe = {"id": "pe-x", "cat": "pe", "question": "kaç?", "expect": [], "reject": [], "expect_int": 42}
-    assert "Sonuç" in run.with_format(pe) and run.grade(pe, "Sonuç: 42")["strict"]
+    assert "Result" in run.with_format(pe) and run.grade(pe, "Sonuç: 42")["strict"]
 
 
 # ---------------------------------------------------------------- kontrol akışlı asm (ön analiz)
@@ -276,7 +276,7 @@ def test_repetition_loop_detects_real_degeneration():
 def test_repetition_guard_cuts_and_retries():
     loop = "EAX değeri: " + "Hayır, 0x8DDA4E 32-bit değerdir, 0x000000008DDA4E değil. " * 8
     turn = Agent("lockin", comp=SMALL, llm=FakeLLM(loop, "Sonuç: 0x4eda8d00")).ask("EAX?")
-    assert turn.answer == "Sonuç: 0x4eda8d00" and any("tekrar döngüsü" in n for n in turn.notes)
+    assert turn.answer == "Sonuç: 0x4eda8d00" and any("repetition loop" in n for n in turn.notes)
     turn = Agent("lockin", comp=LARGE, llm=FakeLLM(loop)).ask("EAX?")
     assert turn.answer == loop.strip()  # telafi kapalı
 
@@ -382,7 +382,7 @@ def test_context_compression_keeps_goal_and_recent(monkeypatch):
     llm = FakeLLM(*calls, "bitti")
     a = Agent("companion", comp=LARGE, llm=llm)
     turn = a.ask("Uzun bir görev: hedefim X'i bulmak.")
-    assert any("sıkıştırıldı" in n for n in turn.notes)
+    assert any("compacted" in n for n in turn.notes)
     last_prompt = llm.seen[-1]
     assert last_prompt[1]["content"].endswith("Uzun bir görev: hedefim X'i bulmak.")  # hedef aynen
     tools = [m for m in last_prompt if m["role"] == "tool"]
@@ -411,7 +411,7 @@ def test_summary_compaction_keeps_goal_notes_and_tail(monkeypatch):
                              *rounds, "bitti")
     a = Agent("companion", comp=LARGE, llm=llm)
     turn = a.ask("Hedef: bu örnekteki ikinci string'i çöz.")
-    assert any("özetlendi" in n for n in turn.notes) and turn.answer == "bitti"
+    assert any("summarized" in n for n in turn.notes) and turn.answer == "bitti"
     block = a.messages[1]["content"]
     assert block.startswith("<compacted_history") and "Hedef: bu örnekteki ikinci string'i çöz." in block
     assert "Hipotez: XOR anahtarı 0x41" in block and "0x41 doğrulandı" in block
@@ -489,21 +489,21 @@ def test_step_limit_raw_tool_call_is_not_the_answer():
     assert a.ask("x").answer.startswith("Araç sonuçlarına göre")
     b = Agent("companion", comp=SMALL, llm=FakeLLM(call, raw, raw), max_steps=1)
     ans = b.ask("x").answer
-    assert "<tool_call>" not in ans and ans.startswith("Bakalım:") and "metin olarak" in ans
+    assert "<tool_call>" not in ans and ans.startswith("Bakalım:") and "as text" in ans
 
 
 def test_language_hint_no_final_line_marker_in_companion():
     a = Agent("companion", comp=SMALL, llm=FakeLLM("ok"))
     m = a.build_user_message("Why is a hash table O(1)?", None, ToolContext())
-    assert "English" in m and "Sonuç" not in m
+    assert "English" in m and "Result" not in m
     b = Agent("lockin", comp=SMALL, llm=FakeLLM("ok"))
-    assert "Sonuç" in b.build_user_message("What is eax?", None, ToolContext())
+    assert "Result" in b.build_user_message("What is eax?", None, ToolContext())
 
 
 def test_japanese_question_english_answer_rewritten():
     a = Agent("lockin", comp=SMALL, llm=FakeLLM("EAX = 0x10\n\nSonuç: 0x10", "EAXは0x10です。\n\nSonuç: 0x10"))
     t = a.ask("EAXの値は？")
-    assert t.answer.startswith("EAXは") and any("Japonca" in n for n in t.notes)
+    assert t.answer.startswith("EAXは") and any("Japanese" in n for n in t.notes)
     b = Agent("lockin", comp=SMALL, llm=FakeLLM("EAXは0x10です。"))  # zaten Japonca: ek istek yok
     assert b.ask("EAXの値は？").steps == 1 and b.llm.replies == []
 

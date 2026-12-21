@@ -19,23 +19,23 @@ from . import box, refpack
 from ...core.llm import LLM
 
 LABELS = {
-    "verified": "DOĞRULANDI (çalıştırıldı)",
-    "refuted": "YANLIŞ (çalıştırma sonucu tutmuyor)",
+    "verified": "VERIFIED (executed)",
+    "refuted": "WRONG (execution disagrees)",
     # Kontrol kodunu cevabı yazan model yazdı: PASS/FAIL'i de yanılabilir (baseline 2026-12-04: doğru
     # cevaplardaki "YANLIŞ"ların çoğu hatalı kontrol kodundan). Deterministik olanlardan ayrı gösterilir.
-    "verified_model": "DOĞRULANDI? (modelin yazdığı kontrol kodu)",
-    "refuted_model": "YANLIŞ? (modelin yazdığı kontrol kodu; kod da hatalı olabilir)",
-    "contradicted_model": "KAYNAKLA ÇELİŞİYOR? (yargıç model; kaynağı kendin oku)",
-    "sourced": "KAYNAKLI",
+    "verified_model": "VERIFIED? (model-written check code)",
+    "refuted_model": "WRONG? (model-written check code; it may be wrong too)",
+    "contradicted_model": "CONFLICTS WITH SOURCE? (judge model; read the source yourself)",
+    "sourced": "SOURCED",
     # Yargıç da model: desteği de yanılabilir. Deterministik "KAYNAKLI"dan (#define sayısal eşleşmesi) ayrı gösterilir
     # (doğrulayıcı testi, 2026-12-06: çelişki kararı `?` taşıyordu, destek kararı taşımıyordu).
-    "sourced_model": "KAYNAKLI? (yargıç model; kaynağı kendin oku)",
-    "contradicted": "KAYNAKLA ÇELİŞİYOR",
-    "guess": "TAHMİN",
+    "sourced_model": "SOURCED? (judge model; read the source yourself)",
+    "contradicted": "CONFLICTS WITH SOURCE",
+    "guess": "GUESS",
     # Deterministik ama zayıf: iddiadaki adres/sayı/semboller bu turdaki araç çıktısında geçiyor (ghidra, r2...).
     # Aracın söylediği bu; modelin yorumu (ör. "bu fonksiyon şunu yapar") bununla doğrulanmış olmaz.
-    "tool_seen": "ARAÇ ÇIKTISINDA (değerler araç çıktısında geçiyor)",
-    "check_error": "KONTROL EDİLEMEDİ",
+    "tool_seen": "IN TOOL OUTPUT (values appear in the tool output)",
+    "check_error": "COULD NOT CHECK",
 }
 
 EXTRACT_SCHEMA = {
@@ -190,7 +190,7 @@ def _numeric_check(text: str, query: str, hits) -> "Claim | None":
             if not nums:
                 return None
             if all(n == true_val for n in nums):
-                return Claim(text, "reference", "sourced", f"{h.cite()}: #define {sym} {m.group(2)} (sayısal eşleşme)")
+                return Claim(text, "reference", "sourced", f"{h.cite()}: #define {sym} {m.group(2)} (numeric match)")
             wrong = [n for n in nums if n != true_val]
             return Claim(text, "reference", "contradicted",
                          f"{h.cite()}: #define {sym} {m.group(2)} = {true_val}; iddiadaki {wrong} tutmuyor")
@@ -261,7 +261,7 @@ def _trace_check(text: str, pre) -> "Claim | None":
         said = int(fm.group(2) or {"set": 1, "1": 1}.get((fm.group(3) or "").lower(), 0))
         if f in pre.flags:
             st = "verified" if pre.flags[f] == said else "refuted"
-            return Claim(text, "computable", st, f"emülatör: son durumda {f}={pre.flags[f]}, iddia {f}={said}")
+            return Claim(text, "computable", st, f"emulator: final {f}={pre.flags[f]}, claim {f}={said}")
     cand = re.compile(rf"\b(?:{MNEMONICS})\b(?:[ \t]+[\w\[\]+*-]+(?:[ \t]*,[ \t]*[\w\[\]+*-]+)*)?", re.I)
     states, cur = [], {}
     for _, ch in pre.steps:
@@ -298,14 +298,14 @@ def _trace_check(text: str, pre) -> "Claim | None":
         if k is not None:
             i, v = got[k]
             st = "verified" if v == claimed else "refuted"
-            return Claim(text, "computable", st, f"emülatör izi: `{ins}` {k + 1}. kez sonrası {reg.upper()} = {v:#x}"
-                         + ("" if st == "verified" else f", iddia {claimed:#x}"))
+            return Claim(text, "computable", st, f"emulator trace: after `{ins}` #{k + 1}, {reg.upper()} = {v:#x}"
+                         + ("" if st == "verified" else f", claim {claimed:#x}"))
         if any(v == claimed for _, v in got):
             return None
     if any(v == claimed for _, v in got):
-        return Claim(text, "computable", "verified", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {claimed:#x}")
+        return Claim(text, "computable", "verified", f"emulator trace: after `{ins}`, {reg.upper()} = {claimed:#x}")
     shown = ", ".join(f"{v:#x}" for _, v in got)
-    return Claim(text, "computable", "refuted", f"emülatör izi: `{ins}` sonrası {reg.upper()} = {shown}, iddia {claimed:#x}")
+    return Claim(text, "computable", "refuted", f"emulator trace: after `{ins}`, {reg.upper()} = {shown}, claim {claimed:#x}")
 
 
 _ORD_WORDS = {"ilk": 0, "first": 0, "birinci": 0, "ikinci": 1, "second": 1, "üçüncü": 2, "third": 2}
@@ -331,7 +331,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                                                                            answer=answer)}],
                         EXTRACT_SCHEMA, temperature=0.0, max_tokens=3000)
     except ValueError as e:
-        return [Claim("(iddia çıkarılamadı)", "conceptual", "check_error", repr(e)[:200])]
+        return [Claim("(could not extract claims)", "conceptual", "check_error", repr(e)[:200])]
     out: list[Claim] = []
     for c in data.get("claims", []):
         kind, text = c["kind"], c["text"].strip()
@@ -343,10 +343,10 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                                                                                  claim=text)}],
                                 CHECK_SCHEMA, temperature=0.0, max_tokens=3000)["check_code"]
             except (ValueError, KeyError) as e:  # kesilmiş JSON vb.: bu iddia kontrol edilemedi, devam
-                out.append(Claim(text, kind, "check_error", f"kontrol kodu üretilemedi: {e!r}"[:200]))
+                out.append(Claim(text, kind, "check_error", f"could not generate check code: {e!r}"[:200]))
                 continue
             if not _looks_like_real_check(code, context):
-                out.append(Claim(text, kind, "check_error", "kontrol kodu hesap yapmıyor"))
+                out.append(Claim(text, kind, "check_error", "check code does not compute"))
                 continue
             # Model kontrolü sık sık `def check():` içine yazıp çağırmayı unutuyor.
             m = re.search(r"^def (\w+)\(\s*\):", code, re.M)
@@ -358,7 +358,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
             if res.exit_code == 0 and first.startswith("PASS"):
                 out.append(Claim(text, kind, "verified_model", "sandbox: PASS"))
             elif res.exit_code == 0 and first.startswith("FAIL") and _same_bits(first, text):
-                out.append(Claim(text, kind, "verified_model", "sandbox: aynı bitler (işaretli/işaretsiz farkı): "
+                out.append(Claim(text, kind, "verified_model", "sandbox: same bits (signed/unsigned difference): "
                                  + first[:120]))
             elif res.exit_code == 0 and first.startswith("FAIL"):
                 out.append(Claim(text, kind, "refuted_model", "sandbox: " + res.stdout.strip()[:300]))
@@ -372,7 +372,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 sdm = refpack.search(mn, limit=1, sources=["sdm"])
                 hits = (sdm + [h for h in hits if h.cite() not in {x.cite() for x in sdm}])[:3]
             if not hits:
-                why = "referans paketi kurulu değil" if not refpack.available() else f"referansta yok: {c['ref_query']}"
+                why = "reference pack not installed" if not refpack.available() else f"not in reference: {c['ref_query']}"
                 out.append(Claim(text, kind, "guess", why))
                 continue
             det = _numeric_check(text, c["ref_query"], hits)
@@ -384,7 +384,7 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 j = llm.json([{"role": "user", "content": JUDGE_PROMPT.format(claim=text, sources=srcs)}],
                              JUDGE_SCHEMA, temperature=0.0, max_tokens=600)
             except (ValueError, KeyError) as e:
-                out.append(Claim(text, kind, "check_error", f"kaynak yargısı üretilemedi: {e!r}"[:200]))
+                out.append(Claim(text, kind, "check_error", f"could not produce source judgment: {e!r}"[:200]))
                 continue
             idx = j.get("source_index", -1)
             cite = hits[idx].cite() if 0 <= idx < len(hits) else ""
@@ -394,9 +394,9 @@ def verify(llm: LLM, context: str, answer: str, pre=None, files: dict[str, bytes
                 # Yargıç da model: baseline'da "kaynak açıkça söylüyor" yazıp "çelişiyor" dediği oldu (asm-03).
                 out.append(Claim(text, kind, "contradicted_model", f"{cite}: {j['why']}"))
             else:
-                out.append(Claim(text, kind, "guess", "kaynak bulunamadı/desteklemiyor"))
+                out.append(Claim(text, kind, "guess", "source not found / does not support"))
         else:
-            out.append(Claim(text, "conceptual", "guess", "kavramsal; doğrulanamaz"))
+            out.append(Claim(text, "conceptual", "guess", "conceptual; cannot verify"))
     return out
 
 
@@ -425,15 +425,15 @@ def ground_in_tools(claims: list[Claim], tool_text: str) -> list[Claim]:
         if (c.status == "guess" and c.kind != "conceptual" and (nums or syms) and nums <= seen_nums
                 and all(s in tool_text for s in syms)):
             what = ", ".join([*(hex(n) for n in sorted(nums)), *sorted(syms)])[:150]
-            c = Claim(c.text, c.kind, "tool_seen", f"araç çıktısında: {what}")
+            c = Claim(c.text, c.kind, "tool_seen", f"in tool output: {what}")
         out.append(c)
     return out
 
 
 def render(claims: list[Claim]) -> str:
     if not claims:
-        return "_(test edilebilir iddia çıkarılmadı)_"
-    lines = ["| # | Etiket | İddia | Kanıt |", "|---|---|---|---|"]
+        return "_(no testable claims extracted)_"
+    lines = ["| # | Label | Claim | Evidence |", "|---|---|---|---|"]
     for i, c in enumerate(claims, 1):
         ev = c.evidence.replace("|", "\\|").replace("\n", " ")[:160]
         tx = c.text.replace("|", "\\|").replace("\n", " ")

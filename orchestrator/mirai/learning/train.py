@@ -72,11 +72,11 @@ def plan(name: str | None = None) -> dict:
     d.mkdir(parents=True, exist_ok=True)
     problems = []
     if not tc.get("base_model"):
-        problems.append("learning.train.base_model boş (GGUF'un üretildiği HF modeli)")
+        problems.append("learning.train.base_model is empty (the HF model the GGUF was built from)")
     if tc["backend"] == "mlx" and tc["method"] == "dpo":
-        problems.append("mlx arka ucu DPO desteklemiyor")
+        problems.append("the mlx backend does not support DPO")
     if lc["location"] == "rented" and lc.get("allow_personal_data"):
-        problems.append("uyarı: location=rented iken kişisel veri zaten dışarıda kalır (allow_personal_data yok sayıldı)")
+        problems.append("warning: with location=rented, personal data is already outside (allow_personal_data ignored)")
     raw = d / ("sft_raw.jsonl" if tc["method"] == "sft" else "dpo.jsonl")
     stats = data.build_sft(raw) if tc["method"] == "sft" else data.build_dpo(raw)
     dataset = raw
@@ -85,7 +85,7 @@ def plan(name: str | None = None) -> dict:
         stats.update(_mix_replay(raw, tc, dataset))
     n = sum(1 for l in dataset.read_text().splitlines() if l.strip())
     if n == 0:
-        problems.append("veri yok: önce STaR turu (`mirai learn star`) ya da `mirai fb ... good|bad --fix`")
+        problems.append("no data: run a STaR round first (`mirai learn star`) or `mirai fb ... good|bad --fix`")
     cfg = {**tc, "dataset": str(dataset), "out": str(d / "adapter_hf")}
     if tc["backend"] == "trl":
         script = d / "train_trl.py"
@@ -106,7 +106,7 @@ def plan(name: str | None = None) -> dict:
                                "base_model": tc["base_model"], "examples": n, "data": stats,
                                "created": datetime.now().isoformat(timespec="seconds"), "command": cmd})
     return {"name": name, "dir": str(d), "examples": n, "data": stats, "command": cmd,
-            "problems": [p for p in problems if not p.startswith("uyarı")], "warnings": [p for p in problems if p.startswith("uyarı")]}
+            "problems": [p for p in problems if not p.startswith("warning:")], "warnings": [p for p in problems if p.startswith("warning:")]}
 
 
 def run(name: str | None = None, dry_run: bool = False) -> dict:
@@ -115,7 +115,7 @@ def run(name: str | None = None, dry_run: bool = False) -> dict:
         return {**p, "ran": False}
     tool = p["command"][0]
     if tool != sys.executable and not shutil.which(tool):
-        return {**p, "ran": False, "problems": [f"{tool} bulunamadı (arka uç kurulu değil)"]}
+        return {**p, "ran": False, "problems": [f"{tool} not found (backend not installed)"]}
     res = subprocess.run(p["command"], capture_output=True, text=True)
     ok = res.returncode == 0
     adapters.update_meta(p["name"], status="trained" if ok else "train_failed",

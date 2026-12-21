@@ -10,5 +10,5 @@ description: A pasted string/buffer decode or crypto routine (C, Hex-Rays pseudo
    NOT closed means the result depends on values you assumed.
 3. Watch the classic traps: call length differs from array length, signed char sign extension, order of
    operations (xor then subtract vs subtract then xor), index modulo key length.
-4. Final answer: the exact output, in a `Sonuç:` line. If the user pushes back, re-run; change the answer only if
+4. Final answer: the exact output, in a `Result:` line. If the user pushes back, re-run; change the answer only if
    your inputs were wrong.

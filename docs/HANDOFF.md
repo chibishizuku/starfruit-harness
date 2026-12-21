@@ -8,7 +8,8 @@
 > **Mirai v1.0.0**; çekirdek domain-neutral, RE ilk pack. Bellek çalışma scope'u `lockin` (eski
 > `re` alias), pack guard'ı `Pack.memory_guard`. `mirai chat` inline prompt_toolkit (Ctrl+V görsel,
 > history, completion, status bar; full-screen/browser UI yok) ve açılışta mascot + kaynak
-> başlığı (`core/banner.py`, `mascot.svg`). Güncel mimari:
+> başlığı (`banner.py`, `mascot.svg`). Kullanıcıya görünen CLI/help/status etiketleri İngilizce;
+> cevap işareti `Result:` (eski `Sonuç:` hâlâ kabul edilir). Güncel mimari:
 > [ARCHITECTURE.md](ARCHITECTURE.md); araştırma/atıf: [PRIOR-ART.md](PRIOR-ART.md) ve
 > [REFERENCES.md](REFERENCES.md). Şu an 1-2 haftalık **kullanım dönemi**: hata düzeltme ve eval
 > kaydı öncelikli; roadmap kalemleri çoğunlukla askıda. Aşağısı tarihsel.

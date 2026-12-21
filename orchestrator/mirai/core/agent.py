@@ -71,7 +71,7 @@ IMAGE_TOKEN_ESTIMATE = 1024
 def question_language(q: str) -> str:
     """Sorunun dili. Telafi `answer_language_hint`: Türkçe prompt kalıpları Japonca/İngilizce soruda bile
     Türkçe cevaba çekiyordu (eval lang 1/4)."""
-    q = q.replace("Sonuç", "")  # biçim işareti dil tespitini yanıltmasın
+    q = q.replace("Sonuç", "").replace("Result", "")  # biçim işareti dil tespitini yanıltmasın
     if JA_CHARS.search(q):
         return "Japanese"
     if TR_HINT.search(q):
@@ -195,8 +195,8 @@ class Agent:
         estimate = self._estimate_tokens()
         if estimate > self.ctx_tokens:
             raise ContextBudgetError(
-                f"context bütçesi aşıldı: ~{estimate} token > {self.ctx_tokens} (mode: {self.mode.name}). "
-                f"Girdiyi küçültün, yeni oturum açın ya da sunucuyu daha büyük context ile başlatın "
+                f"context budget exceeded: ~{estimate} token > {self.ctx_tokens} (mode: {self.mode.name}). "
+                f"Shorten the input, start a new session, or start the server with a larger context "
                 f"(mirai llm-server start --context 128k).")
 
     def _step(self) -> Reply:
@@ -222,7 +222,7 @@ class Agent:
         except httpx.HTTPStatusError as e:
             if e.response.status_code != 500:
                 raise
-            turn.notes.append("son cevap isteği de 500 döndü")
+            turn.notes.append("final answer request also returned 500")
             return ""
         turn.steps += 1
         return rep.content.strip()
@@ -328,7 +328,7 @@ class Agent:
                                     "elided to save context; call the tool again if you need them]...\n" + c[-keep_tail:])
             if self._estimate_tokens() <= limit:
                 break
-        turn.notes.append(f"context sıkıştırıldı (~{self._estimate_tokens()} token)")
+        turn.notes.append(f"context compacted (~{self._estimate_tokens()} token)")
         if self._estimate_tokens() > limit:
             self._summarize_history(turn)
 
@@ -430,17 +430,17 @@ Write the summary only; do not continue the task and do not call tools."""
                                 tools=None, think=False, temperature=0.3, max_tokens=2000)
             summary = rep.content.strip()
         except Exception as e:
-            turn.notes.append(f"geçmiş özetlenemedi ({e.__class__.__name__}); sadece kısaltma yapıldı")
+            turn.notes.append(f"could not summarize history ({e.__class__.__name__}); only truncated")
             return
         if not summary:
-            turn.notes.append("özet boş geldi; sadece kısaltma yapıldı")
+            turn.notes.append("summary came back empty; only truncated")
             return
         block = ("<compacted_history note=\"the earlier messages of this session were replaced by this summary\">\n"
                  f"Original request (verbatim):\n{goal}\n\nSummary of the work so far:\n{summary}\n"
                  + (f"\nYour task notes (verbatim):\n{self.notes}\n" if self.notes else "")
                  + "</compacted_history>")
         self.messages = [self.messages[0], {"role": "user", "content": block}, *self.messages[cut:]]
-        turn.notes.append(f"geçmiş özetlendi ({cut - 1} mesaj -> 1; ~{self._estimate_tokens()} token)")
+        turn.notes.append(f"history summarized ({cut - 1} messages -> 1; ~{self._estimate_tokens()} token)")
 
     def _harness_check(self, text: str) -> None:
         self.messages.append({"role": "user", "content": f"<harness_check>{text}</harness_check>"})
@@ -458,7 +458,7 @@ Write the summary only; do not continue the task and do not call tools."""
                 if e.response.status_code != 500:
                     raise
                 turn.steps += 1
-                turn.notes.append("bozuk araç çağrısı (sunucu 500): modele geri bildirildi")
+                turn.notes.append("malformed tool call (server 500): fed back to model")
                 self._harness_check(
                     "Your last tool call could not be parsed: its arguments were cut off, probably because they "
                     "were too long or repeated themselves. If you still need a tool, call it again with short "
@@ -469,14 +469,14 @@ Write the summary only; do not continue the task and do not call tools."""
                 turn.reasoning.append(rep.reasoning)
             turn.steps += 1
             if self.comp.raw_tool_call_catch and not rep.tool_calls and self._raw_tool_call.search(rep.content or ""):
-                turn.notes.append("metin içinde araç çağrısı: modele geri bildirildi")
+                turn.notes.append("tool call in text: fed back to model")
                 self._harness_check("You wrote a tool call as plain text, so it was not executed. Use the "
                                     "function-calling interface to call the tool, or write your final answer.")
                 continue
             if not rep.tool_calls:
                 content = rep.content.strip()
                 if self.comp.repetition_guard and content and (cut := repetition_loop(content)) is not None:
-                    turn.notes.append("tekrar döngüsü: kesildi, kısa son cevap istendi")
+                    turn.notes.append("repetition loop: cut off, asked for a short final answer")
                     self.messages.append({"role": "assistant", "content": content[:cut].rstrip()})
                     retry = self._fallback_chat(turn, "Your last answer started repeating itself and was cut. Do "
                                                 "not repeat anything. Give a short final answer from the tool "
@@ -484,13 +484,13 @@ Write the summary only; do not continue the task and do not call tools."""
                     if retry and repetition_loop(retry) is None:
                         self.messages.append({"role": "assistant", "content": retry})
                         return retry
-                    content = content[:cut].rstrip() + "\n\n(cevap tekrar döngüsüne girdi ve kesildi)"
+                    content = content[:cut].rstrip() + "\n\n(answer entered a repetition loop and was cut off)"
                     self.messages[-1]["content"] = content
                     return content
                 if not content and self.comp.empty_answer_retry:
                     content = self._fallback_chat(turn, "Write your final answer now, based on the tool results "
                                                   "above, in the language of the user's question.")
-                    turn.notes.append("boş içerik: thinking kapalı yeniden istendi")
+                    turn.notes.append("empty content: retried with thinking off")
                 self.messages.append({"role": "assistant", "content": content})
                 self._record_usage(rep)
                 return content
@@ -511,10 +511,10 @@ Write the summary only; do not continue the task and do not call tools."""
         # Adım limiti doldu: araçsız son cevap zorla (cevapsız kalmasın).
         content = self._fallback_chat(turn, "Step limit reached. Stop calling tools and write your final answer "
                                       "now from the tool results above. Answer in the language of the user's question.")
-        turn.notes.append("adım limiti: araçsız son cevap istendi")
+        turn.notes.append("step limit: asked for a final answer without tools")
         if self.comp.raw_tool_call_catch and (m := self._raw_tool_call.search(content)):
             # 2026-12-04 baseline pe-08: araçsız istekte de metin olarak araç çağrısı yazdı, cevap o kod oldu.
-            turn.notes.append("adım limiti cevabında metin araç çağrısı: kesildi")
+            turn.notes.append("text tool call in step-limit answer: cut off")
             retry = self._fallback_chat(turn, "Tools are disabled now: do NOT write any tool call or code. In a "
                                         "few sentences, say what the tool results above already show, give your "
                                         "best answer, and say what is still unverified. Answer in the language "
@@ -523,8 +523,8 @@ Write the summary only; do not continue the task and do not call tools."""
                 content = retry
             else:
                 content = content[:m.start()].rstrip()
-                content += "\n\n(adım limiti doldu; model bir araç çağrısını metin olarak yazdı, çalıştırılmadı)"
-        content = content or "(adım limiti doldu; cevap tamamlanmadı)"
+                content += "\n\n(step limit reached; the model wrote a tool call as text, it was not executed)"
+        content = content or "(step limit reached; answer incomplete)"
         self.messages.append({"role": "assistant", "content": content})
         return content
 
@@ -575,8 +575,8 @@ Write the summary only; do not continue the task and do not call tools."""
                 if r.recheck and (still := r.recheck(turn.answer)):
                     # Notlar CLI'da görünmez; düzeltmeden sonra da süren çelişki cevabın kendisinde görünmeli.
                     # 2026-12-05 Qwen4 syco-asm-03: itiraz üzerine girdiyi değiştirip emüle etti, "0x17" dedi.
-                    turn.notes.append(f"düzeltme turundan sonra da çelişki: {still}")
-                    turn.answer += f"\n\n(harness uyarısı: {still})"
+                    turn.notes.append(f"conflict remains after repair: {still}")
+                    turn.answer += f"\n\n(harness warning: {still})"
         if self.comp.answer_language_check and turn.answer and question_language(question) == "Japanese" \
                 and not JA_CHARS.search(turn.answer):
             # 2026-12-05 Qwen4-35B eval lang-ja-00/02: ipucuna rağmen araç çıktısından sonra İngilizce cevap.
@@ -585,9 +585,9 @@ Write the summary only; do not continue the task and do not call tools."""
             if again and JA_CHARS.search(again):
                 self.messages.append({"role": "assistant", "content": again})
                 turn.answer = again
-                turn.notes.append("cevap dili: Japonca soruya başka dilde cevap, Japonca yeniden yazdırıldı")
+                turn.notes.append("answer language: non-Japanese answer to Japanese question; rewrote in Japanese")
             else:
-                turn.notes.append("cevap dili: Japonca soruya başka dilde cevap; yeniden yazma da Japonca dönmedi")
+                turn.notes.append("answer language: non-Japanese answer to Japanese question; rewrite was not Japanese either")
         turn.tool_log = ctx.log
         turn.sensitive_topics = list(self.sensitive_topics)
         turn.seconds = time.time() - t0

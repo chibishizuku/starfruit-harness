@@ -70,7 +70,7 @@ def convert(name: str) -> dict:
     hf = adapter_dir(name) / "adapter_hf"
     out = adapter_dir(name) / "adapter.gguf"
     if not hf.exists():
-        return {"ok": False, "error": f"{hf} yok (eğitim tamamlanmadı)"}
+        return {"ok": False, "error": f"{hf} not found (training not finished)"}
     cmd = [sys.executable, str(LLAMA / "convert_lora_to_gguf.py"), "--outfile", str(out), str(hf)]
     base = m.get("base_model", "")
     cmd[2:2] = ["--base", base] if Path(base).exists() else ["--base-model-id", base]
@@ -95,7 +95,7 @@ def restart_server(lora: str | None) -> None:
         except Exception:
             pass
         time.sleep(2)
-    raise RuntimeError("model sunucusu açılmadı")
+    raise RuntimeError("model server did not start")
 
 
 def gate_score(tag: str) -> dict[str, tuple[int, int]]:
@@ -105,7 +105,7 @@ def gate_score(tag: str) -> dict[str, tuple[int, int]]:
                           "--tag", tag], capture_output=True, text=True, cwd=config.REPO)
     out = next((Path(l.split("ayrıntı: ", 1)[1].strip()) for l in res.stdout.splitlines() if "ayrıntı: " in l), None)
     if out is None:
-        raise RuntimeError("eval çıktısı bulunamadı: " + res.stderr[-500:])
+        raise RuntimeError("evaluation output not found: " + res.stderr[-500:])
     rows = [json.loads(l) for l in out.with_suffix(".jsonl").read_text().splitlines() if l.strip()]
     cats: dict[str, tuple[int, int]] = {}
     for r in rows:
@@ -124,7 +124,7 @@ def gate(name: str, *, restart=restart_server, score=gate_score) -> dict:
     trap yükselirse tek sayı bunu gizler."""
     m = meta(name)
     if not m.get("gguf"):
-        return {"ok": False, "error": "önce GGUF'a çevir (mirai learn convert AD)"}
+        return {"ok": False, "error": "convert to GGUF first (mirai learn convert NAME)"}
     previous = active()
     restart(None)
     base = score(f"gate-{name}-base")
@@ -154,11 +154,11 @@ def activate(name: str | None) -> str:
     else:
         m = meta(name)
         if m.get("status") != "accepted":
-            raise ValueError(f"{name} kapıdan geçmemiş (durum: {m.get('status')})")
+            raise ValueError(f"{name} did not pass the gate (status: {m.get('status')})")
         (root() / "ACTIVE").write_text(m["gguf"])
     hist.append({"time": datetime.now().isoformat(timespec="seconds"), "active": name})
     hist_p.write_text(json.dumps(hist, ensure_ascii=False, indent=1))
-    return name or "(adapter yok)"
+    return name or "(no adapter)"
 
 
 def rollback() -> str:

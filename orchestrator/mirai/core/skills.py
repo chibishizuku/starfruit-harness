@@ -89,7 +89,7 @@ def approve(name: str) -> Path:
     src = drafts_dir() / f"{name}.md"
     s = parse(src) if src.exists() else None
     if not s or s.name != name:
-        raise ValueError(f"geçerli taslak yok: {src} (ilk satırlar `name: {name}` ve `description: ...` olmalı)")
+        raise ValueError(f"invalid draft: {src} (the first lines must be `name: {name}` and `description: ...`)")
     dst = approved_dir() / f"{name}.md"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(src.read_text())

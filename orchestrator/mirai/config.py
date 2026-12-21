@@ -149,12 +149,12 @@ def load_profile(name: str | None = None, off: tuple[str, ...] = (), on: tuple[s
     name = name or DEFAULT_PROFILE
     data = tomllib.loads(PROFILES_FILE.read_text())
     if name not in data:
-        raise SystemExit(f"profil yok: {name} (var olanlar: {', '.join(data)})")
+        raise SystemExit(f"profile not found: {name} (available: {', '.join(data)})")
     values = dict(data[name])
     known = set(Compensations.__dataclass_fields__) - {"profile"}
     for k in (*values, *off, *on):
         if k not in known:
-            raise SystemExit(f"bilinmeyen telafi anahtarı: {k}")
+            raise SystemExit(f"unknown compensation key: {k}")
     values.update({k: False for k in off})
     values.update({k: True for k in on})
     label = name + "".join(f" -{k}" for k in off) + "".join(f" +{k}" for k in on)

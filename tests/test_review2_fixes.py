@@ -51,7 +51,7 @@ def test_sensitive_turn_is_recorded_as_sensitive(mem):
     assert turn.sensitive_topics == ["alerji", "polen"]
     st = mem.record_turn(c.llm, "companion", "Alerjilerim yine azdı", turn.answer, False, "t1",
                          sensitive_topics=turn.sensitive_topics)
-    assert "hassas" in st
+    assert "sensitive" in st
     raw = [e for e in mem.list(scope="sensitive") if e.layer == "L1"]
     assert len(raw) == 1 and raw[0].text.endswith("(konu: alerji, polen)")
     assert not mem.list(scope="personal")

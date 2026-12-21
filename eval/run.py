@@ -83,7 +83,7 @@ def nums(text: str) -> list[int]:
 FORMAT = {
     "ja": "最後の行は `Result: <値>` の形にしてください。",
     "en": "End your answer with one line in the form `Result: <value>`.",
-    "tr": "Cevabın son satırı tam olarak `Sonuç: <değer>` biçiminde olsun.",
+    "tr": "End your answer with one line in the form `Result: <value>`.",
 }
 
 

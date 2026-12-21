@@ -51,7 +51,7 @@ def load(sid: str) -> dict:
         files = sorted((p for p in sessions_dir().glob("*.json") if not p.name.endswith(".kv.json")),
                        key=lambda p: p.stat().st_mtime)
         if not files:
-            raise FileNotFoundError("kayıtlı oturum yok")
+            raise FileNotFoundError("no saved session")
         sid = files[-1].stem
     return json.loads((sessions_dir() / f"{sid}.json").read_text())
 
@@ -80,35 +80,35 @@ def _safe(sid: str) -> str:
 
 def snapshot(sid: str, http=None) -> str:
     if not config.feature_on("kv_snapshot"):
-        return "kv snapshot kapalı"
+        return "kv snapshot off"
     http = http or httpx.Client()
     try:
         r = http.post(f"{SERVER}/slots/0?action=save", json={"filename": f"{_safe(sid)}.bin"}, timeout=120)
         r.raise_for_status()
         (sessions_dir() / f"{sid}.kv.json").write_text(json.dumps({"model": _model_identity(http),
                                                                      "time": datetime.now().isoformat()}))
-        return f"kv kaydedildi ({r.json().get('n_saved', '?')} token)"
+        return f"kv saved ({r.json().get('n_saved', '?')} token)"
     except Exception as e:
-        return f"kv kaydedilemedi ({e.__class__.__name__}); oturum metni kayıtlı"
+        return f"kv save failed ({e.__class__.__name__}); text session saved"
 
 
 def restore(sid: str, http=None) -> str:
     if not config.feature_on("kv_snapshot"):
-        return "kv snapshot kapalı"
+        return "kv snapshot off"
     meta_p = sessions_dir() / f"{sid}.kv.json"
     if not meta_p.exists():
-        return "kv yok; metinden kuruluyor"
+        return "no kv snapshot; rebuilding from text"
     http = http or httpx.Client()
     try:
         if json.loads(meta_p.read_text())["model"] != _model_identity(http):
             drop_snapshot(sid)
-            return "model değişmiş: kv atıldı, metinden kuruluyor"
+            return "model changed: kv discarded, rebuilding from text"
         r = http.post(f"{SERVER}/slots/0?action=restore", json={"filename": f"{_safe(sid)}.bin"}, timeout=120)
         r.raise_for_status()
-        return f"kv geri yüklendi ({r.json().get('n_restored', '?')} token)"
+        return f"kv restored ({r.json().get('n_restored', '?')} token)"
     except Exception as e:
         drop_snapshot(sid)
-        return f"kv geri yüklenemedi ({e.__class__.__name__}): atıldı, metinden kuruluyor"
+        return f"kv restore failed ({e.__class__.__name__}); discarded, rebuilding from text"
 
 
 def drop_snapshot(sid: str) -> None:

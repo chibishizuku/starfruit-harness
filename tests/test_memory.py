@@ -22,7 +22,7 @@ def test_lockin_writes_only_a_concept_note(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
     llm = FakeLLM(json.dumps({"note": "InterlockedCompareExchange / lock-free CAS kalıbı bakıldı", "importance": 4}))
     status = mem.record_turn(llm, "lockin", "bu lock cmpxchg ne yapıyor? mov eax, [ebp+8]", "uzun cevap ...", False, "t1")
-    assert status.startswith("bellek #")
+    assert status.startswith("memory #")
     [e] = mem.list()
     assert e.scope == "lockin" and e.layer == "L2" and "mov eax" not in e.text  # ham soru girmedi
 
@@ -37,7 +37,7 @@ def test_lockin_note_with_ioc_is_dropped(tmp_path):
         assert IOC.search(bad), bad
         st = mem.record_turn(FakeLLM(json.dumps({"note": bad, "importance": 3})), "lockin", "q", "a", False, "t",
                              guard=guard)
-        assert "kaydedilmedi" in st
+        assert "not saved" in st
     assert mem.list() == []
     assert not IOC.search("CWDE ile işaret genişletme: emülatör doğruladı")
 
@@ -76,7 +76,7 @@ def test_forget_removes_entry_and_trajectory(tmp_path):
     i = mem.add("CAS kalıbı", "lockin", source="gone")
     out = mem.forget([i], traj_dir=traj)
     assert (clean / "2026-12.jsonl").read_text().strip() == ""  # temiz kopyadan da silindi
-    assert "silindi" in out[0] and mem.list() == [] and mem.recall("lockin", "CAS kalıbı") == []
+    assert "deleted" in out[0] and mem.list() == [] and mem.recall("lockin", "CAS kalıbı") == []
     assert [json.loads(l)["id"] for l in (traj / "2026-12.jsonl").read_text().splitlines()] == ["keep"]
 
 
@@ -117,7 +117,7 @@ def test_re_pack_keywords_are_known_symbols_only():
 def test_recall_question_writes_no_note(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
     st = mem.record_turn(FakeLLM(), "lockin", "geçen hafta TLS callback'lerle ilgili ne konuşmuştuk?", "yok", False, "t")
-    assert "yazılmadı" in st and mem.list() == []
+    assert "no new note" in st and mem.list() == []
 
 
 def test_paste_keywords_find_old_note(tmp_path):

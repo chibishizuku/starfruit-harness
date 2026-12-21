@@ -64,14 +64,14 @@ def test_session_save_and_resume(st):
 
 def test_snapshot_roundtrip_and_model_change(st, monkeypatch):
     kv(monkeypatch, False)
-    assert session.snapshot("s1", FakeHttp()) == "kv snapshot kapalı"
+    assert session.snapshot("s1", FakeHttp()) == "kv snapshot off"
     kv(monkeypatch, True)
     http = FakeHttp()
-    assert "kaydedildi" in session.snapshot("s1", http)
-    assert "geri yüklendi" in session.restore("s1", http)
+    assert "saved" in session.snapshot("s1", http)
+    assert "restored" in session.restore("s1", http)
     assert http.calls == [("save", "s1.bin"), ("restore", "s1.bin")]
     other = FakeHttp(model="/m/b.gguf")  # model değişti
-    assert "model değişmiş" in session.restore("s1", other)
+    assert "model changed" in session.restore("s1", other)
     assert not (session.sessions_dir() / "s1.kv.json").exists() and other.calls == []
 
 

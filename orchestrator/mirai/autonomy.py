@@ -205,26 +205,26 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
     cfg, st = load_cfg(), load_state()
     lim = cfg["limits"]
     if not st.get("enabled", cfg.get("enabled", False)):
-        return "kapalı"
+        return "off"
     if st.get("muted_until") and datetime.fromisoformat(st["muted_until"]) > now:
-        return f"susturuldu ({st['muted_until'][11:16]}'e kadar)"
+        return f"muted until {st['muted_until'][11:16]}"
     if st.get("next_wake") and datetime.fromisoformat(st["next_wake"]) > now:
-        return f"uyuyor ({st['next_wake'][11:16]}'de uyanacak)"
+        return f"sleeping (wakes at {st['next_wake'][11:16]})"
 
     def postpone(minutes: float | None = None, until: datetime | None = None, why: str = "") -> str:
         st["next_wake"] = (until or now + timedelta(minutes=minutes)).isoformat(timespec="seconds")
         save_state(st)
-        return f"{why}; sonraki deneme {st['next_wake'][11:16]}"
+        return f"{why}; next attempt {st['next_wake'][11:16]}"
 
     if in_quiet_hours(now, lim["quiet_hours"]):
-        return postpone(until=quiet_end(now, lim["quiet_hours"]), why="sessiz saat")
+        return postpone(until=quiet_end(now, lim["quiet_hours"]), why="quiet hours")
     ua = _dir() / "user-active"
     if ua.exists() and now - datetime.fromisoformat(ua.read_text().strip()) < timedelta(minutes=lim["user_idle_minutes"]):
-        return postpone(lim["user_idle_minutes"], why="kullanıcı aktif, arka plan bekliyor")
+        return postpone(lim["user_idle_minutes"], why="user active, background waits")
     if not server():
-        return postpone(30, why="model sunucusu kapalı (otonomi sunucuyu açmaz)")
+        return postpone(30, why="model server is off (autonomy does not start it)")
     if not gpu():
-        return postpone(30, why="GPU sıcak (watchdog durdurdu)")
+        return postpone(30, why="GPU is hot (watchdog paused it)")
 
     # ---- bellek bakımı (notlar: sleep-time compute): günde bir kez, boştayken; bu uyanmanın işi bu
     from .core.llm import LLM
@@ -233,9 +233,9 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
     if st.get("consolidated") != today:
         rep = Memory().consolidate(llm, now)
         st["consolidated"] = today
-        journal("bellek bakımı", json.dumps(rep, ensure_ascii=False), now)
+        journal("memory maintenance", json.dumps(rep, ensure_ascii=False), now)
         st["last"] = {"time": now.isoformat(timespec="seconds"), "action": "consolidate", "result": rep}
-        return postpone(lim["min_wake_minutes"], why=f"bellek bakımı: {rep}")
+        return postpone(lim["min_wake_minutes"], why=f"memory maintenance: {rep}")
 
     # ---- yumuşak karar
     done = st.get("researched", [])[-5:]  # araştırılmış konunun meraklari listede kalmasın (yeniden araştırma çağrısı)
@@ -256,7 +256,7 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
         d = llm.json([{"role": "system", "content": system}, {"role": "user", "content": prompt}], DECIDE_SCHEMA,
                      temperature=samp["temperature"], top_p=samp["top_p"], max_tokens=700)
     except Exception as e:
-        return postpone(lim["min_wake_minutes"], why=f"karar üretilemedi ({e.__class__.__name__})")
+        return postpone(lim["min_wake_minutes"], why=f"could not produce decision ({e.__class__.__name__})")
 
     # ---- kod uygular
     wake = max(lim["min_wake_minutes"], min(lim["max_wake_minutes"], int(d.get("next_wake_minutes") or 0)))
@@ -265,7 +265,7 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
         st.setdefault("curiosities", []).append(c[:200])
         st["curiosities"] = st["curiosities"][-20:]
     if action != "sleep" and thought and any(jaccard(thought, r) >= lim["journal_dedup"] for r in recent):
-        return postpone(wake * 2, why="düşünce son düşüncelere çok benziyor, atıldı (tekdüzelik)")
+        return postpone(wake * 2, why="thought too similar to recent thoughts (discarded)")
     result = action
     if action == "message":
         today = f"{now:%Y-%m-%d}"
@@ -276,25 +276,25 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
             inbox(msg, now)
             journal("mesaj", msg, now)
             st["messages"] = {today: sent + 1}
-            result = "mesaj gönderildi"
+            result = "message sent"
         else:
-            journal("mesaj (gönderilmedi: günlük limit)", msg, now)
-            result = "mesaj limiti: günlüğe yazıldı"
+            journal("message (not sent: daily limit)", msg, now)
+            result = "message limit: written to journal"
     elif action == "dream" and thought:
-        journal("hayal", thought, now)
+        journal("dream", thought, now)
     elif action == "research":
         topic = str(d.get("topic") or "").strip()
         if topic and any(same_topic(topic, t) for t in st.get("researched", [])[-5:]):
             st["curiosities"] = [c for c in st.get("curiosities", []) if not same_topic(c, topic)]
-            journal("araştırma (atlandı: yakın zamanda araştırılmış konu)", topic, now)
-            return postpone(wake * 2, why=f"aynı konu tekrar araştırılmadı: {topic[:60]}")
+            journal("research (skipped: topic researched recently)", topic, now)
+            return postpone(wake * 2, why=f"same topic was not researched again: {topic[:60]}")
         if topic:
             found = (research or _research)(topic)
-            journal(f"araştırma: {topic}", found, now)
-            mem.add(f"Araştırıldı: {topic}", "general", "L2", 2, untrusted=True, source="autonomy")
+            journal(f"research: {topic}", found, now)
+            mem.add(f"Researched: {topic}", "general", "L2", 2, untrusted=True, source="autonomy")
             st["curiosities"] = [c for c in st.get("curiosities", []) if not same_topic(c, topic)]
             st["researched"] = (st.get("researched", []) + [topic[:200]])[-20:]
-            result = f"araştırıldı: {topic}"
+            result = f"researched: {topic}"
     if thought:
         st["recent"] = (recent + [thought])[-10:]
     st["last"] = {"time": now.isoformat(timespec="seconds"), "action": action, "result": result}

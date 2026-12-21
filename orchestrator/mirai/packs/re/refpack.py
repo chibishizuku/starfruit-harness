@@ -25,10 +25,10 @@ SRC = ROOT / "src"
 DB = ROOT / "refpack.sqlite"
 
 SOURCES = {
-    "sdm": (2, "Intel SDM komut referansı (2017 sürümü, x86doc HTML dönüşümü)"),
-    "phnt": (3, "phnt (undocumented NTAPI, topluluk tarafından reverselenmiş)"),
-    "mingw": (4, "mingw-w64 header (yeniden yazım, resmi Windows SDK değil)"),
-    "capa": (0, "capa kuralı (teknik tespiti)"),
+    "sdm": (2, "Intel SDM instruction reference (2017 version, x86doc HTML conversion)"),
+    "phnt": (3, "phnt (undocumented NTAPI, community reversed)"),
+    "mingw": (4, "mingw-w64 header (rewrite, not the official Windows SDK)"),
+    "capa": (0, "capa rule (technique detection)"),
     "attack": (0, "MITRE ATT&CK"),
 }
 
@@ -359,7 +359,7 @@ def search(query: str, limit: int = 5, sources: list[str] | None = None) -> list
 
 def format_hits(hits: list[Hit], max_body: int = 2500) -> str:
     if not hits:
-        return "Sonuç yok."
+        return "No result."
     out = []
     for h in hits:
         body = h.body if len(h.body) <= max_body else h.body[:max_body] + "\n...[kesildi]"

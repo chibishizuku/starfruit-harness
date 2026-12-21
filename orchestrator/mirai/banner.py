@@ -89,15 +89,15 @@ def render_mascot() -> list[str]:
             bottom = grid[y + 1][x] if y + 1 < len(grid) else None
             if top and bottom:
                 if top.lower() == bottom.lower():
-                    cells.append(_fg(top) + "█")
+                    cells.append(RESET + _fg(top) + "█")
                 else:
-                    cells.append(_fg(top) + _bg(bottom) + "▀")
+                    cells.append(RESET + _fg(top) + _bg(bottom) + "▀")
             elif top:
-                cells.append(_fg(top) + "▀")
+                cells.append(RESET + _fg(top) + "▀")
             elif bottom:
-                cells.append(_fg(bottom) + "▄")
+                cells.append(RESET + _fg(bottom) + "▄")
             else:
-                cells.append(" ")
+                cells.append(RESET + " ")
         lines.append("".join(cells) + RESET)
     return lines
 

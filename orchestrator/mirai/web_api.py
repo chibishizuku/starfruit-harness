@@ -23,14 +23,14 @@ from .core import memory
 
 MAX_BODY = 2 * 1024 * 1024
 
-PAGE = """<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mirai</title><style>body{font:15px system-ui;max-width:860px;margin:2em auto;padding:0 1em}
 textarea,input,select{width:100%;box-sizing:border-box;margin:.3em 0;font:inherit}textarea{height:6em}
 pre{white-space:pre-wrap;background:#f4f4f4;padding:1em}</style>
 <h3>Mirai</h3><input id=t type=password placeholder="token (state/web-token)">
 <select id=m><option value=companion>companion</option><option value=lockin>lock-in</option></select>
-<textarea id=p placeholder="yapıştır (opsiyonel)"></textarea><textarea id=q placeholder="soru"></textarea>
-<button onclick=ask()>sor</button> <button onclick="s=null;o.textContent=''">yeni oturum</button><pre id=o></pre>
+<textarea id=p placeholder="paste (optional)"></textarea><textarea id=q placeholder="question"></textarea>
+<button onclick=ask()>ask</button> <button onclick="s=null;o.textContent=''">new session</button><pre id=o></pre>
 <script>let s=null;t.value=localStorage.t||'';async function ask(){localStorage.t=t.value;o.textContent+='\\n> '+q.value+'\\n...';
 const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t.value},
 body:JSON.stringify({question:q.value,paste:p.value||null,mode:m.value,session:s})});const j=await r.json();
@@ -66,13 +66,13 @@ class App:
         mode = body.get("mode") if body.get("mode") in config.MODES else "companion"
         question = str(body.get("question") or "").strip()
         if not question:
-            return {"error": "soru boş"}
+            return {"error": "empty question"}
         sid = body.get("session")
         with self.lock:
             from .core import session
             if (ep := session.forget_epoch()) != self.epoch:
                 # `mem forget` çalıştı: açık oturumların mesajlarında (ve system prompt'taki bloklarda) unutulan bilgi
-                # olabilir. Hepsi atılır; istemci yeni oturumla devam eder.
+                # olabilir. Hepsi atılır; istemci new sessionla devam eder.
                 self.sessions.clear()
                 self.epoch = ep
             agent = self.sessions.get(sid) if sid else None
@@ -114,21 +114,21 @@ def make_handler(app: App):
             if self.path == "/":
                 self._send(200, PAGE.encode(), "text/html")
             else:
-                self._json(404, {"error": "yok"})
+                self._json(404, {"error": "not found"})
 
         def do_POST(self):
             if self.path != "/api/ask":
-                return self._json(404, {"error": "yok"})
+                return self._json(404, {"error": "not found"})
             auth = self.headers.get("Authorization", "")
             if not hmac.compare_digest(auth.encode(), f"Bearer {app.token}".encode()):
-                return self._json(401, {"error": "token gerekli"})
+                return self._json(401, {"error": "token required"})
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY:
-                return self._json(413, {"error": "çok büyük"})
+                return self._json(413, {"error": "too large"})
             try:
                 body = json.loads(self.rfile.read(n) or b"{}")
             except json.JSONDecodeError:
-                return self._json(400, {"error": "JSON değil"})
+                return self._json(400, {"error": "not JSON"})
             try:
                 self._json(200, app.ask(body))
             except Exception as e:  # model sunucusu kapalı vb.

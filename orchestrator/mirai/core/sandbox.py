@@ -62,7 +62,7 @@ class RunResult:
         if self.timed_out:
             note = " (TIMEOUT)"
         elif self.exit_code < 0:
-            note = f" (sinyal {-self.exit_code} ile öldürüldü: muhtemelen bellek/süreç limiti)"
+            note = f" (killed by signal {-self.exit_code}: likely a memory/process limit)"
         parts = [f"exit_code={self.exit_code}{note}"]
         if self.stdout:
             parts.append("stdout:\n" + self.stdout)
@@ -238,7 +238,7 @@ def run_shell(command: str, home: Path, files: dict[str, bytes] | None = None, h
     /usr, venv ve kendi kaynağı). `home` -> /home/mirai (kalıcı, yazılabilir); ekli dosyalar ve paket yardımcıları
     /work'te (geçici)."""
     if net and not isolated_net_available():  # izolasyonsuz ağ asla: host ağını paylaşmaya geri düşme
-        return RunResult(126, "", "T2 kapalı: izole ağ için pasta (passt) ve ip gerekli", False)
+        return RunResult(126, "", "T2 is off: isolated networking needs pasta (passt) and ip", False)
     work = _work_dir(files, set(helpers or {}))
     try:
         for name, path in (helpers or {}).items():

@@ -252,10 +252,10 @@ def execute(tools: dict[str, Tool], name: str, args_json: str, ctx: ToolContext)
     try:
         args = json.loads(args_json) if args_json else {}
     except json.JSONDecodeError as e:
-        return f"HATA: argümanlar JSON değil: {e}"
+        return f"ERROR: arguments are not JSON: {e}"
     tool = tools.get(name)
     if tool is None:
-        return f"HATA: bilinmeyen araç {name}"
+        return f"ERROR: unknown tool {name}"
     if ctx.pre_execute is not None:
         decision = ctx.pre_execute(name, args, ctx)
         if decision:

@@ -91,12 +91,12 @@ def bpf_file() -> Path | None:
             if nr < 0:
                 continue  # bu çekirdek/mimaride yok
             if lib.seccomp_rule_add_array(ctx, _errno(errno.EPERM), nr, 0, None) != 0:
-                raise OSError(f"seccomp kuralı eklenemedi: {name}")
+                raise OSError(f"could not add seccomp rule: {name}")
         clone = lib.seccomp_syscall_resolve_name(b"clone")
         for flag in CLONE_NS.values():
             cmp = (_ArgCmp * 1)(_ArgCmp(0, SCMP_CMP_MASKED_EQ, flag, flag))
             if lib.seccomp_rule_add_array(ctx, _errno(errno.EPERM), clone, 1, cmp) != 0:
-                raise OSError("seccomp clone kuralı eklenemedi")
+                raise OSError("could not add seccomp clone rule")
         clone3 = lib.seccomp_syscall_resolve_name(b"clone3")
         if clone3 >= 0:
             lib.seccomp_rule_add_array(ctx, _errno(errno.ENOSYS), clone3, 0, None)
@@ -105,7 +105,7 @@ def bpf_file() -> Path | None:
         fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
             if lib.seccomp_export_bpf(ctx, fd) != 0:
-                raise OSError("seccomp_export_bpf başarısız")
+                raise OSError("seccomp_export_bpf failed")
         finally:
             os.close(fd)
         return out

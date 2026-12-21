@@ -208,10 +208,10 @@ def test_japanese_rewrite_is_context_free():
     t = a.ask("EAXの値は何ですか？")
     rewrite = llm.seen[-1]
     assert len(rewrite) == 1 and "EAX is 0x10" in rewrite[0]["content"]
-    assert "は" in t.answer and any("yeniden yazdırıldı" in n for n in t.notes)
+    assert "は" in t.answer and any("rewrote in Japanese" in n for n in t.notes)
 
 
 def test_japanese_rewrite_failure_is_noted():
     llm = FakeLLM("EAX is 0x10.", "EAX is 0x10.")
     t = Agent("lockin", packs=[], comp=_ja_comp(), llm=llm).ask("EAXの値は何ですか？")
-    assert t.answer == "EAX is 0x10." and any("Japonca dönmedi" in n for n in t.notes)
+    assert t.answer == "EAX is 0x10." and any("not Japanese" in n for n in t.notes)

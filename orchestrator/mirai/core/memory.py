@@ -159,36 +159,36 @@ class Memory:
         bilgiyi tekrar ettiyse sonra sadece Yuzuru o konuyu açınca geri gelir (2026-12-07 inceleme: `personal` ham
         kayıt FTS ile tetiksiz geri geliyordu)."""
         if not answer:
-            return "bellek: cevap yok, kayıt yok"
+            return "memory: no answer, nothing saved"
         if RECALL_ASK.search(question):
             # Geçmişe dönük soru yeni bir konu değil; not yazılırsa hiç yaşanmamış bir oturum kaydedilebiliyor
             # (PoC: "geçen hafta TLS callback'ler..." sorusu sahte bir "TLS callback'ler" notu üretti).
-            return "bellek: geçmişe dönük soru, yeni not yazılmadı"
+            return "memory: retrospective question, no new note"
         if mode == "lockin":
             try:
                 out = llm.json([{"role": "user", "content": (note_prompt or NOTE_PROMPT).format(question=question[:2000],
                                                                                 answer=answer[:3000])}],
                                NOTE_SCHEMA, temperature=0.2, max_tokens=200)
             except Exception as e:  # not üretilemedi: kayıt yok, cevap etkilenmez
-                return f"bellek: not üretilemedi ({e.__class__.__name__})"
+                return f"memory: could not produce note ({e.__class__.__name__})"
             note = " ".join(str(out.get("note", "")).split())[:200]
             if not note:
-                return "bellek: boş not, kayıt yok"
+                return "memory: empty note, nothing saved"
             kws = list(dict.fromkeys([*(keywords or []), *(" ".join(str(k).split())[:40]
                                                           for k in out.get("keywords", []) if str(k).strip())]))[:10]
             if kws:  # anahtar terimler aranabilir olsun diye metne girer (embedding yok, FTS var)
                 note += " [" + ", ".join(kws) + "]"
             if guard is not None and (problem := guard(note)):  # anahtar terimler dahil
-                return f"bellek: not {problem}, kaydedilmedi"
+                return f"memory: note rejected ({problem}), not saved"
             i = self.add(note, WRITE_SCOPE[mode], "L2", int(out.get("importance", 2)), used_web, source)
-            return f"bellek #{i}: {note}"
+            return f"memory #{i}: {note}"
         raw = f"Soru: {question[:1500]}\nCevap: {answer[:3000]}"
         if sensitive_topics:
             raw += f" (konu: {', '.join(sensitive_topics)})"
             i = self.add(raw, "sensitive", "L1", 2, used_web, source, ttl_days=L1_DAYS)
-            return f"bellek #{i}: ham kayıt, hassas ({L1_DAYS} gün; sadece konu açılınca)"
+            return f"memory #{i}: raw entry, sensitive ({L1_DAYS} days; only when the topic is mentioned)"
         i = self.add(raw, WRITE_SCOPE[mode], "L1", 2, used_web, source, ttl_days=L1_DAYS)
-        return f"bellek #{i}: ham kayıt ({L1_DAYS} gün)"
+        return f"memory #{i}: raw entry ({L1_DAYS} days)"
 
     # ------------------------------------------------------------ getirme
 
@@ -285,7 +285,7 @@ class Memory:
             tier, kws, text = m.groups()
             if tier == "sensitive":
                 if not (kws and kws.strip()):
-                    raise ValueError(f"sensitive satırında konu kelimesi yok: {line[:60]}")
+                    raise ValueError(f"sensitive line has no topic keywords: {line[:60]}")
                 text = f"{text} (konu: {kws.strip()})"
             scope = {"core": ABOUT_SCOPE, "recall": "general", "sensitive": "sensitive"}[tier]
             self.add(text, scope, "L3", 3, False, source)
@@ -411,11 +411,11 @@ class Memory:
         for i in ids:
             row = self.db.execute("SELECT source FROM entries WHERE id = ?", (i,)).fetchone()
             if not row:
-                done.append(f"#{i}: yok")
+                done.append(f"#{i}: not found")
                 continue
             self.db.execute("DELETE FROM entries WHERE id = ?", (i,))
             self.db.commit()
-            msg = f"#{i}: bellekten silindi"
+            msg = f"#{i}: deleted from memory"
             srcs = _split_sources(row[0])  # özet / birleşmiş not: birden çok kaynak trajectory
             if srcs:
                 n = 0
@@ -423,11 +423,11 @@ class Memory:
                     n += _drop_jsonl_lines(traj_dir.glob("*.jsonl"), s)
                     n += _drop_jsonl_lines(traj_dir.with_name("trajectories-clean").glob("*.jsonl"), s)  # türetilmiş
                     n += _drop_jsonl_lines([STATE / "feedback.jsonl"], s)
-                msg += f", kaynak {' '.join(srcs)} ({n} satır trajectory/geri bildirim) silindi"
+                msg += f", source {' '.join(srcs)} ({n} trajectory/feedback rows) deleted"
             done.append(msg)
-        if any("silindi" in d for d in done):  # notlar: unutulan bilgi KV'den / oturum metninden geri gelmesin
+        if any("deleted" in d for d in done):  # notlar: unutulan bilgi KV'den / oturum metninden geri gelmesin
             from . import session
-            done.append(f"oturum dosyaları ve KV snapshot'ları silindi ({session.forget_all()})")
+            done.append(f"session files and KV snapshots deleted ({session.forget_all()})")
         return done
 
 

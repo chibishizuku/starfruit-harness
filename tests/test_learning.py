@@ -101,7 +101,7 @@ def test_star_keeps_only_verified_tool_use(st, monkeypatch):
 def test_train_plan_dry_run(st, monkeypatch):
     feats(monkeypatch)
     p = train.run("t1", dry_run=True)
-    assert not p["ran"] and any("base_model" in x for x in p["problems"]) and any("veri yok" in x for x in p["problems"])
+    assert not p["ran"] and any("base_model" in x for x in p["problems"]) and any("no data" in x for x in p["problems"])
     feats(monkeypatch, train={"base_model": "Qwen/Qwen3.5-9B", "backend": "trl"})
     data.record_feedback("re1", "good")
     p = train.run("t2", dry_run=True)

@@ -379,3 +379,7 @@ Kod, notlar (v2) ve dokümanlar baştan okundu. Bulunanlar ve yapılanlar:
 - **Version 1.0.0:** README status is v1. `mirai chat` has a mascot/resource header (version,
   model, path, RAM/CPU/GPU/VRAM); `mascot.svg` is the project mascot. Gemini Carbon is a
   review-only contributor so far; bugs/contact go through GitHub Issues, with no telemetry.
+- **Interface language:** CLI help, errors, status lines, banners, verification labels, memory
+  and session messages are English. The answer marker is `Result:`; the old `Sonuç:` is still
+  accepted by the parsers for compatibility. Code comments and historical docs remain Turkish
+  for now and can be cleaned separately.

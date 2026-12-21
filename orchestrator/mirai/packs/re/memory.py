@@ -21,4 +21,4 @@ IOC = re.compile(
 
 def memory_guard(text: str) -> str | None:
     m = IOC.search(text)
-    return f"IOC/kod taramasına takıldı ({m.group(0)!r})" if m else None
+    return f"IOC/code filter ({m.group(0)!r})" if m else None

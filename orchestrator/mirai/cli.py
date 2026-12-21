@@ -42,8 +42,10 @@ from pathlib import Path
 import httpx
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import WordCompleter
+from prompt_toolkit.formatted_text import FormattedText
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.styles import Style
 
 from . import config
 from .banner import print_chat_header
@@ -90,13 +92,13 @@ def _approve_tty(command: str, reason: str) -> bool | str:
     Gösterilen, çalışacak olanın AYNISI (kontrol karakterleri görünür hâlde)."""
     try:
         with open("/dev/tty", "r+") as tty:
-            tty.write(f"\n\033[1;33m[T3] Model GERÇEK sistemde çalıştırmak istiyor:\033[0m\n  {visible(command)}\n"
-                      f"  sebep: {visible(reason) or '-'}\nÇalıştırılsın mı? [e/H, ya da ne yapmasını istediğini yaz] ")
+            tty.write(f"\n\033[1;33m[T3] The model wants to run this on the real system:\033[0m\n  {visible(command)}\n"
+                      f"  reason: {visible(reason) or '-'}\nRun it? [y/N, or type what it should do instead] ")
             tty.flush()
             ans = tty.readline().strip()
-            if ans.lower() == "e":
+            if ans.lower() in ("y", "yes", "e"):
                 return True
-            return ans if ans.lower() not in ("", "h", "hayır", "n", "no") else False
+            return ans if ans.lower() not in ("", "n", "no", "h", "hayır") else False
     except OSError:
         return False
 
@@ -114,34 +116,34 @@ def _image_data_url(path: str) -> str:
     p = Path(path)
     data = p.read_bytes()
     if not data:
-        raise ValueError(f"boş resim: {path}")
+        raise ValueError(f"empty image: {path}")
     mime = mimetypes.guess_type(p.name)[0] or "image/png"
     if not mime.startswith("image/"):
-        raise ValueError(f"resim değil: {path} ({mime})")
+        raise ValueError(f"not an image: {path} ({mime})")
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
 
 def _clipboard_image_data_url() -> str | None:
     """Image currently on the Wayland clipboard (PNG/JPEG/WebP); None if there is none."""
     if not shutil.which("wl-paste"):
-        print("pano için wl-paste (wl-clipboard) kurulu değil", file=sys.stderr)
+        print("wl-paste (wl-clipboard) is not installed for clipboard access", file=sys.stderr)
         return None
     try:
         types = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=10).stdout.split()
     except subprocess.TimeoutExpired:
-        print("pano okunamadı (zaman aşımı)", file=sys.stderr)
+        print("could not read clipboard (timeout)", file=sys.stderr)
         return None
     mime = next((t for t in types if t.startswith("image/")), None)
     if not mime:
-        print("panoda görsel yok (metin veya boş)", file=sys.stderr)
+        print("no image on clipboard (text or empty)", file=sys.stderr)
         return None
     try:
         data = subprocess.run(["wl-paste", "--type", mime], capture_output=True, timeout=20).stdout
     except subprocess.TimeoutExpired:
-        print("pano görseli okunamadı (zaman aşımı)", file=sys.stderr)
+        print("could not read clipboard image (timeout)", file=sys.stderr)
         return None
     if not data:
-        print("pano görseli boş", file=sys.stderr)
+        print("clipboard image is empty", file=sys.stderr)
         return None
     return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
 
@@ -149,14 +151,14 @@ def _clipboard_image_data_url() -> str | None:
 def _screenshot() -> bytes | None:
     """Wayland screenshot via grim; slurp lets the user pick a region if available."""
     if not shutil.which("grim"):
-        print("ekran görüntüsü için grim kurulu değil", file=sys.stderr)
+        print("grim is not installed for screenshots", file=sys.stderr)
         return None
     cmd = ["grim"]
     if shutil.which("slurp"):
         try:
             sel = subprocess.run(["slurp"], capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
-            print("bölge seçimi zaman aşımına uğradı", file=sys.stderr)
+            print("region selection timed out", file=sys.stderr)
             return None
         if sel.returncode != 0 or not sel.stdout.strip():
             return None  # kullanıcı iptal etti
@@ -164,10 +166,10 @@ def _screenshot() -> bytes | None:
     try:
         shot = subprocess.run([*cmd, "-"], capture_output=True, timeout=60)
     except subprocess.TimeoutExpired:
-        print("ekran görüntüsü zaman aşımına uğradı", file=sys.stderr)
+        print("screenshot timed out", file=sys.stderr)
         return None
     if shot.returncode != 0 or not shot.stdout:
-        print(f"ekran görüntüsü alınamadı: {shot.stderr.decode(errors='replace').strip()}", file=sys.stderr)
+        print(f"could not take screenshot: {shot.stderr.decode(errors='replace').strip()}", file=sys.stderr)
         return None
     return shot.stdout
 
@@ -198,7 +200,7 @@ def cmd_ask(a) -> int:
         for p in a.image or []:
             images.append(_image_data_url(p))
     except OSError as e:
-        print(f"resim okunamadı: {e}", file=sys.stderr)
+        print(f"could not read image: {e}", file=sys.stderr)
         return 2
     except ValueError as e:
         print(str(e), file=sys.stderr)
@@ -223,20 +225,20 @@ def cmd_ask(a) -> int:
     if images:
         check = getattr(agent.llm, "supports_images", None)
         if callable(check) and check() is False:
-            print("hata: model sunucusu görsel girişini desteklemiyor (vision/mmproj kapalı olabilir)", file=sys.stderr)
+            print("error: the model server does not support image input (vision/mmproj may be off)", file=sys.stderr)
             return 2
     t0 = time.time()
     try:
         turn = agent.ask(question, paste=paste, files=files, on_event=ev, images=images or None)
     except ContextBudgetError as e:
-        print(f"hata: {e}", file=sys.stderr)
+        print(f"error: {e}", file=sys.stderr)
         return 2
     print(turn.answer)
     if images:
-        print("  · not: görselden okunan metin/ayrıntılar doğrulanmadı; kritikse metin olarak doğrula.", file=sys.stderr)
+        print("  · note: text/details read from images are unverified; verify critical ones as text.", file=sys.stderr)
     claims = []
     if not a.no_verify and turn.answer and agent.mode.verify:  # companion'da doğrulama = kaynak gösterme
-        print("\n  · iddialar doğrulanıyor...", file=sys.stderr)
+        print("\n  · verifying claims...", file=sys.stderr)
         for pack, items in agent.verify(turn.answer, files):
             claims += items
             if items:
@@ -255,13 +257,13 @@ def cmd_ask(a) -> int:
     if memory is not None:
         used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
         if turn.recalled:
-            print(f"  · bellekten getirildi: {turn.recalled}", file=sys.stderr)
+            print(f"  · recalled from memory: {turn.recalled}", file=sys.stderr)
         print("  · " + memory.record_turn(agent.llm, mode, question, turn.answer, used_web, tid,
                                           keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
                                           sensitive_topics=turn.sensitive_topics,
                                           guard=agent.memory_guard), file=sys.stderr)
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
-    print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
+    print(f"\n[id {tid} · {turn.steps} steps · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
     return 0
 
@@ -285,8 +287,8 @@ def cmd_chat(a) -> int:
         saved = session.load(a.resume)
         sid = saved["id"]
         session.restore_into(agent, saved)
-        print(f"oturum {sid} devam ediyor ({len(saved['messages'])} mesaj); {session.restore(sid)}", file=sys.stderr)
-    print(f"[{mode} · oturum {sid} · /exit ile çık]", file=sys.stderr)
+        print(f"resuming session {sid} ({len(saved['messages'])} messages); {session.restore(sid)}", file=sys.stderr)
+    print(f"[{mode} · session {sid} · /exit to quit]", file=sys.stderr)
     pending_images: list[str] = []
     commands = WordCompleter(["/exit", "/notes", "/paste", "/image", "/clip", "/status"], ignore_case=True)
     if sys.stdin.isatty():
@@ -299,13 +301,24 @@ def cmd_chat(a) -> int:
                 pending_images.append(img)
                 event.app.current_buffer.insert_text("[image]")
 
+        style = Style.from_dict({
+            "bottom-toolbar": "noreverse",
+            "tb.star": "fg:#ff9ed2 bold",
+            "tb.mode": "fg:#c9b8ff bold",
+            "tb.meta": "fg:#8f86a6",
+        })
+
         def toolbar():
-            return (f" {mode} · {sid} · ~{agent._estimate_tokens()}/{agent.ctx_tokens} token"
-                    f" · img {len(pending_images)} ")
+            return FormattedText([
+                ("class:tb.star", " ✦ "),
+                ("class:tb.mode", mode),
+                ("class:tb.meta", f" · ~{agent._estimate_tokens() / 1000:.1f}k/{agent.ctx_tokens // 1024}k tok"
+                                  f" · img {len(pending_images)}"),
+            ])
 
         prompt_session = PromptSession(history=FileHistory(str(_state() / "chat-history")),
                                        completer=commands, complete_while_typing=True,
-                                       key_bindings=kb, bottom_toolbar=toolbar)
+                                       key_bindings=kb, bottom_toolbar=toolbar, style=style)
         prompt = lambda: prompt_session.prompt("✦ > ")
     else:
         prompt = lambda: input("✦ > ")
@@ -322,48 +335,48 @@ def cmd_chat(a) -> int:
         if line == "/exit":
             break
         if line == "/notes":
-            print(agent.notes or "(not yok)")
+            print(agent.notes or "(no notes)")
             continue
         if line == "/image":
-            print("kullanım: /image DOSYA", file=sys.stderr)
+            print("usage: /image FILE", file=sys.stderr)
             continue
         if line.startswith("/image "):
             try:
                 pending_images.append(_image_data_url(line[len("/image "):].strip()))
-                print(f"görsel eklendi ({len(pending_images)}); soruyu yaz", file=sys.stderr)
+                print(f"image added ({len(pending_images)}); type your question", file=sys.stderr)
             except (OSError, ValueError) as e:
-                print(f"resim okunamadı: {e}", file=sys.stderr)
+                print(f"could not read image: {e}", file=sys.stderr)
             continue
         if line == "/clip":
             if (img := _clipboard_image_data_url()):
                 pending_images.append(img)
-                print(f"panodaki görsel eklendi ({len(pending_images)}); soruyu yaz", file=sys.stderr)
+                print(f"clipboard image added ({len(pending_images)}); type your question", file=sys.stderr)
             continue
         if line == "/status":
-            print(f"mod={mode} · oturum={sid} · ~{agent._estimate_tokens()}/{agent.ctx_tokens} token"
-                  f" · bekleyen görsel={len(pending_images)}")
+            print(f"mode={mode} · session={sid} · ~{agent._estimate_tokens()}/{agent.ctx_tokens} tok"
+                  f" · pending images={len(pending_images)}")
             continue
         paste = None
         if line == "/paste":
             buf = []
             while (l := input()) != "EOF":
                 buf.append(l)
-            paste, line = "\n".join(buf), input("soru> ").strip()
+            paste, line = "\n".join(buf), input("question> ").strip()
         if session.forget_epoch() != epoch:
             # Başka bir terminalde `mem forget` çalıştı: bu konuşmanın geçmişinde unutulan bilgi olabilir.
             agent, epoch, sid = new_agent(), session.forget_epoch(), session.new_id()
-            print(f"(unut komutu çalıştı: konuşma geçmişi atıldı, yeni oturum {sid})", file=sys.stderr)
+            print(f"(memory forget ran: conversation history discarded, new session {sid})", file=sys.stderr)
         autonomy.touch_user_active()
         images, pending_images = pending_images, []
         try:
             turn = agent.ask(line, paste=paste, images=images or None,
                              on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
         except ContextBudgetError as e:
-            print(f"hata: {e}", file=sys.stderr)
+            print(f"error: {e}", file=sys.stderr)
             continue
         print(turn.answer + "\n")
         if images:
-            print("  · not: görselden okunan metin/ayrıntılar doğrulanmadı; kritikse metin olarak doğrula.", file=sys.stderr)
+            print("  · note: text/details read from images are unverified; verify critical ones as text.", file=sys.stderr)
         tid = save_trajectory(agent, turn, line, session=sid)
         if memory is not None:
             used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
@@ -372,10 +385,10 @@ def cmd_chat(a) -> int:
                                               sensitive_topics=turn.sensitive_topics,
                                               guard=agent.memory_guard), file=sys.stderr)
     if session.forget_epoch() != epoch:
-        print("unut komutu bu konuşma sürerken çalıştı: oturum kaydedilmedi", file=sys.stderr)
+        print("memory forget ran while this conversation was active: session not saved", file=sys.stderr)
         return 0
     session.save(sid, agent)
-    print(f"oturum kaydedildi: {sid} (devam: mirai chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
+    print(f"session saved: {sid} (resume: mirai chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
     return 0
 
 
@@ -383,10 +396,10 @@ def cmd_web(a) -> int:
     from . import web_api
     cfg = config.features()["web_api"]
     if not cfg.get("enabled"):
-        print("web API kapalı: config/features.local.toml [web_api] enabled = true", file=sys.stderr)
+        print("web API is off: set config/features.local.toml [web_api] enabled = true", file=sys.stderr)
         return 2
     if cfg["host"] not in ("127.0.0.1", "localhost"):
-        print(f"UYARI: {cfg['host']} dinleniyor. Bu WireGuard arayüzünün IP'si olmalı (TLS yok, şifreleme WireGuard'da).",
+        print(f"WARNING: listening on {cfg['host']}. This should be the WireGuard interface IP (no TLS; WireGuard provides encryption).",
               file=sys.stderr)
     srv = web_api.serve()
     print(f"http://{cfg['host']}:{cfg['port']}/  token: {web_api.token()}", file=sys.stderr)
@@ -400,16 +413,16 @@ def cmd_web(a) -> int:
 def cmd_features(a) -> int:
     from .core import sandbox
     f = config.features()
-    notes = {"learning": f"yer={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
-             "kv_snapshot": "mirai chat oturumları", "t2": f"izole ağ (pasta)={'var' if sandbox.isolated_net_available() else 'YOK -> T2 sunulmaz'} "
-                   f"modlar={f['t2']['modes']}",
-             "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}"
+    notes = {"learning": f"location={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
+             "kv_snapshot": "mirai chat sessions", "t2": f"isolated net (pasta)={'present' if sandbox.isolated_net_available() else 'NO -> T2 unavailable'} "
+                   f"modes={f['t2']['modes']}",
+             "t3": f"snapshot_command={'present' if f['t3']['snapshot_command'] else 'NO'}"
                    + ("" if f['t3']['snapshot_command'] else
-                      (" (allow_no_snapshot: snapshot'sız çalışır)" if f['t3'].get('allow_no_snapshot')
-                       else " -> T3 sunulmaz")),
+                      (" (allow_no_snapshot: runs without snapshot)" if f['t3'].get('allow_no_snapshot')
+                       else " -> T3 unavailable")),
              "web_api": f"{f['web_api']['host']}:{f['web_api']['port']}"}
     for k, v in notes.items():
-        print(f"{k:<12} {'AÇIK ' if f[k].get('enabled') else 'kapalı'}  {v}")
+        print(f"{k:<12} {'ON ' if f[k].get('enabled') else 'off'}  {v}")
     print("(config/features.toml" + (f" + {config.FEATURES_LOCAL.name}" if config.FEATURES_LOCAL.exists() else "") + ")")
     return 0
 
@@ -418,7 +431,7 @@ def cmd_fb(a) -> int:
     """Seviye 2: açık geri bildirim. `--fix` ile (kötü cevap, düzeltilmiş cevap) çifti -> DPO verisi."""
     from .learning import data
     rec = data.record_feedback(a.id, a.verdict, " ".join(a.note), a.fix or "")
-    print("kaydedildi" + (" (düzeltme çifti)" if rec.get("pair") else ""))
+    print("saved" + (" (correction pair)" if rec.get("pair") else ""))
     return 0
 
 
@@ -431,12 +444,12 @@ def cmd_mem(a) -> int:
             from .core.llm import LLM
             llm = LLM()
         else:
-            print("model sunucusu kapalı: ham -> özet adımı bekleyecek, diğerleri çalışıyor", file=sys.stderr)
+            print("model server is off: raw -> summary step will wait; other steps still run", file=sys.stderr)
         print(json.dumps(mem.consolidate(llm), ensure_ascii=False))
         return 0
     if a.action == "import":
         if len(a.ids) != 1:
-            print("hangi dosya? ör. mirai mem import /data/llm/state/import/yuzuru.md", file=sys.stderr)
+            print("which file? e.g. mirai mem import /data/llm/state/import/yuzuru.md", file=sys.stderr)
             return 2
         print(json.dumps(mem.import_notes(Path(a.ids[0])), ensure_ascii=False))
         return 0
@@ -447,7 +460,7 @@ def cmd_mem(a) -> int:
         return 0
     ids = [int(x) for x in a.ids]
     if not ids:
-        print("hangi kayıtlar? ör. mirai mem forget 12 15", file=sys.stderr)
+        print("which entries? e.g. mirai mem forget 12 15", file=sys.stderr)
         return 2
     for line in mem.forget(ids):
         print(line)
@@ -461,7 +474,7 @@ def cmd_life(a) -> int:
         st["enabled"] = a.action == "on"
         st.pop("next_wake", None)
         autonomy.save_state(st)
-        print("otonom döngü " + ("açık (zamanlayıcı `mirai life tick` çağırmalı; bkz. docs/ARCHITECTURE-HISTORY.md)" if st["enabled"] else "kapalı"))
+        print("autonomy loop " + ("on (the scheduler should call `mirai life tick`; see docs/ARCHITECTURE-HISTORY.md)" if st["enabled"] else "off"))
     elif a.action == "tick":
         print(autonomy.tick())
     else:
@@ -478,16 +491,16 @@ def cmd_sus(a) -> int:
     st = autonomy.load_state()
     if a.duration == "off":
         st.pop("muted_until", None)
-        print("susturma kaldırıldı")
+        print("mute cleared")
     else:
         m = re.fullmatch(r"(\d+)\s*([mhd])", a.duration)
         if not m:
-            print("ör. mirai sus 3h | 45m | 1d | off", file=sys.stderr)
+            print("e.g. mirai sus 3h | 45m | 1d | off", file=sys.stderr)
             return 2
         unit = {"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]
         until = datetime.now() + timedelta(**{unit: int(m.group(1))})
         st["muted_until"] = until.isoformat(timespec="seconds")
-        print(f"{until:%Y-%m-%d %H:%M}'e kadar sessiz")
+        print(f"quiet until {until:%Y-%m-%d %H:%M}")
     autonomy.save_state(st)
     return 0
 
@@ -499,7 +512,7 @@ def cmd_journal(a) -> int:
         print(f"## {p.stem}\n{p.read_text()}")
     inbox = autonomy._dir() / "inbox.jsonl"
     if a.inbox and inbox.exists():
-        print("## gelen kutusu")
+        print("## inbox")
         for l in inbox.read_text().splitlines()[-20:]:
             r = json.loads(l)
             print(f"- {r['time'][:16]} {r['message']}")
@@ -517,20 +530,20 @@ def cmd_skill(a) -> int:
     if a.action == "drafts":
         for p in sorted(skills.drafts_dir().glob("*.md")) if skills.drafts_dir().exists() else []:
             s = skills.parse(p)
-            print(f"{p.stem:<28} {s.description if s else '(geçersiz: name/description satırı yok)'}")
+            print(f"{p.stem:<28} {s.description if s else '(invalid: missing name/description line)'}")
         return 0
     if not a.name:
-        print("hangi taslak? mirai skill approve AD", file=sys.stderr)
+        print("which draft? mirai skill approve NAME", file=sys.stderr)
         return 2
     src = skills.drafts_dir() / f"{a.name}.md"
     if not src.exists():
-        print(f"taslak yok: {src}", file=sys.stderr)
+        print(f"draft not found: {src}", file=sys.stderr)
         return 2
     print(src.read_text())
-    if input("\nBu skill onaylansın mı? Model bunu her ilgili görevde talimat olarak okuyacak. [e/H] ").strip().lower() != "e":
-        print("onaylanmadı")
+    if input("\nApprove this skill? The model will read it as instructions on every relevant task. [y/N] ").strip().lower() not in ("y", "yes", "e"):
+        print("not approved")
         return 1
-    print(f"onaylandı: {skills.approve(a.name)}")
+    print(f"approved: {skills.approve(a.name)}")
     return 0
 
 
@@ -538,17 +551,17 @@ def cmd_learn(a) -> int:
     from .learning import adapters, star, train
     on = config.feature_on("learning")
     if a.action == "status":
-        print(f"öğrenme hattı: {'AÇIK' if on else 'kapalı'} (config/features.toml [learning])")
-        print(f"etkin adapter: {adapters.active() or '-'}")
+        print(f"learning pipeline: {'ON' if on else 'off'} (config/features.toml [learning])")
+        print(f"active adapter: {adapters.active() or '-'}")
         for name, m in adapters.listing():
-            print(f"  {name:<28} {m.get('status', '?'):<14} örnek={m.get('examples', '?')} kapı={m.get('gate', {}).get('adapter', '-')}")
+            print(f"  {name:<28} {m.get('status', '?'):<14} examples={m.get('examples', '?')} gate={m.get('gate', {}).get('adapter', '-')}")
         return 0
     if a.action == "train" and a.dry_run:
         print(json.dumps(train.run(a.name, dry_run=True), ensure_ascii=False, indent=1))
         return 0
     if not on:
-        print("öğrenme hattı kapalı: config/features.toml [learning] enabled = true (sadece `status` ve "
-              "`train --dry-run` kapalıyken çalışır)", file=sys.stderr)
+        print("learning pipeline is off: set config/features.toml [learning] enabled = true (only `status` and "
+              "`train --dry-run` work while off)", file=sys.stderr)
         return 2
     if a.action == "star":
         print(json.dumps(star.run(n=a.n), ensure_ascii=False))
@@ -559,9 +572,9 @@ def cmd_learn(a) -> int:
     elif a.action == "gate":
         print(json.dumps(adapters.gate(a.name), ensure_ascii=False))
     elif a.action == "activate":
-        print("etkin:", adapters.activate(None if a.name in (None, "none") else a.name), "(sunucuyu yeniden başlat)")
+        print("active:", adapters.activate(None if a.name in (None, "none") else a.name), "(restart the server)")
     elif a.action == "rollback":
-        print("etkin:", adapters.rollback(), "(sunucuyu yeniden başlat)")
+        print("active:", adapters.rollback(), "(restart the server)")
     return 0
 
 
@@ -569,9 +582,9 @@ def cmd_sanitize(a) -> int:
     from .core.sanitize import sanitize_dir
     scopes = tuple(a.scope or ["re"])
     rep = sanitize_dir(_state() / "trajectories", _state() / "trajectories-clean", scopes)
-    print(f"temiz kopya: {_state() / 'trajectories-clean'} (kapsam: {', '.join(scopes)})")
+    print(f"clean copy: {_state() / 'trajectories-clean'} (scope: {', '.join(scopes)})")
     print(json.dumps(rep, ensure_ascii=False))
-    print("not: kodlanmış/parçalanmış IOC'ler tanınmaz; dışarı (kiralık GPU) göndermeden önce gözden geçir.")
+    print("note: encoded/fragmented IOCs are not recognized; review before sending out (rented GPU).")
     return 0
 
 
@@ -610,23 +623,23 @@ def cmd_llm_server(a) -> int:
     if a.action == "stop":
         r = subprocess.run([*systemctl, "stop", "llm-server"], capture_output=True, text=True)
         if r.returncode:
-            print(f"hata: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
+            print(f"error: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
             return 2
-        print("llm-server durduruldu")
+        print("llm-server stopped")
         return 0
     profile = Path(f"/data/llm/strata/state/strata/launch/ud-q4_k_xl-{a.context}.json")
     if not profile.exists():
-        print(f"hata: Strata profili yok: {profile}", file=sys.stderr)
+        print(f"error: Strata profile not found: {profile}", file=sys.stderr)
         return 2
     health = _server_health()
     if health:
         expected = {"64k": 65536, "96k": 98304, "128k": 131072}[a.context]
         current = health.get("max_context")
         if current == expected:
-            print(f"llm-server zaten çalışıyor (context {current})")
+            print(f"llm-server is already running (context {current})")
             return 0
-        print(f"llm-server şu an context {current} ile çalışıyor; {a.context} için önce "
-              f"`mirai llm-server stop` çalıştır", file=sys.stderr)
+        print(f"llm-server is currently running with context {current}; to use {a.context}, run "
+              f"`mirai llm-server stop` first", file=sys.stderr)
         return 2
     subprocess.run([*systemctl, "reset-failed", "llm-server"], capture_output=True)
     r = subprocess.run([
@@ -634,23 +647,23 @@ def cmd_llm_server(a) -> int:
         f"--setenv=STRATA_PROFILE={profile}", "/data/llm/repo/tools/serve.sh",
     ], capture_output=True, text=True)
     if r.returncode:
-        print(f"hata: sunucu başlatılamadı: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
+        print(f"error: server could not start: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)
         return 2
-    print(f"Strata yükleniyor ({a.context})", end="", flush=True)
+    print(f"Loading Strata ({a.context})", end="", flush=True)
     for _ in range(120):
         if (health := _server_health()):
-            print(f" hazır (context {health.get('max_context')})")
+            print(f" ready (context {health.get('max_context')})")
             return 0
         active = subprocess.run([*systemctl, "is-active", "llm-server"], capture_output=True, text=True).stdout.strip()
         if active not in ("activating", "active"):
-            print(" başlatılamadı", file=sys.stderr)
+            print(" could not start", file=sys.stderr)
             log = subprocess.run([*systemctl, "status", "--no-pager", "-n", "8", "llm-server"],
                                  capture_output=True, text=True).stdout
             print(log, file=sys.stderr)
             return 1
         print(".", end="", flush=True)
         time.sleep(1)
-    print(" (hâlâ yükleniyor)", file=sys.stderr)
+    print(" (still loading)", file=sys.stderr)
     return 1
 
 
@@ -667,110 +680,111 @@ def cmd_scan(a) -> int:
         if data.startswith(b"MZ") or data.startswith(b"\x7fELF"):
             from .packs.re import ghidra
             t0 = time.time()
-            print(f"{Path(path).name}: ghidra analizi ...", file=sys.stderr, flush=True)
+            print(f"{Path(path).name}: ghidra analysis ...", file=sys.stderr, flush=True)
             print(ghidra.run(path, data, "list", timeout=1800)[:1500])
             print(f"  ({time.time() - t0:.0f}s)", file=sys.stderr)
     return 0
 
 
-DESCRIPTION = """Mirai: kişisel lokal LLM harness'ı. Hesaplanabilen hesaplanır, kaynaktan bakılabilen bakılır, gerisi
-"tahmin" diye etiketlenir.
+DESCRIPTION = """Mirai: a personal local LLM harness. Computable answers are computed, source-backed
+answers are looked up, and everything else is labelled as a guess.
 
-Modlar: lock-in (varsayılan: odaklı iş, RE paketi, iddia doğrulama) ve companion (-c: rahat sohbet, aynı persona).
-Soru önekleri: !q hızlı (thinking kapalı), !d derin, !v doğrulama, !c companion."""
+Modes: lock-in (default: focused work, RE pack, claim verification) and companion (-c: relaxed
+conversation, same persona).
+Question prefixes: !q fast (thinking off), !d deep, !v verify, !c companion."""
 
-EPILOG = """örnekler:
-  mirai ask "bu ne yapıyor?" < snippet.asm     yapıştırma stdin'den (lock-in, RE paketi)
-  mirai ask --clip "bu fonksiyon ne yapıyor?"   Wayland clipboard'u yapıştırma olarak
-  mirai ask --image shot.png "bu ne?"            resim ekle (tekrarlanabilir --image)
-  mirai ask --screenshot "bu ne?"                bölge seçip ekran görüntüsü ekle (grim + slurp)
-  mirai ask -f sample.exe "packed mi?"          dosya sandbox'ta /work içinde
-  mirai ask -c "moth'lar neden ışığa gider?"    companion modu
-  mirai chat --resume last                      süren konuşmaya devam
-  mirai llm-server start --context 96k          Strata'yı 96K ile başlat (RE için 128k)
-  mirai mem list --scope self                   karakterin kendi tercihleri ve nedenleri
-  mirai features                                hangi özellikler açık (config/features*.toml)
+EPILOG = """examples:
+  mirai ask "what does this do?" < snippet.asm     paste from stdin (lock-in, RE pack)
+  mirai ask --clip "what does this function do?"   Wayland clipboard as pasted content
+  mirai ask --image shot.png "what is this?"       attach an image (repeatable)
+  mirai ask --screenshot "what is this?"           select a region and attach a screenshot
+  mirai ask -f sample.exe "is it packed?"          attach a file inside the sandbox /work
+  mirai ask -c "why do moths fly to light?"        companion mode
+  mirai chat --resume last                         resume the previous conversation
+  mirai llm-server start --context 96k             start Strata at 96K (use 128k for RE)
+  mirai mem list --scope self                      the character's own preferences and reasons
+  mirai features                                   which features are on (config/features*.toml)
 
-Her alt komutun ayrıntısı: mirai KOMUT --help. Kod ve belgeler: /data/llm/repo (docs/READING.md)."""
+Each subcommand has its own help: `mirai COMMAND --help`. Code and docs: /data/llm/repo (docs/READING.md)."""
 
 
 def main() -> None:
     p = argparse.ArgumentParser(prog="mirai", description=DESCRIPTION, epilog=EPILOG,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="cmd", required=True, metavar="KOMUT")
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
 
     def cmd(name: str, help: str, fn, **kw):
         s = sub.add_parser(name, help=help, description=help, **kw)
         s.set_defaults(fn=fn)
         return s
 
-    s = cmd("ask", "tek soru sor (varsayılan lock-in + RE paketi; stdin doluysa yapıştırılan içerik)", cmd_ask)
-    s.add_argument("question", nargs="+", help="soru; başına !q / !d / !v / !c öneki konabilir")
-    s.add_argument("-f", "--file", action="append", metavar="DOSYA", help="dosya ekle (sandbox /work); tekrarlanabilir")
-    s.add_argument("--clip", action="store_true", help="Wayland clipboard'unu yapıştırılan içerik olarak al")
-    s.add_argument("--image", action="append", metavar="DOSYA",
-                   help="resim ekle (PNG/JPEG; tekrarlanabilir; model görsel okuyabilmeli)")
+    s = cmd("ask", "ask one question (default: lock-in + RE pack; stdin is used as pasted content if not a TTY)", cmd_ask)
+    s.add_argument("question", nargs="+", help="question; prefixes !q / !d / !v / !c are accepted")
+    s.add_argument("-f", "--file", action="append", metavar="FILE", help="attach file(s) inside sandbox /work; repeatable")
+    s.add_argument("--clip", action="store_true", help="take Wayland clipboard as pasted content")
+    s.add_argument("--image", action="append", metavar="FILE",
+                   help="attach image(s) (PNG/JPEG; repeatable; model must support images)")
     s.add_argument("--screenshot", action="store_true",
-                   help="bölge seçip ekran görüntüsü ekle (grim + slurp; görsel giriş açık olmalı)")
-    s.add_argument("--no-verify", action="store_true", help="cevaptan sonra iddia doğrulayıcıyı çalıştırma (daha hızlı)")
-    s.add_argument("-c", "--companion", action="store_true", help="companion modu (lock-in yerine)")
-    s.add_argument("--pack", action="append", help="paket (varsayılan: modunki; lock-in -> re). Tekrarlanabilir")
-    s.add_argument("--profile", help=f"telafi profili (config/profiles.toml; varsayılan {config.DEFAULT_PROFILE})")
-    s.add_argument("--off", action="append", metavar="TELAFİ", help="profildeki bir telafiyi kapat (tekrarlanabilir)")
-    s.add_argument("--on", action="append", metavar="TELAFİ", help="profildeki bir telafiyi aç (tekrarlanabilir)")
-    s.add_argument("--no-memory", action="store_true", help="bu soruda bellek okunmaz / yazılmaz")
-    s.add_argument("-v", "--verbose", action="store_true", help="araç çağrılarını ve sonuçlarını göster")
+                   help="select a region and attach a screenshot (grim + slurp; image input must be on)")
+    s.add_argument("--no-verify", action="store_true", help="skip the claim verifier after the answer (faster)")
+    s.add_argument("-c", "--companion", action="store_true", help="companion mode (instead of lock-in)")
+    s.add_argument("--pack", action="append", help="pack (default: the mode's; lock-in -> re); repeatable")
+    s.add_argument("--profile", help=f"compensation profile (config/profiles.toml; default {config.DEFAULT_PROFILE})")
+    s.add_argument("--off", action="append", metavar="COMPENSATION", help="turn off a compensation in the profile (repeatable)")
+    s.add_argument("--on", action="append", metavar="COMPENSATION", help="turn on a compensation in the profile (repeatable)")
+    s.add_argument("--no-memory", action="store_true", help="do not read or write memory for this question")
+    s.add_argument("-v", "--verbose", action="store_true", help="show tool calls and results")
 
-    s = cmd("chat", "süren konuşma (companion); /image, /clip, /status, /paste, /exit", cmd_chat)
-    s.add_argument("-l", "--lockin", action="store_true", help="lock-in modunda konuş")
-    s.add_argument("--resume", metavar="ID|last", help="önceki konuşmaya devam")
-    s.add_argument("--pack", action="append", help="paket (tekrarlanabilir)")
-    s.add_argument("--profile", help="telafi profili")
-    s.add_argument("--no-memory", action="store_true", help="bellek okunmaz / yazılmaz")
+    s = cmd("chat", "ongoing conversation (companion); /image, /clip, /status, /paste, /exit", cmd_chat)
+    s.add_argument("-l", "--lockin", action="store_true", help="converse in lock-in mode")
+    s.add_argument("--resume", metavar="ID|last", help="resume a previous conversation")
+    s.add_argument("--pack", action="append", help="pack (repeatable)")
+    s.add_argument("--profile", help="compensation profile")
+    s.add_argument("--no-memory", action="store_true", help="do not read or write memory")
 
-    s = cmd("mem", "bellek: list / forget ID... / import DOSYA / consolidate", cmd_mem)
+    s = cmd("mem", "memory: list / forget ID... / import FILE / consolidate", cmd_mem)
     s.add_argument("action", choices=["list", "forget", "consolidate", "import"],
-                   help="list: kayıtlar; forget: kayıt + indeks + kaynak trajectory + snapshot'lar; import: "
-                        "Yuzuru hakkında notlar ([core] / [recall] / [sensitive: kelimeler]); consolidate: ham -> özet")
-    s.add_argument("ids", nargs="*", help="forget için kayıt numaraları, import için dosya")
-    s.add_argument("--scope", help="list: sadece bu kapsam (re, general, personal, sensitive, about, self)")
+                   help="list: entries; forget: entry + index + source trajectory + snapshots; import: "
+                        "notes about Yuzuru ([core] / [recall] / [sensitive: keywords]); consolidate: raw -> summary")
+    s.add_argument("ids", nargs="*", help="entry IDs for forget, or a file for import")
+    s.add_argument("--scope", help="list: only this scope (lockin, general, personal, sensitive, about, self)")
 
-    s = cmd("fb", "bir cevaba açık geri bildirim (Seviye 2: eğitim verisinin hammaddesi)", cmd_fb)
-    s.add_argument("id", help="cevabın sonunda yazan id")
-    s.add_argument("verdict", choices=["good", "bad"], help="iyi / kötü")
-    s.add_argument("note", nargs="*", help="kısa not")
-    s.add_argument("--fix", help="doğru cevap: (kötü, düzeltilmiş) çifti olarak saklanır (DPO)")
+    s = cmd("fb", "explicit feedback on an answer (Level 2: training data)", cmd_fb)
+    s.add_argument("id", help="answer id printed at the end")
+    s.add_argument("verdict", choices=["good", "bad"], help="good / bad")
+    s.add_argument("note", nargs="*", help="short note")
+    s.add_argument("--fix", help="correct answer: stored as a (bad, corrected) pair (DPO)")
 
-    s = cmd("scan", "capa + FLOSS + Ghidra sonuçlarını önceden hesapla (büyük exe'de dakikalar)", cmd_scan)
-    s.add_argument("files", nargs="+", metavar="DOSYA")
+    s = cmd("scan", "precompute capa + FLOSS + Ghidra results (minutes on large exes)", cmd_scan)
+    s.add_argument("files", nargs="+", metavar="FILE")
 
-    s = cmd("life", "otonom döngü (companion): status / on / off / tick (zamanlayıcı çağırır)", cmd_life)
+    s = cmd("life", "autonomy loop (companion): status / on / off / tick (called by a scheduler)", cmd_life)
     s.add_argument("action", choices=["status", "tick", "on", "off"], nargs="?", default="status")
-    s = cmd("sus", "otonom döngüyü sustur", cmd_sus)
-    s.add_argument("duration", help="süre: 3h, 45m, 1d ya da off")
-    s = cmd("journal", "hayal kurma / araştırma günlüğünü oku", cmd_journal)
-    s.add_argument("-d", "--days", type=int, default=1, help="kaç günlük (varsayılan 1)")
-    s.add_argument("--inbox", action="store_true", help="kendiliğinden gelen mesajları da göster")
+    s = cmd("sus", "mute the autonomy loop", cmd_sus)
+    s.add_argument("duration", help="duration: 3h, 45m, 1d or off")
+    s = cmd("journal", "read the dream/research journal", cmd_journal)
+    s.add_argument("-d", "--days", type=int, default=1, help="how many days (default 1)")
+    s.add_argument("--inbox", action="store_true", help="include messages from the inbox")
 
-    s = cmd("skill", "skill kütüphanesi: list / drafts / approve AD (modelin taslakları onaysız yüklenmez)", cmd_skill)
+    s = cmd("skill", "skill library: list / drafts / approve NAME (model drafts are not loaded without approval)", cmd_skill)
     s.add_argument("action", choices=["list", "drafts", "approve"])
-    s.add_argument("name", nargs="?", help="approve için skill adı")
+    s.add_argument("name", nargs="?", help="skill name for approve")
 
-    s = cmd("learn", "öğrenme hattı (anahtarlı): status / star / train / convert / gate / activate / rollback", cmd_learn)
+    s = cmd("learn", "learning pipeline (feature-gated): status / star / train / convert / gate / activate / rollback", cmd_learn)
     s.add_argument("action", choices=["status", "star", "train", "convert", "gate", "activate", "rollback"])
-    s.add_argument("name", nargs="?", help="adapter adı (convert / gate / activate)")
-    s.add_argument("-n", type=int, help="STaR görev sayısı")
-    s.add_argument("--dry-run", action="store_true", help="train: veriyi ve ayarları doğrula, eğitme")
-    s = cmd("sanitize", "trajectory'lerin IOC'siz kopyası (eğitim verisi öncesi)", cmd_sanitize)
-    s.add_argument("--scope", action="append", help="varsayılan: re (kişisel kapsamlar bilinçli olarak dışarıda)")
+    s.add_argument("name", nargs="?", help="adapter name (convert / gate / activate)")
+    s.add_argument("-n", type=int, help="STaR task count")
+    s.add_argument("--dry-run", action="store_true", help="train: validate data and settings without training")
+    s = cmd("sanitize", "IOC-free copy of trajectories (before training data)", cmd_sanitize)
+    s.add_argument("--scope", action="append", help="default: re (personal scopes are deliberately excluded)")
 
-    cmd("features", "anahtarlı özelliklerin durumu (config/features.toml + features.local.toml)",
+    cmd("features", "state of feature flags (config/features.toml + features.local.toml)",
         cmd_features)
-    cmd("web", "uzaktan arayüz: sayfa + token'lı API (anahtarlı; uzaktan sadece WireGuard üzerinden)", cmd_web)
-    s = cmd("llm-server", "Strata sunucusu: start / stop / status (varsayılan 96k; RE için 128k)", cmd_llm_server)
+    cmd("web", "minimal web interface: page + token API (feature-gated; remote access over WireGuard only)", cmd_web)
+    s = cmd("llm-server", "Strata server: start / stop / status (default 96k; 128k for RE)", cmd_llm_server)
     s.add_argument("action", choices=["start", "stop", "status"])
     s.add_argument("--context", choices=["64k", "96k", "128k"], default="96k",
-                   help="start için Strata context'i (varsayılan 96k; RE için 128k)")
+                   help="Strata context for start (default 96k; 128k for RE)")
     a = p.parse_args()
     sys.exit(a.fn(a))
 
