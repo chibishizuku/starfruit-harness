@@ -42,13 +42,18 @@ flowchart LR
   agent --> packs[packs/re]
   packs --> sandbox[sandbox + tools]
   agent --> llm[core/llm.py]
-  llm --> strata[Strata<br/>Qwen4-35B-A3B · 128K]
+  llm --> strata[Strata<br/>Qwen4-35B-A3B · 96K default / 128K RE]
   packs --> refpack[local references]
   agent --> checks[hard checks + claim labels]
 ```
 
 The full diagram, the state tree and the file map are in
 [docs/ARCHITECTURE.md](/data/llm/repo/docs/ARCHITECTURE.md). In short:
+
+Obsidian canvas: [docs/architecture.canvas](/data/llm/repo/docs/architecture.canvas) —
+current architecture plus the proposed next phase.
+External comparison: [docs/PRIOR-ART.md](/data/llm/repo/docs/PRIOR-ART.md) — 2026-12-21
+arXiv/public-repo scan against Mirai.
 
 - **Two modes, one character.** *Lock-in* is focused work, low temperature and every claim
   checked. *Companion* is relaxed conversation. The persona is the same; accuracy is measured

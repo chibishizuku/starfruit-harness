@@ -30,6 +30,20 @@ Ideas only, no code copied.
   verified attempts.
 - Lin et al., *Sleep-time Compute*, 2025: using idle time for memory work.
 
+
+## 2026-12 final scan
+
+The side-by-side comparison is in [PRIOR-ART.md](PRIOR-ART.md). New sources checked there:
+
+- [Vestrum](https://arxiv.org/abs/2609.33822), [Rethinking Verification in Agent Harnesses](https://arxiv.org/abs/2610.34577),
+  [VeriHarness](https://arxiv.org/abs/2610.00972), [VIGIL](https://arxiv.org/abs/2512.07094).
+- [BUSTA](https://arxiv.org/abs/2610.36288), [From Binary to Source Code](https://arxiv.org/abs/2612.05213),
+  [LLM Agent-Assisted RE with Quantitative Readability Metrics](https://arxiv.org/abs/2606.06838),
+  [Automatically Attacking Software RE AI Agents](https://arxiv.org/abs/2605.30667).
+- [OpenJarvis](https://arxiv.org/abs/2605.17172), [MemWeaver](https://arxiv.org/abs/2601.18204),
+  [MemMachine](https://arxiv.org/abs/2604.04853), [MIRA](https://arxiv.org/abs/2610.25926).
+- Public repos: [REA](https://github.com/morluto/rea), [Mira Harness](https://github.com/MiraWorkspace/Mira-Harness).
+
 ## Built on
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) · [Strata](https://github.com/Niko1221/Strata) ·

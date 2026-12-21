@@ -1,5 +1,8 @@
 # Açık kaynak harness'lar: karşılaştırma ve alınanlar (2026-12-05)
 
+> 2026-12-21 update: see [PRIOR-ART.md](PRIOR-ART.md) for the final arXiv/public-repo scan and comparison.
+
+
 > Comparison notes; written in Turkish. English entry points:
 > [../README.md](../README.md) and [DSH-COMPARISON.md](DSH-COMPARISON.md).
 
