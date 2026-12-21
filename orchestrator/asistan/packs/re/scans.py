@@ -3,8 +3,8 @@
 İkisi de vivisect ile tam analiz yapıyor; küçük örneklerde dakika altı, oyun exe'si gibi büyük dosyalarda
 çok dakika sürüyor. Bu yüzden:
 - sonuç dosyanın sha256'sına göre `state/cache/` altında saklanır;
-- araç olarak çağrılınca zaman sınırı var (aşarsa model `starfruit scan` önerir);
-- `starfruit scan DOSYA` sınırsız (30 dk) çalışıp önbelleği doldurur; önbellekte sonuç varsa triyaja eklenir.
+- araç olarak çağrılınca zaman sınırı var (aşarsa model `mirai scan` önerir);
+- `mirai scan DOSYA` sınırsız (30 dk) çalışıp önbelleği doldurur; önbellekte sonuç varsa triyaja eklenir.
 """
 from __future__ import annotations
 
@@ -108,7 +108,7 @@ def scan(tool: str, name: str, data: bytes, timeout: int) -> str:
     doc, status = _run(tool, name, data, timeout)
     if doc is None:
         hint = (" The file is probably too large for interactive analysis; the user can run "
-                f"`starfruit scan {Path(name).name}` in the background and ask again.") if "TIMEOUT" in status else ""
+                f"`mirai scan {Path(name).name}` in the background and ask again.") if "TIMEOUT" in status else ""
         return (f"{tool} did not finish: {status}.{hint}\ncoverage: NONE: nothing was analysed, so 'no capability' "
                 "or 'no hidden strings' cannot be concluded from this")
     text = summarize_capa(doc) if tool == "capa" else summarize_floss(doc)

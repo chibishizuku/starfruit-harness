@@ -92,7 +92,7 @@ def _source_view() -> list[str]:
         if f.is_file() and f.suffix != ".jsonl":
             args += ["--ro-bind", str(f), f"{SRC_MOUNT}/eval/{f.name}"]
     if (REPO / "env.local.sh").exists():  # tek dosya: boş bir dosyayla örtülür (host /dev/null'u okunamıyor)
-        empty = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "starfruit-empty"
+        empty = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "mirai-empty"
         empty.touch(exist_ok=True)
         args += ["--ro-bind", str(empty), f"{SRC_MOUNT}/env.local.sh"]
     return args
@@ -126,7 +126,7 @@ def _net_wrap(bwrap: list[str], seccomp_file: str | None = None) -> list[str]:
 
 
 def _resolv_conf() -> str:
-    p = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "starfruit-resolv.conf"
+    p = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "mirai-resolv.conf"
     p.write_text(f"nameserver {NET_GW}\n")
     return str(p)
 

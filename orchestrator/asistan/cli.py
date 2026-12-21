@@ -1,31 +1,36 @@
-"""starfruit: komut satırı (Python paketi `asistan`, komut `starfruit`).
+"""mirai: komut satırı (Python paketi `asistan`, komut `mirai`).
 
-  starfruit ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
-  starfruit chat [-l] [--resume ID|last]   süren konuşma (companion; -l lock-in), kaydet/devam, KV snapshot
-  starfruit ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
-  starfruit ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
-  starfruit ask -f sample.bin "..."     (dosya sandbox /work içine konur)
-  starfruit ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
+  mirai ask "soru"                 lock-in modu, RE paketi (stdin doluysa yapıştırılan içerik olarak alınır)
+  mirai chat [-l] [--resume ID|last]   süren konuşma (companion; -l lock-in), kaydet/devam, KV snapshot
+  mirai ask -c "soru"              companion modu (rahat, daha yüksek temperature; web iki modda da açık)
+  mirai ask --clip "bu ne yapıyor?" (Wayland clipboard'u yapıştırılan içerik olarak)
+  mirai ask --image shot.png "..."   (PNG/JPEG ekle; model görsel okuyabilmeli)
+  mirai ask --screenshot "..."       (bölge seçip ekran görüntüsü ekle; grim + slurp)
+  mirai ask -f sample.bin "..."     (dosya sandbox /work içine konur)
+  mirai ask --profile large --off trace_hint ...   (telafi profili, config/profiles.toml)
   Önekler: !q hızlı (thinking kapalı), !d derin (varsayılan), !v doğrulama (varsayılan zaten açık), !c companion
-  starfruit fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
-  starfruit learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
-  starfruit mem list [--scope re]      bellekteki kayıtlar (--scope self: karakterin kendi tercihleri ve nedenleri)
-  starfruit mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
-  starfruit mem import DOSYA           Yuzuru hakkında notlar: [core] / [recall] / [sensitive: kelimeler] (yeniden: değiştirir)
-  starfruit mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
-  starfruit ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
-  starfruit life on|off|status|tick     otonom döngü (companion); starfruit sus 3h; starfruit journal [--inbox]
-  starfruit skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
-  starfruit web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
-  starfruit sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
-  starfruit --help / starfruit KOMUT --help
+  mirai fb <id> good|bad ["not"] [--fix "doğru cevap"]  (Seviye 2; --fix: DPO çifti)
+  mirai learn status|star|train [--dry-run]|convert|gate|activate|rollback   (öğrenme hattı, varsayılan kapalı)
+  mirai mem list [--scope re]      bellekteki kayıtlar (--scope self: karakterin kendi tercihleri ve nedenleri)
+  mirai mem forget 12 15           unut: kayıt + indeks + kaynak trajectory ve geri bildirim
+  mirai mem import DOSYA           Yuzuru hakkında notlar: [core] / [recall] / [sensitive: kelimeler] (yeniden: değiştirir)
+  mirai mem consolidate            ham -> özet, benzerleri birleştir, önem düşür (otonomi günde bir yapar)
+  mirai ask --no-memory ...        bu soruda bellek okunmaz/yazılmaz
+  mirai life on|off|status|tick     otonom döngü (companion); mirai sus 3h; mirai journal [--inbox]
+  mirai skill list|drafts|approve AD   skill kütüphanesi (modelin taslakları onaysız yüklenmez)
+  mirai web                        uzaktan arayüz (varsayılan kapalı; token'lı, WireGuard üzerinden)
+  mirai sanitize                   trajectory'lerin IOC'siz kopyası (state/trajectories-clean, sadece re)
+  mirai --help / mirai KOMUT --help
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import re
 import hashlib
 import json
+import mimetypes
+import shutil
 import subprocess
 import sys
 import time
@@ -35,6 +40,7 @@ from pathlib import Path
 
 from . import config
 from .core.agent import Agent
+from .core.llm import ContextBudgetError
 from .core import memory as _memory
 from .core.memory import Memory
 
@@ -94,8 +100,47 @@ def _save_trajectory(rec: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
+def _image_data_url(path: str) -> str:
+    """Read one image for the multimodal model. The file is not copied anywhere; only the request
+    carries it. The transcript stores a marker, not the base64 payload (see Agent._strip_images)."""
+    p = Path(path)
+    data = p.read_bytes()
+    if not data:
+        raise ValueError(f"boş resim: {path}")
+    mime = mimetypes.guess_type(p.name)[0] or "image/png"
+    if not mime.startswith("image/"):
+        raise ValueError(f"resim değil: {path} ({mime})")
+    return f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+
+
+def _screenshot() -> bytes | None:
+    """Wayland screenshot via grim; slurp lets the user pick a region if available."""
+    if not shutil.which("grim"):
+        print("ekran görüntüsü için grim kurulu değil", file=sys.stderr)
+        return None
+    cmd = ["grim"]
+    if shutil.which("slurp"):
+        try:
+            sel = subprocess.run(["slurp"], capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            print("bölge seçimi zaman aşımına uğradı", file=sys.stderr)
+            return None
+        if sel.returncode != 0 or not sel.stdout.strip():
+            return None  # kullanıcı iptal etti
+        cmd += ["-g", sel.stdout.strip()]
+    try:
+        shot = subprocess.run([*cmd, "-"], capture_output=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        print("ekran görüntüsü zaman aşımına uğradı", file=sys.stderr)
+        return None
+    if shot.returncode != 0 or not shot.stdout:
+        print(f"ekran görüntüsü alınamadı: {shot.stderr.decode(errors='replace').strip()}", file=sys.stderr)
+        return None
+    return shot.stdout
+
+
 def save_trajectory(agent, turn, question: str, **extra) -> str:
-    """Süren konuşmanın (chat, web API) bir turu için trajectory kaydı. Kimliği döner (`starfruit fb ID`)."""
+    """Süren konuşmanın (chat, web API) bir turu için trajectory kaydı. Kimliği döner (`mirai fb ID`)."""
     tid = uuid.uuid4().hex[:8]
     _save_trajectory({"id": tid, "time": datetime.now().isoformat(timespec="seconds"), "scope": agent.mode.scope,
                       "mode": agent.mode.name, "packs": [p.name for p in agent.packs], "profile": agent.comp.profile,
@@ -115,6 +160,21 @@ def cmd_ask(a) -> int:
     elif not sys.stdin.isatty():
         paste = sys.stdin.read()
     files = {Path(p).name: Path(p).read_bytes() for p in (a.file or [])}
+    images: list[str] = []
+    try:
+        for p in a.image or []:
+            images.append(_image_data_url(p))
+    except OSError as e:
+        print(f"resim okunamadı: {e}", file=sys.stderr)
+        return 2
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
+    if a.screenshot:
+        shot = _screenshot()
+        if shot is None:
+            return 2
+        images.append("data:image/png;base64," + base64.b64encode(shot).decode("ascii"))
 
     def ev(kind, name, payload):
         if a.verbose:
@@ -128,7 +188,11 @@ def cmd_ask(a) -> int:
     agent = Agent(mode=mode, packs=a.pack, comp=comp, think=think, memory=memory, interactive=True,
                   approve=_approve_tty)
     t0 = time.time()
-    turn = agent.ask(question, paste=paste, files=files, on_event=ev)
+    try:
+        turn = agent.ask(question, paste=paste, files=files, on_event=ev, images=images or None)
+    except ContextBudgetError as e:
+        print(f"hata: {e}", file=sys.stderr)
+        return 2
     print(turn.answer)
     claims = []
     if not a.no_verify and turn.answer and agent.mode.verify:  # companion'da doğrulama = kaynak gösterme
@@ -168,7 +232,11 @@ def cmd_chat(a) -> int:
     mode = "lockin" if a.lockin else "companion"
     comp = config.load_profile(a.profile)
     memory = None if a.no_memory else Memory()
-    agent = Agent(mode=mode, packs=a.pack, comp=comp, memory=memory, interactive=True, approve=_approve_tty)
+    def new_agent():
+        return Agent(mode=mode, packs=a.pack, comp=comp, memory=memory, interactive=True, approve=_approve_tty)
+
+    agent = new_agent()
+    epoch = session.forget_epoch()
     sid = session.new_id()
     if a.resume:
         saved = session.load(a.resume)
@@ -194,8 +262,17 @@ def cmd_chat(a) -> int:
             while (l := input()) != "EOF":
                 buf.append(l)
             paste, line = "\n".join(buf), input("soru> ").strip()
+        if session.forget_epoch() != epoch:
+            # Başka bir terminalde `mem forget` çalıştı: bu konuşmanın geçmişinde unutulan bilgi olabilir.
+            agent, epoch, sid = new_agent(), session.forget_epoch(), session.new_id()
+            print(f"(unut komutu çalıştı: konuşma geçmişi atıldı, yeni oturum {sid})", file=sys.stderr)
         autonomy.touch_user_active()
-        turn = agent.ask(line, paste=paste, on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
+        try:
+            turn = agent.ask(line, paste=paste,
+                             on_event=lambda k, n, p: print(f"  · {n}", file=sys.stderr) if k == "tool" else None)
+        except ContextBudgetError as e:
+            print(f"hata: {e}", file=sys.stderr)
+            continue
         print(turn.answer + "\n")
         tid = save_trajectory(agent, turn, line, session=sid)
         if memory is not None:
@@ -203,8 +280,11 @@ def cmd_chat(a) -> int:
             print("  · " + memory.record_turn(agent.llm, mode, line, turn.answer, used_web, tid,
                                               keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
                                               sensitive_topics=turn.sensitive_topics), file=sys.stderr)
+    if session.forget_epoch() != epoch:
+        print("unut komutu bu konuşma sürerken çalıştı: oturum kaydedilmedi", file=sys.stderr)
+        return 0
     session.save(sid, agent)
-    print(f"oturum kaydedildi: {sid} (devam: starfruit chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
+    print(f"oturum kaydedildi: {sid} (devam: mirai chat --resume {sid}); {session.snapshot(sid)}", file=sys.stderr)
     return 0
 
 
@@ -230,7 +310,7 @@ def cmd_features(a) -> int:
     from .core import sandbox
     f = config.features()
     notes = {"learning": f"yer={f['learning']['location']} base_model={f['learning']['train']['base_model'] or '-'}",
-             "kv_snapshot": "starfruit chat oturumları", "t2": f"izole ağ (pasta)={'var' if sandbox.isolated_net_available() else 'YOK -> T2 sunulmaz'} "
+             "kv_snapshot": "mirai chat oturumları", "t2": f"izole ağ (pasta)={'var' if sandbox.isolated_net_available() else 'YOK -> T2 sunulmaz'} "
                    f"modlar={f['t2']['modes']}",
              "t3": f"snapshot_command={'var' if f['t3']['snapshot_command'] else 'YOK'}"
                    + ("" if f['t3']['snapshot_command'] else
@@ -265,7 +345,7 @@ def cmd_mem(a) -> int:
         return 0
     if a.action == "import":
         if len(a.ids) != 1:
-            print("hangi dosya? ör. starfruit mem import /data/llm/state/import/yuzuru.md", file=sys.stderr)
+            print("hangi dosya? ör. mirai mem import /data/llm/state/import/yuzuru.md", file=sys.stderr)
             return 2
         print(json.dumps(mem.import_notes(Path(a.ids[0])), ensure_ascii=False))
         return 0
@@ -276,7 +356,7 @@ def cmd_mem(a) -> int:
         return 0
     ids = [int(x) for x in a.ids]
     if not ids:
-        print("hangi kayıtlar? ör. starfruit mem forget 12 15", file=sys.stderr)
+        print("hangi kayıtlar? ör. mirai mem forget 12 15", file=sys.stderr)
         return 2
     for line in mem.forget(ids):
         print(line)
@@ -290,7 +370,7 @@ def cmd_life(a) -> int:
         st["enabled"] = a.action == "on"
         st.pop("next_wake", None)
         autonomy.save_state(st)
-        print("otonom döngü " + ("açık (zamanlayıcı `starfruit life tick` çağırmalı; bkz. docs/MIMARI.md)" if st["enabled"] else "kapalı"))
+        print("otonom döngü " + ("açık (zamanlayıcı `mirai life tick` çağırmalı; bkz. docs/MIMARI.md)" if st["enabled"] else "kapalı"))
     elif a.action == "tick":
         print(autonomy.tick())
     else:
@@ -311,7 +391,7 @@ def cmd_sus(a) -> int:
     else:
         m = re.fullmatch(r"(\d+)\s*([mhd])", a.duration)
         if not m:
-            print("ör. starfruit sus 3h | 45m | 1d | off", file=sys.stderr)
+            print("ör. mirai sus 3h | 45m | 1d | off", file=sys.stderr)
             return 2
         unit = {"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]
         until = datetime.now() + timedelta(**{unit: int(m.group(1))})
@@ -349,7 +429,7 @@ def cmd_skill(a) -> int:
             print(f"{p.stem:<28} {s.description if s else '(geçersiz: name/description satırı yok)'}")
         return 0
     if not a.name:
-        print("hangi taslak? starfruit skill approve AD", file=sys.stderr)
+        print("hangi taslak? mirai skill approve AD", file=sys.stderr)
         return 2
     src = skills.drafts_dir() / f"{a.name}.md"
     if not src.exists():
@@ -423,26 +503,28 @@ def cmd_scan(a) -> int:
     return 0
 
 
-DESCRIPTION = """Starfruit: lokal LLM harness'ı. Hesaplanabilen hesaplanır, kaynaktan bakılabilen bakılır, gerisi
+DESCRIPTION = """Mirai: kişisel lokal LLM harness'ı (Starfruit). Hesaplanabilen hesaplanır, kaynaktan bakılabilen bakılır, gerisi
 "tahmin" diye etiketlenir.
 
 Modlar: lock-in (varsayılan: odaklı iş, RE paketi, iddia doğrulama) ve companion (-c: rahat sohbet, aynı persona).
 Soru önekleri: !q hızlı (thinking kapalı), !d derin, !v doğrulama, !c companion."""
 
 EPILOG = """örnekler:
-  starfruit ask "bu ne yapıyor?" < snippet.asm     yapıştırma stdin'den (lock-in, RE paketi)
-  starfruit ask --clip "bu fonksiyon ne yapıyor?"   Wayland clipboard'u yapıştırma olarak
-  starfruit ask -f sample.exe "packed mi?"          dosya sandbox'ta /work içinde
-  starfruit ask -c "moth'lar neden ışığa gider?"    companion modu
-  starfruit chat --resume last                      süren konuşmaya devam
-  starfruit mem list --scope self                   karakterin kendi tercihleri ve nedenleri
-  starfruit features                                hangi özellikler açık (config/features*.toml)
+  mirai ask "bu ne yapıyor?" < snippet.asm     yapıştırma stdin'den (lock-in, RE paketi)
+  mirai ask --clip "bu fonksiyon ne yapıyor?"   Wayland clipboard'u yapıştırma olarak
+  mirai ask --image shot.png "bu ne?"            resim ekle (tekrarlanabilir --image)
+  mirai ask --screenshot "bu ne?"                bölge seçip ekran görüntüsü ekle (grim + slurp)
+  mirai ask -f sample.exe "packed mi?"          dosya sandbox'ta /work içinde
+  mirai ask -c "moth'lar neden ışığa gider?"    companion modu
+  mirai chat --resume last                      süren konuşmaya devam
+  mirai mem list --scope self                   karakterin kendi tercihleri ve nedenleri
+  mirai features                                hangi özellikler açık (config/features*.toml)
 
-Her alt komutun ayrıntısı: starfruit KOMUT --help. Kod ve belgeler: /data/llm/repo (docs/OKUMA.md)."""
+Her alt komutun ayrıntısı: mirai KOMUT --help. Kod ve belgeler: /data/llm/repo (docs/OKUMA.md)."""
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="starfruit", description=DESCRIPTION, epilog=EPILOG,
+    p = argparse.ArgumentParser(prog="mirai", description=DESCRIPTION, epilog=EPILOG,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True, metavar="KOMUT")
 
@@ -455,6 +537,10 @@ def main() -> None:
     s.add_argument("question", nargs="+", help="soru; başına !q / !d / !v / !c öneki konabilir")
     s.add_argument("-f", "--file", action="append", metavar="DOSYA", help="dosya ekle (sandbox /work); tekrarlanabilir")
     s.add_argument("--clip", action="store_true", help="Wayland clipboard'unu yapıştırılan içerik olarak al")
+    s.add_argument("--image", action="append", metavar="DOSYA",
+                   help="resim ekle (PNG/JPEG; tekrarlanabilir; model görsel okuyabilmeli)")
+    s.add_argument("--screenshot", action="store_true",
+                   help="bölge seçip ekran görüntüsü ekle (grim + slurp; görsel giriş açık olmalı)")
     s.add_argument("--no-verify", action="store_true", help="cevaptan sonra iddia doğrulayıcıyı çalıştırma (daha hızlı)")
     s.add_argument("-c", "--companion", action="store_true", help="companion modu (lock-in yerine)")
     s.add_argument("--pack", action="append", help="paket (varsayılan: modunki; lock-in -> re). Tekrarlanabilir")

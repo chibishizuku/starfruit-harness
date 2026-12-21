@@ -20,7 +20,7 @@ from . import envvars
 REPO = Path(__file__).resolve().parents[2]
 PROFILES_FILE = REPO / "config" / "profiles.toml"
 DEFAULT_PROFILE = envvars.get("PROFILE", "qwen4")  # config/profiles.toml
-CTX_TOKENS = int(os.environ.get("LLM_CTX", "32768"))  # tools/serve.sh -c ile aynı olmalı
+CTX_TOKENS = int(os.environ.get("LLM_CTX", "131072"))  # main engine: Strata 128K (tools/serve.sh)
 
 FEATURES_FILE = REPO / "config" / "features.toml"
 # Makineye özel açma/ayar (git dışı). Yayınlanan varsayılanlar features.toml'da kapalı kalır; kişisel yollar ve

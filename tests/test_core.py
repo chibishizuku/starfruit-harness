@@ -405,7 +405,7 @@ class SummarizingFakeLLM(FakeLLM):
 
 def test_summary_compaction_keeps_goal_notes_and_tail(monkeypatch):
     from asistan import config as cfg
-    monkeypatch.setattr(cfg, "CTX_TOKENS", 1500)
+    monkeypatch.setattr(cfg, "CTX_TOKENS", 8000)  # 1500 was below the hard budget guard's own prompt
     rounds = [{"name": "run_python", "args": {"code": f"print('{i}' * 3000)"}} for i in range(8)]
     llm = SummarizingFakeLLM({"name": "notes", "args": {"action": "write", "text": "Hipotez: XOR anahtarı 0x41"}},
                              *rounds, "bitti")

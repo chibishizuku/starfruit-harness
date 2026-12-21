@@ -10,7 +10,7 @@ LLM sadece çağrılınca çalışır; "kendiliğinden" davranış = harness'ın
 
 Yetki (notlar): otonom döngü T1'in üstüne çıkmaz: web salt okunur, bellek okuma; istisna ağsız sandbox/shell.
 Dosyalar: state/autonomy/{state.json, journal/YYYY-MM-DD.md, inbox.jsonl}. Ayarlar: config/autonomy.toml.
-Komutlar: starfruit life status|tick|on|off, starfruit sus 3h|off, starfruit journal [--inbox].
+Komutlar: mirai life status|tick|on|off, mirai sus 3h|off, mirai journal [--inbox].
 """
 from __future__ import annotations
 
@@ -94,7 +94,7 @@ def save_state(st: dict) -> None:
 
 
 def touch_user_active() -> None:
-    """`starfruit ask` her çağrıda: kullanıcı aktif, arka plan beklesin."""
+    """`mirai ask` her çağrıda: kullanıcı aktif, arka plan beklesin."""
     (_dir() / "user-active").write_text(datetime.now().isoformat(timespec="seconds"))
 
 
@@ -147,7 +147,7 @@ def gpu_ok() -> bool:
 
 
 def notify(text: str) -> None:
-    subprocess.run(["notify-send", "-a", "starfruit", "Starfruit", text[:300]], check=False)
+    subprocess.run(["notify-send", "-a", "mirai", "Mirai", text[:300]], check=False)
 
 
 def feed_items(urls: list[str], limit: int = 8) -> list[str]:
@@ -188,6 +188,15 @@ def inbox(text: str, now: datetime) -> None:
 
 
 # ---------------------------------------------------------------- tick
+
+def _autonomy_may_see(e) -> bool:
+    """Karar adımının görebileceği bellek kayıtları. Bu adım araştırma KONUSUNU seçiyor ve konu aynen web aramasına
+    (SearXNG -> dış arama motorları) gidiyor: kişisel bilgi görürse sorguya taşıyabilir. 2026-12-07: araştırma ajanı
+    belleksizdi ama karar prompt'u companion ham kayıtlarını (personal) ve Yuzuru hakkındaki içe aktarılmış [recall]
+    notlarını (general, kaynak import:...) görüyordu. Sadece kavram notları (re: IOC taramasından geçmiş tek satırlar)
+    ve otonominin kendi araştırma kayıtları kalır."""
+    return e.scope == "re" or (e.scope == "general" and e.source == "autonomy")
+
 
 def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok, send=notify,
          research=None, feeds=feed_items) -> str:
@@ -233,7 +242,7 @@ def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok,
     st["curiosities"] = [c for c in st.get("curiosities", []) if not any(same_topic(c, t) for t in done)]
     recent = st.get("recent", [])
     mem = Memory()
-    notes = [e.text.splitlines()[0][:150] for e in mem.list(limit=12) if e.scope in ("re", "general", "personal")][:6]
+    notes = [e.text.splitlines()[0][:150] for e in mem.list(limit=50) if _autonomy_may_see(e)][:6]
     system = "\n\n".join(s for s in (config.PERSONA, config.MODES["companion"].system) if s)
     prompt = DECIDE_PROMPT.format(
         now=f"{now:%Y-%m-%d %H:%M}", recent="\n".join(f"- {t}" for t in recent[-8:]) or "-",

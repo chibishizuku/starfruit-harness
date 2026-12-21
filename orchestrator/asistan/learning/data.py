@@ -1,6 +1,6 @@
 """Öğrenme verisi (notlar: Seviye 2 "geri bildirimi kaydet", Seviye 3 STaR). Model değişse de taşınan asıl varlık bu.
 
-  feedback.jsonl         `starfruit fb ID bad --fix "doğru cevap"`: (kötü, düzeltilmiş) çifti  -> DPO
+  feedback.jsonl         `mirai fb ID bad --fix "doğru cevap"`: (kötü, düzeltilmiş) çifti  -> DPO
   star/*.jsonl           doğrulayıcının geçirdiği kendi denemeleri (learning/star.py)          -> SFT
   trajectories-clean/    sanitize edilmiş trajectory'ler; `fb ID good` işaretlileri             -> SFT
 
@@ -104,7 +104,7 @@ def build_sft(out: Path) -> dict:
     for tid in good:
         t = clean.get(tid)
         if t is None:
-            rep["skipped_unsanitized"] += 1  # `starfruit sanitize` henüz çalışmadı ya da kişisel kapsam
+            rep["skipped_unsanitized"] += 1  # `mirai sanitize` henüz çalışmadı ya da kişisel kapsam
             continue
         if t.get("scope") in PERSONAL and not personal_allowed():
             rep["skipped_personal"] += 1

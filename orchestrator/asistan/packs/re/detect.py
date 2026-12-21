@@ -276,9 +276,84 @@ def parse_value(tok: str) -> int | None:
         return None
 
 
-def conflicts(answer: str, pre: PreAnalysis) -> list[tuple[str, int, int]]:
-    """Cevapta bir register için söylenen SON değer emülatörden farklıysa (reg, söylenen, gerçek)."""
+# Sorunun sorduğu register (2026-12-07): `Sonuç:` satırı register adı taşımıyor ve hep EAX/RAX ile kıyaslanıyordu.
+# ECX'i soran DOĞRU bir cevap ("Sonuç: 0x8") EAX'in değeriyle "çelişki" sayılıp düzeltme turuna sokuluyordu: harness
+# doğruyu yanlışa itiyordu. Eval'de EAX dışı register soran asm sorusu olmadığı için görünmemişti.
+# Üç harfli adlar her yazımda; iki harfliler (AL, CX, SI...) sadece BÜYÜK harfle ya da `backtick` içinde: Türkçe "al",
+# İngilizce "ah" register sayılmasın.
+_Q_REG3 = re.compile(r"(?<![\w$])(r[a-d]x|e[a-d]x|r[sd]i|e[sd]i|r[bs]p|e[bs]p|r(?:8|9|1[0-5])[dwb]?)(?![\w$])", re.I)
+_Q_REG2 = re.compile(r"(?<![\w$])([A-D][XLH]|[SD]I|[BS]P)(?![\w$])")
+_Q_REG2_TICK = re.compile(r"`\s*([a-d][xlh]|[sd]i|[bs]p)\s*`", re.I)
+AMBIGUOUS = "?"  # soruda birden çok register: `Sonuç:` satırının hangisi olduğu belirsiz
+
+
+def asked_register(question: str) -> str | None:
+    """Sorunun sorduğu register: tek bir aile geçiyorsa onun (yazıldığı gibi, küçük harf: "ecx", "al"); birden çok
+    aile geçiyorsa AMBIGUOUS; hiç yoksa None. SORU metni verilmeli (yapıştırma değil)."""
+    found = [m.group(1).lower() for rx in (_Q_REG3, _Q_REG2, _Q_REG2_TICK) for m in rx.finditer(question or "")]
+    fams = list(dict.fromkeys(_family(r) for r in found))
+    if not fams:
+        return None
+    if len(fams) > 1:
+        return AMBIGUOUS
+    return next(r for r in found if _family(r) == fams[0])
+
+
+def _family(reg: str) -> str:
+    """eax/ax/al/ah/rax -> 'a'; esi/si/rsi -> 'si'; r8d/r8 -> 'r8'."""
+    r = reg.lower()
+    if m := re.fullmatch(r"r(\d+)[dwb]?", r):
+        return "r" + m.group(1)
+    if len(r) == 3 and r[0] in "re":
+        r = r[1:]
+    return r[0] if len(r) == 2 and r[0] in "abcd" and r[1] in "xlh" else r
+
+
+_WIDTH = {"d": (0xFFFFFFFF, 0), "w": (0xFFFF, 0), "b": (0xFF, 0)}
+
+
+def register_value(registers: dict[str, int], reg: str) -> int | None:
+    """Emülasyon sonundaki değer; alt register ise maskelenmiş (al = eax & 0xFF, ah = (eax >> 8) & 0xFF, r8d...).
+    Register kodda hiç değişmediyse None: bakılamadı != çelişki."""
+    r = reg.lower()
+    if r in registers:
+        return registers[r]
+    fam = _family(r)
+    full = [n for n in registers if _family(n) == fam]
+    if not full:
+        return None
+    v = registers[full[0]]
+    if re.fullmatch(r"r\d+[dwb]", r):
+        mask, shift = _WIDTH[r[-1]]
+    elif len(r) == 3 and r[0] == "e":
+        mask, shift = 0xFFFFFFFF, 0
+    elif r.endswith("h") and len(r) == 2:
+        mask, shift = 0xFF, 8
+    elif r.endswith("l") and len(r) == 2:
+        mask, shift = 0xFF, 0
+    elif len(r) == 2:
+        mask, shift = 0xFFFF, 0
+    else:
+        mask, shift = (1 << 64) - 1, 0
+    return (v >> shift) & mask
+
+
+def main_register(pre: PreAnalysis, target: str | None) -> tuple[str, int] | None:
+    """`Sonuç:` satırının kıyaslanacağı (ad, değer). target None (soruda register yok) -> eskisi gibi EAX/RAX: asm
+    sorularının çoğu "sonuç ne?" der ve dönüş register'ını kasteder. AMBIGUOUS -> None (kıyas yok)."""
+    if target == AMBIGUOUS:
+        return None
+    reg = target or ("eax" if "eax" in pre.registers else "rax")
+    v = register_value(pre.registers, reg)
+    return (reg, v) if v is not None else None
+
+
+def conflicts(answer: str, pre: PreAnalysis, target: str | None = None) -> list[tuple[str, int, int]]:
+    """Cevapta bir register için söylenen SON değer emülatörden farklıysa (reg, söylenen, gerçek).
+    target: sorunun sorduğu register (`asked_register`); `Sonuç:` satırı onun değeri sayılır."""
     out = []
+    main = main_register(pre, target)
+    main_fam = _family(main[0]) if main else (None if target == AMBIGUOUS else _family(target or "eax"))
     answer = CHAIN.sub(r"\g<res>", answer)  # "0x7FFFFF56 + 0x9C1 = 0x80000917" -> "0x80000917": zincirin sonucu
     for reg, true_val in pre.registers.items():
         names = REG_ALIASES.get(reg, [reg])
@@ -289,16 +364,14 @@ def conflicts(answer: str, pre: PreAnalysis) -> list[tuple[str, int, int]]:
         pat = re.compile(rf"(?<!,)(?<!,\s)\b(?:{'|'.join(names)})\b{REG_GAP}{VALUE}"
                          r"(?!\s*`?\s*(?:[-+^*|&]|<<|>>|xor\b|and\b|or\b)\s*`?\s*(?:0x|\d))", re.I)
         said = [v for m in pat.finditer(answer) if (v := parse_value(m.group(1))) is not None]
-        if reg in ("eax", "rax") and (FINAL.search(answer) or FINAL_LINE_ANY.search(answer)):
-            continue  # ana register için açık "Sonuç/Final" satırı esas (açıklamadaki ara değerler değil)
+        if _family(reg) == main_fam and (FINAL.search(answer) or FINAL_LINE_ANY.search(answer)):
+            continue  # sorulan register için açık "Sonuç/Final" satırı esas (açıklamadaki ara değerler değil)
         if said and said[-1] != true_val:
             out.append((reg, said[-1], true_val))
-    # "Sonuç/Result: 0x..." gibi register adı geçmeyen son cevap satırı (genelde EAX/RAX sorulur)
+    # "Sonuç/Result: 0x..." gibi register adı geçmeyen son cevap satırı: sorulan register'ın değeri
     fv = final_value(answer)
-    main_reg = "eax" if "eax" in pre.registers else "rax"
-    main = pre.registers.get(main_reg)
-    if fv is not None and main is not None and fv != main:
-        out.append((main_reg, fv, main))
+    if fv is not None and main is not None and fv != main[1]:
+        out.append((main[0], fv, main[1]))
     return out
 
 

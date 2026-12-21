@@ -16,12 +16,12 @@ Var olanlar:
     düşürme, kapsam başına üst sınır.
   - Unut, oturum dosyalarını ve KV snapshot'larını da siler (core/session.py).
 
-  - Yuzuru hakkında (2026-12-06, `starfruit mem import`): [core] -> scope=about, iki modda her soruda; [recall] ->
+  - Yuzuru hakkında (2026-12-06, `mirai mem import`): [core] -> scope=about, iki modda her soruda; [recall] ->
     general, FTS ile; [sensitive: kelimeler] -> sensitive, sadece companion'da ve sadece Yuzuru'nun mesajı o
     kelimelerden birini içerirse (`recall_sensitive`). Hepsi kaynak `import:<dosya>` taşır.
   - Kimlik belleği (scope=self, L3; 2026-12-06): karakterin zamanla oluşan kendi tercihleri ("moth'ları sevdiğime
     karar verdim"). Olay belleğinden ayrı: FTS getirmesine girmez, companion'da her soruda hepsi (en fazla SELF_MAX)
-    verilir ki tutarlı kalsın. Her kayıt nedenini taşır; Yuzuru `starfruit mem list --scope self` ile okur, `forget`
+    verilir ki tutarlı kalsın. Her kayıt nedenini taşır; Yuzuru `mirai mem list --scope self` ile okur, `forget`
     ile siler. Kimlik kayması takibinin (eval/drift.py) "neden değişti" kaynağı bu kayıtlar.
 
 Yok (nihai hâlde): çelişki işaretleme ("tercih değişti"), L4 yazımı, embedding'ler.
@@ -252,13 +252,15 @@ class Memory:
         kontrolünde: her kaydın `(konu: a, b)` kelimeleri, SORUNUN kendisinde (bellek anahtar kelimeleri değil)
         kelime başından geçmeli ("alerjilerim" -> "alerji"). FTS benzerliği kullanılmaz: sıradan bir kelime
         ("bugün") hassas bir kaydı çekmesin."""
-        q = question.replace("İ", "i").replace("I", "ı").lower()
+        qs = _folds(question)
         out = []
         now = datetime.now().isoformat(timespec="seconds")
         for e in self.list(scope="sensitive", limit=500, alive_at=now):
-            kws = [k.replace("İ", "i").lower() for k in self.sensitive_topics(e) if len(k) >= 3]
-            # Kelime BAŞINDAN eşleşir ("alerji" -> "alerjilerim" tutar; "aşk" -> "başka" tutmaz).
-            if any(re.search(rf"(?<!\w){re.escape(k)}", q) for k in kws):
+            topics = [k for k in self.sensitive_topics(e) if len(k) >= 3]
+            # Kelime BAŞINDAN eşleşir ("alerji" -> "alerjilerim" tutar; "aşk" -> "başka" tutmaz). Soru ve konu kelimesi
+            # AYNI kuralla küçültülür (Türkçe ya da İngilizce I/i): önceden soru Türkçe (I -> ı), kelime İngilizce
+            # (I -> i) küçültülüyordu; "IBS" yazınca "IBS" konulu kayıt gelmiyordu (2026-12-07).
+            if any(re.search(rf"(?<!\w){re.escape(kf)}", qf) for k in topics for kf, qf in zip(_folds(k), qs)):
                 out.append(e)
         # Önce Yuzuru'nun kendi yazdığı kalıcı notlar (L3), sonra en yeni konuşma kayıtları: biriken ham kayıtlar asıl
         # notu SENSITIVE_MAX sınırının dışına itmesin.
@@ -455,6 +457,13 @@ def _split_sources(source: str | None) -> list[str]:
 
 def _join_sources(sources) -> str:
     return " ".join(dict.fromkeys(s for src in sources for s in _split_sources(src)))
+
+
+def _folds(text: str) -> tuple[str, str]:
+    """Küçük harfe iki çevirme: Türkçe (I -> ı, İ -> i) ve İngilizce (I -> i). Python'un lower()'ı İ'yi "i̇" (iki
+    karakter) yapar, o yüzden önce elle çevrilir."""
+    t = text.replace("İ", "i")
+    return t.replace("I", "ı").lower(), t.lower()
 
 
 # Türkçe ekler: "alerjilerim" sorusu "alerji" notunu bulmalı. FTS5 unicode61 kök bulmaz; kaba ama deterministik

@@ -25,7 +25,7 @@ This is not an app. There is no GUI or TUI, and there doesn't need to be. It is 
 ```mermaid
 flowchart TD
   U[me: CLI, clipboard shortcut] --> H[harness]
-  H <--> M[local model\nllama.cpp]
+  H <--> M[local model\nStrata]
   H --> P[packs\nRE today; others later]
   P --> T[tools in a sandbox\nemulators, decompilers, compiler]
   P --> R[local references\nIntel SDM, Windows headers, ATT&CK]
@@ -98,7 +98,7 @@ Home "Jarvis" projects tend to fall into the same traps. Each design choice here
 - full review of code, notes and docs; fixes: published defaults vs. machine-local feature switches (`config/features.local.toml`), redirects could reach addresses from the sample, data could imitate the harness's own tags (`</untrusted>`, `<harness_check>`), checks from an earlier question leaking into a later one in long chats, RE-specific prompts moved out of the core into the pack
 - seccomp filter for the sandbox
 - hard evaluation set and an OpenCode runner (same model, same questions, same grader)
-- command renamed to `starfruit`, with full `--help`
+- CLI command is `mirai`, with full `--help`
 
 ### To-do
 
@@ -204,13 +204,13 @@ Questions I hope it helps answer along the way (side goals, not promises; it won
 
 *Rough notes, not a polished installer. Linux only.*
 
-Needs: Python 3.12 + [uv](https://docs.astral.sh/uv/), [bubblewrap](https://github.com/containers/bubblewrap), systemd (user session), gcc, a [llama.cpp](https://github.com/ggml-org/llama.cpp) build with support for your model, and a GGUF model. Optional: Ghidra (`/opt/ghidra`), radare2, a local [SearXNG](https://github.com/searxng/searxng) for web search.
+Needs: Python 3.12 + [uv](https://docs.astral.sh/uv/), [bubblewrap](https://github.com/containers/bubblewrap), systemd (user session), gcc, an inference engine (Strata by default; a [llama.cpp](https://github.com/ggml-org/llama.cpp) build is the fallback), and a GGUF model. Optional: Ghidra (`/opt/ghidra`), radare2, a local [SearXNG](https://github.com/searxng/searxng) for web search.
 
 ```sh
 uv sync                                          # harness + sandbox libraries into .venv
 .venv/bin/python -I -m asistan.packs.re.refpack build   # local references, see below
-tools/serve.sh                                   # llama-server; model and placement via LLM_* variables
-.venv/bin/starfruit ask "what does this do?" < snippet.asm
+tools/serve.sh                                   # Strata; 128K profile (tools/serve-llama.sh is the fallback)
+.venv/bin/mirai ask "what does this do?" < snippet.asm
 .venv/bin/python -I -m pytest -q tests           # no model needed (needs bubblewrap and the refpack)
 ```
 
@@ -218,7 +218,7 @@ The reference pack is built from sources you download yourself into `$STARFRUIT_
 
 The persona lives in `config/persona.md`, which is not tracked; copy `config/persona.example.md` to start one.
 
-Everything in `config/features.toml` is off by default. To turn something on for one machine, put the override in `config/features.local.toml` (not tracked), e.g. `[t2]` and `enabled = true` under it; `starfruit features` shows the result.
+Everything in `config/features.toml` is off by default. To turn something on for one machine, put the override in `config/features.local.toml` (not tracked), e.g. `[t2]` and `enabled = true` under it; `mirai features` shows the result.
 
 Paths default to `/data/llm/...` and can be changed with environment variables: `STARFRUIT_STATE`, `STARFRUIT_REFPACK`, `STARFRUIT_RUNS`, `STARFRUIT_PY_HOME`, `STARFRUIT_SEARX`, `STARFRUIT_WINE_DIR`, `LLM_URL`, `LLM_MODEL`, `LLM_CTX`. Without the reference pack the RE pack still runs, but nothing can be looked up.
 

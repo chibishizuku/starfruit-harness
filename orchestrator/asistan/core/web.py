@@ -27,7 +27,7 @@ from .framing import attr, defuse
 from .. import envvars
 
 SEARX = envvars.get("SEARX", "").rstrip("/")
-UA = "Mozilla/5.0 (X11; Linux x86_64) starfruit-fetch"
+UA = "Mozilla/5.0 (X11; Linux x86_64) mirai-fetch"
 MAX_BYTES = 3_000_000
 MAX_TEXT = 12_000
 

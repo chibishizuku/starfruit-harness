@@ -1,10 +1,10 @@
-"""Süren konuşma (`starfruit chat`) ve KV snapshot (notlar: Stateful kararı; varsayılan KAPALI: features.toml [kv_snapshot]).
+"""Süren konuşma (`mirai chat`) ve KV snapshot (notlar: Stateful kararı; varsayılan KAPALI: features.toml [kv_snapshot]).
 
 Oturum metni her zaman kaydedilir (state/sessions/<id>.json): devam etmek için tek gereken bu. KV snapshot sadece
 HIZ içindir (notlar: "stateful = cache yönetimi, süreklilik bellekten gelir"): uzun geçmişi devamında yeniden
 işlememek. Kurallar (notlar: edge case'ler):
   - snapshot modele bağlı: sunucudaki model (yol + boyut) değiştiyse atılır, oturum metinden yeniden kurulur
-  - `starfruit mem forget` bütün snapshot'ları ve oturum dosyalarını siler (unutulan bilgi KV'den geri gelmesin)
+  - `mirai mem forget` bütün snapshot'ları ve oturum dosyalarını siler (unutulan bilgi KV'den geri gelmesin)
   - bozuk / eksik snapshot: atılır, metinden devam (işler tekrar çalıştırılabilir)
 Sunucu tek slot (-np 1): slot 0. Dosyalar llama-server'ın --slot-save-path'inde (state/slots).
 """
@@ -116,10 +116,26 @@ def drop_snapshot(sid: str) -> None:
     (slots_dir() / f"{_safe(sid)}.bin").unlink(missing_ok=True)
 
 
-def forget_all() -> int:
-    """Unut komutu: bütün KV snapshot'ları ve oturum dosyaları. Kalıcı olan bellek ve trajectory'ler (orada silinir)."""
+def forget_all(http=None) -> int:
+    """Unut komutu: bütün KV snapshot'ları ve oturum dosyaları. Kalıcı olan bellek ve trajectory'ler (orada silinir).
+    Ayrıca (2026-12-07): sunucunun canlı slot'u boşaltılır ve bir işaret dosyası yazılır. O an açık olan bir
+    `mirai chat` ya da `mirai web` süreci unutulan bilgiyi hâlâ bellekteki mesajlarda tutuyordu ve bir sonraki
+    kayıtta diske geri yazıyordu; bu süreçler işareti görünce oturumlarını atar (`forget_epoch`)."""
     n = 0
     for p in [*sessions_dir().glob("*.json"), *(slots_dir().glob("*.bin") if slots_dir().exists() else [])]:
         p.unlink(missing_ok=True)
         n += 1
+    mark = memory.STATE / "forget-epoch"
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(datetime.now().isoformat())
+    try:  # sunucu kapalıysa sorun değil: slot zaten yok
+        (http or httpx.Client()).post(f"{SERVER}/slots/0?action=erase", timeout=5)
+    except Exception:
+        pass
     return n
+
+
+def forget_epoch() -> str:
+    """Son `mem forget` zamanı ('' = hiç). Süren oturumlar başta okur, her turda karşılaştırır."""
+    p = memory.STATE / "forget-epoch"
+    return p.read_text().strip() if p.exists() else ""

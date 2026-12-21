@@ -124,7 +124,7 @@ def gate(name: str, *, restart=restart_server, score=gate_score) -> dict:
     trap yükselirse tek sayı bunu gizler."""
     m = meta(name)
     if not m.get("gguf"):
-        return {"ok": False, "error": "önce GGUF'a çevir (starfruit learn convert AD)"}
+        return {"ok": False, "error": "önce GGUF'a çevir (mirai learn convert AD)"}
     previous = active()
     restart(None)
     base = score(f"gate-{name}-base")

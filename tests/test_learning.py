@@ -145,7 +145,7 @@ def test_training_data_has_no_persona_or_personal_blocks(st, monkeypatch, tmp_pa
     from asistan import config
     from asistan.learning import data
     feats(monkeypatch, location="rented", allow_personal_data=True)
-    monkeypatch.setattr(config, "PERSONA", "## Who\nYou are Mira, a secret persona text.")
+    monkeypatch.setattr(config, "PERSONA", "## Who\nYou are Mirai, a secret persona text.")
     system = (config.PERSONA + "\n\n<about_user note=\"x\">\n- Adı Yuzuru, gizli bilgi\n</about_user>\n\n"
               "<self note=\"y\">\n- moth seviyorum\n</self>\n\nYou are in lock-in (focused work) mode.")
     (data.state() / "star").mkdir(parents=True, exist_ok=True)

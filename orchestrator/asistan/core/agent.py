@@ -21,7 +21,7 @@ from datetime import datetime
 import httpx
 
 from .. import config
-from .llm import LLM, Reply
+from .llm import ContextBudgetError, LLM, Reply
 from .memory import Memory
 from . import sandbox
 from .pack import Pack, load as load_pack
@@ -61,6 +61,11 @@ TR_HINT = re.compile(r"[çğıöşüÇĞİÖŞÜ]|(?i:\b(?:ne|bu|mı|mi|mu|nedir
 
 
 JA_CHARS = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
+
+# A conservative estimate for one image when the server has not measured the prompt yet. Qwen4's
+# vision encoder uses at most ~1024 tokens per image by default; the measured usage replaces this
+# after the first reply.
+IMAGE_TOKEN_ESTIMATE = 1024
 
 
 def question_language(q: str) -> str:
@@ -159,7 +164,23 @@ class Agent:
     def _sampling(self, think: bool) -> config.Sampling:
         return self.mode.think if think else self.mode.no_think
 
+    def _check_budget(self) -> None:
+        """Fail with a clear message before sending a request that cannot fit.
+
+        The model server silently has a fixed LLM_CTX; the harness and the server must agree. This
+        guard is the last line of defence: `_compress` runs before `_step` and aims at 60% of the
+        context, so the normal path never reaches it. The reserve for the answer is the server's
+        job (llama.cpp truncates max_tokens; Strata's fit_max_tokens shortens it), so only a prompt
+        that is already larger than the context is refused here.
+        """
+        estimate = self._estimate_tokens()
+        if estimate > config.CTX_TOKENS:
+            raise ContextBudgetError(
+                f"context bütçesi aşıldı: ~{estimate} token > {config.CTX_TOKENS} (LLM_CTX). "
+                f"Girdiyi küçültün, yeni oturum açın ya da sunucuyu daha büyük LLM_CTX ile başlatın.")
+
     def _step(self) -> Reply:
+        self._check_budget()
         s = self._sampling(self.think)
         specs = [t.spec for t in self.tools.values()]
         if self.think:
@@ -172,6 +193,7 @@ class Agent:
     def _fallback_chat(self, turn: Turn, instruction: str) -> str:
         """Araçsız son cevap isteği. Sunucu 500 dönerse (model araçsız modda da bozuk araç çağrısı yazdı:
         Qwen şablonunun parser'ı çıktıyı yine ayrıştırıyor) boş döner, istisna yukarı kaçmaz."""
+        self._check_budget()
         s = self._sampling(False)
         try:
             rep = self.llm.chat(self.messages + [{"role": "user", "content": instruction}], tools=None, think=False,
@@ -212,13 +234,54 @@ class Agent:
     KEEP_RECENT = 6          # son N mesaj hiç kısaltılmaz (son adımlar)
     COMPRESS_AT = 0.6        # tahmini prompt context'in bu oranını geçince (cevap + düşünme payı kalsın)
 
+    @staticmethod
+    def _token_view(messages: list[dict]) -> tuple[list[dict], int]:
+        """Messages with image payloads replaced by a tiny marker, plus the number of images.
+
+        Base64 image data is not tokens in the way its JSON length suggests; counting it as ~3
+        characters per token would make a single screenshot trigger compaction immediately. The
+        server's measured usage is still used after the first request (see `_record_usage`).
+        """
+        view: list[dict] = []
+        images = 0
+        for m in messages:
+            c = m.get("content")
+            if isinstance(c, list):
+                parts = []
+                for b in c:
+                    if isinstance(b, dict) and b.get("type") == "image_url":
+                        images += 1
+                        parts.append({"type": "text", "text": "[image]"})
+                    else:
+                        parts.append(b)
+                m = {**m, "content": parts}
+            view.append(m)
+        return view, images
+
     def _estimate_tokens(self) -> int:
         """Sunucunun son cevapta ÖLÇTÜĞÜ token sayısı + ondan sonra eklenenlerin kaba tahmini (OpenCode'daki
         measured/estimated ayrımı). Ölçüm yoksa (sahte LLM, sıkıştırmadan sonra) hepsi kaba tahmin."""
         if self._measured and self._measured[0] <= len(self.messages):
             n, tokens = self._measured
-            return tokens + len(json.dumps(self.messages[n:], ensure_ascii=False)) // 3
-        return len(json.dumps(self.messages, ensure_ascii=False)) // 3  # kaba ve temkinli (kod, TR, hex)
+            view, images = self._token_view(self.messages[n:])
+            return tokens + len(json.dumps(view, ensure_ascii=False)) // 3 + images * IMAGE_TOKEN_ESTIMATE
+        view, images = self._token_view(self.messages)
+        return len(json.dumps(view, ensure_ascii=False)) // 3 + images * IMAGE_TOKEN_ESTIMATE  # kaba ve temkinli
+
+    @staticmethod
+    def _plain_content(message: dict) -> str:
+        """Text of a message for summaries/logs; images become a short marker, never base64."""
+        c = message.get("content")
+        if not isinstance(c, list):
+            return c or ""
+        out = []
+        for b in c:
+            if isinstance(b, dict):
+                if b.get("type") == "text":
+                    out.append(str(b.get("text") or ""))
+                elif b.get("type") == "image_url":
+                    out.append("[image]")
+        return "\n".join(out)
 
     def _record_usage(self, rep: Reply) -> None:
         """Assistant mesajı eklendikten hemen sonra: o ana kadarki mesajların gerçek token sayısı. Düşünme token'ları
@@ -335,7 +398,7 @@ Write the summary only; do not continue the task and do not call tools."""
         goal = next((m["content"] for m in history if m["role"] == "user"), "")
         lines = []
         for m in history:
-            body = (m.get("content") or "")[:4000]
+            body = self._plain_content(m)[:4000]
             if m.get("tool_calls"):
                 body += " [tool calls: " + ", ".join(
                     f"{c['function']['name']}({c['function'].get('arguments', '')[:300]})" for c in m["tool_calls"]) + "]"
@@ -446,7 +509,10 @@ Write the summary only; do not continue the task and do not call tools."""
         return content
 
     def ask(self, question: str, paste: str | None = None, files: dict[str, bytes] | None = None,
-            on_event=None) -> Turn:
+            on_event=None, images: list[str] | None = None) -> Turn:
+        """`images`: data: URLs (image/png, image/jpeg, ...). Only the current turn carries the payload;
+        after the answer is produced, payloads are replaced by a short marker so session and trajectory
+        files do not store screenshots. Text-only callers are unchanged."""
         if paste:
             self.last_paste = paste
         ctx = ToolContext(files=files or {}, helpers=self.helpers, paste=self.last_paste)
@@ -465,7 +531,11 @@ Write the summary only; do not continue the task and do not call tools."""
                     self.sensitive_topics += [t for t in Memory.sensitive_topics(e) if t not in self.sensitive_topics]
                 block = "\n\n".join(b for b in (Memory.block(sens) if sens else "", block) if b)
         self.last_user_message = self.build_user_message(question, paste, ctx, block)
-        self.messages.append({"role": "user", "content": self.last_user_message})
+        content: str | list[dict] = self.last_user_message
+        if images:
+            content = [{"type": "text", "text": self.last_user_message},
+                       *({"type": "image_url", "image_url": {"url": url}} for url in images)]
+        self.messages.append({"role": "user", "content": content})
         turn.answer = self._loop(turn, ctx, on_event, self.max_steps)
         # Sert kural kodda: paketlerin deterministik kontrolleri, sırayla, güncel cevap üzerinde.
         for p in self.packs:
@@ -498,7 +568,19 @@ Write the summary only; do not continue the task and do not call tools."""
         turn.tool_log = ctx.log
         turn.sensitive_topics = list(self.sensitive_topics)
         turn.seconds = time.time() - t0
+        self._strip_images()
         return turn
+
+    def _strip_images(self) -> None:
+        """Do not persist base64 screenshots in trajectories/sessions. The image was used for this
+        turn's answer; the transcript keeps only a marker."""
+        for m in self.messages:
+            c = m.get("content")
+            if not isinstance(c, list):
+                continue
+            n = sum(1 for b in c if isinstance(b, dict) and b.get("type") == "image_url")
+            marker = f"\n[image attached in this turn ({n}); payload not stored]" if n else ""
+            m["content"] = self._plain_content(m) + marker
 
     def verify(self, answer: str, files: dict[str, bytes]) -> list[tuple[Pack, list]]:
         """Mod doğrulama istiyorsa her paketin iddia doğrulayıcısı. [(paket, iddialar)]"""

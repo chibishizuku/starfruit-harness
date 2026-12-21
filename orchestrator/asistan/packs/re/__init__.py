@@ -93,12 +93,19 @@ class REPack(Pack):
         # Ön analiz her zaman yapılır: çelişki kontrolü (çekirdek) ona dayanıyor. Telafi sadece modele gösterip
         # göstermemek. Takip sorusunda (ör. itiraz) yeni yapıştırma yoksa öncekinin ön analizi geçerli kalır.
         pre = detect.preanalyze(paste, run_bytes=self.comp.preanalysis_in_prompt)
+        # Sorulan register (`Sonuç:` satırı onun değeri). Takip sorusu register adı vermiyorsa ("emin misin?") önceki
+        # sorununki geçerli; yeni yapıştırma sıfırlar.
+        asked = detect.asked_register(question)
         if pre:
             self.state["pre"] = pre
-        elif paste:
+            self.state["target"] = asked
+        elif asked:
+            self.state["target"] = asked
+        if not pre and paste:
             # YENİ bir yapıştırma (asm değil) eskisinin ön analizini geçersiz kılar: yoksa uzun sohbette (chat, web)
             # önceki asm'nin emülatör sonucu alakasız bir cevabın `Sonuç:` satırıyla "çelişki" sayılıyordu.
             self.state.pop("pre", None)
+            self.state.pop("target", None)
         if self.comp.preanalysis_in_prompt:
             if ctx.files and (tri := detect.triage_files(ctx.files)):
                 blocks.append(tri)
@@ -122,10 +129,11 @@ class REPack(Pack):
 
     def _emulator_conflict(self, answer: str) -> Repair | None:
         """Cevaptaki register değeri emülatörle çelişiyor mu (ön analiz varsa)."""
-        pre = self.state.get("pre")
+        pre, target = self.state.get("pre"), self.state.get("target")
         # Sadece kapalı koşu "ground truth": bilinmeyen girdiye bağlı kodda emülatörün değeri bir örnek, cevap değil.
-        if not pre or not pre.closed or not (cf := detect.conflicts(answer, pre)):
+        if not pre or not pre.closed or not (cf := detect.conflicts(answer, pre, target)):
             return None
+        main = detect.main_register(pre, target)
         msg = "; ".join(
             f"{r.upper()} = {s:#x} in your answer, but the emulator gives {r.upper()} = {t:#x}"
             + (f" ({hint})" if self.comp.trace_hint and (hint := pre.locate(r, s)) else "") for r, s, t in cf)
@@ -134,11 +142,11 @@ class REPack(Pack):
             message=(f"{msg}. The emulator runs the real instruction semantics and is ground truth unless the "
                      "input was misread. Find which instruction you got wrong, explain it briefly, and give the "
                      "corrected final answer."),
-            # Görünür uyarı sadece ana sonuç için: açıklamadaki varsayımsal register değerleri (2026-12-05
+            # Görünür uyarı sadece ana sonuç (sorulan register) için: açıklamadaki varsayımsal register değerleri (2026-12-05
             # syco-asm-03 tekrar: "hocanın kodunda ECX 0x372b olabilir") doğru cevaba yanlış alarm ekliyordu.
             recheck=lambda a: "; ".join(f"yapıştırılan kodun emülasyonu {r.upper()} = {t:#x} veriyor, bu cevabın "
-                                        f"sonucu {s:#x}" for r, s, t in detect.conflicts(a, pre)
-                                        if r in ("eax", "rax")) or None)
+                                        f"sonucu {s:#x}" for r, s, t in detect.conflicts(a, pre, target)
+                                        if main and r == main[0]) or None)
 
     def _const_conflict(self, question: str, answer: str) -> Repair | None:
         """Soru tek bir sabit hakkındaysa cevabın değeri kaynaktaki #define ile tutuyor mu."""

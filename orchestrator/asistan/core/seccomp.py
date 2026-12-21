@@ -101,7 +101,7 @@ def bpf_file() -> Path | None:
         if clone3 >= 0:
             lib.seccomp_rule_add_array(ctx, _errno(errno.ENOSYS), clone3, 0, None)
         d = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
-        out = d / f"starfruit-seccomp-{os.getpid()}.bpf"
+        out = d / f"mirai-seccomp-{os.getpid()}.bpf"
         fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
             if lib.seccomp_export_bpf(ctx, fd) != 0:

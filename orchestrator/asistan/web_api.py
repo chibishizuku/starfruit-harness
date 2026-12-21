@@ -1,6 +1,6 @@
 """Uzaktan arayüz (notlar: "Uzaktan web: WireGuard"). Varsayılan KAPALI: features.toml [web_api].
 
-  starfruit web          -> http://<host>:<port>/  (sayfa)  ve  POST /api/ask  (JSON, Bearer token)
+  mirai web          -> http://<host>:<port>/  (sayfa)  ve  POST /api/ask  (JSON, Bearer token)
 
 Güvenlik:
   - Varsayılan 127.0.0.1. Uzaktan erişim için host = WireGuard arayüzünün IP'si; şifreleme WireGuard'da (TLS yok).
@@ -55,6 +55,8 @@ class App:
         self.agent_factory = agent_factory or self._default_agent
         self.memory = memory.Memory() if use_memory else None
         self.token = token()
+        from .core import session
+        self.epoch = session.forget_epoch()
 
     def _default_agent(self, mode: str):
         from .core.agent import Agent
@@ -67,6 +69,12 @@ class App:
             return {"error": "soru boş"}
         sid = body.get("session")
         with self.lock:
+            from .core import session
+            if (ep := session.forget_epoch()) != self.epoch:
+                # `mem forget` çalıştı: açık oturumların mesajlarında (ve system prompt'taki bloklarda) unutulan bilgi
+                # olabilir. Hepsi atılır; istemci yeni oturumla devam eder.
+                self.sessions.clear()
+                self.epoch = ep
             agent = self.sessions.get(sid) if sid else None
             if agent is None:
                 sid = f"web-{datetime.now():%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:4]}"
@@ -76,7 +84,7 @@ class App:
             turn = agent.ask(question, paste=body.get("paste") or None)
             from .core import session
             session.save(sid, agent)
-            # CLI ile aynı kayıt: `starfruit fb ID` web cevaplarına da işler, bellek kökeni (unut) trajectory'ye ulaşır.
+            # CLI ile aynı kayıt: `mirai fb ID` web cevaplarına da işler, bellek kökeni (unut) trajectory'ye ulaşır.
             from .cli import save_trajectory
             tid = save_trajectory(agent, turn, question, session=sid)
             if self.memory is not None:

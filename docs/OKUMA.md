@@ -30,7 +30,7 @@ eval/  ── ölçüm      tests/  ── modelsiz testler
 config.py, config/*.toml ── modlar, prompt'lar, telafiler, anahtarlar
 ```
 
-## Bir sorunun yolu (`starfruit ask` → cevap)
+## Bir sorunun yolu (`mirai ask` → cevap)
 
 1. `cli.py` `cmd_ask`: argümanlar, stdin/clipboard yapıştırması, `Agent` kurulur, bellek verilir.
 2. `core/agent.py` `Agent.__init__`: mod (`config.MODES`), paketler (`core/pack.py load`), araç listesi, system

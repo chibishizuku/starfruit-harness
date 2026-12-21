@@ -1,5 +1,8 @@
 # Mimari (PoC, Nyx)
 
+> **Tarihsel (2026-12-06):** Bu belge llama.cpp / Qwen3.5-9B dönemine aittir. Güncel kurulum:
+> [MIMARI-2026-12-21.md](MIMARI-2026-12-21.md) — komut `mirai`, ana motor Strata, 128K context.
+
 Notlardaki genel mimarinin şu an çalışan dilimi. Kararlar: `KARARLAR.md`. Notlar: `~/Downloads/llm-notlar-v2.md`.
 
 ## Büyük resim: çekirdek + paketler

@@ -1,6 +1,10 @@
 # Devir
 
-> **Güncel (2026-12-06):** model Qwen4-35B-A3B, profil `qwen4` (varsayılan), 9B silindi. Sunucu: `tools/serve.sh`.
+> **Güncel (2026-12-21):** komut `mirai`; ana motor **Strata** (128K, `tools/serve.sh`);
+> llama.cpp fallback `tools/serve-llama.sh`. Persona adı **Mirai**. Güncel mimari:
+> [MIMARI-2026-12-21.md](MIMARI-2026-12-21.md). Aşağısı tarihsel.
+>
+> Eski not (2026-12-06): model Qwen4-35B-A3B, profil `qwen4` (varsayılan), 9B silindi. Sunucu: `tools/serve.sh`.
 > Yayın için README.md / README.tr.md; açık kaynak karşılaştırması `docs/ACIK-KAYNAK.md`. Son karar özeti:
 > KARARLAR.md sonu. Aşağısı tarihsel.
 
