@@ -57,9 +57,9 @@ The full diagram, the state tree and the file map are in
   engineering is the first pack; a new domain should be a new pack, not a new branch in the core.
 - **Memory.** Work mode keeps a one-line concept note, not sample code or indicators. Relaxed
   conversations fade into day summaries. “Forget” also removes what was derived from it.
-- **Inference is replaceable.** The main engine is Strata (128K server context; companion
-  uses 96K, vision on CPU); `tools/serve-llama.sh` is the fallback. The harness only speaks
-  an OpenAI-compatible HTTP API.
+- **Inference is replaceable.** The main engine is Strata (96K default server; 128K profile
+  for lock-in/RE, vision on CPU); `tools/serve-llama.sh` is the fallback. The harness only
+  speaks an OpenAI-compatible HTTP API.
 - **Autonomy is bounded.** Wake-up, quiet hours, rate limits and “wait while I'm busy” live in
   code and are off by default.
 
@@ -86,6 +86,10 @@ Context profiles change the working window and RAM/swap pressure, not the model'
 - [x] pre/post tool hooks (DSH-inspired seams in `core/tools.py`)
 - [ ] next harness improvement: model-visible request log and/or step-boundary retry
 - [ ] richer `mirai chat`: `/image`, `/clip`, `/status` and the `✦` prompt are in; Ctrl+V image interception and custom readline bindings remain
+- [ ] optional OCR second opinion (Tesseract/PaddleOCR) when available
+- [ ] deterministic pixel checks for color/layout questions
+- [ ] second vision model for non-sensitive screenshots
+- [ ] image eval set with reference transcriptions
 - [ ] self-modification proposals: source stays read-only (`/opt/mirai`); model works on a copy and produces a diff for human review
 - [ ] companion citation checker: open the cited page and verify the claim
 - [ ] a second pack to prove packs are independent
@@ -119,7 +123,7 @@ and a GGUF model. Optional: Ghidra (`/opt/ghidra`), radare2, a local
 uv sync
 # or, without uv: pip install -r requirements.txt
 .venv/bin/python -I -m mirai.packs.re.refpack build   # local references
-mirai llm-server start                                # Strata, 128K (or --context 96k for companion)
+mirai llm-server start                                # Strata, 96K default (--context 128k for RE)
 .venv/bin/mirai ask "what does this do?" < snippet.asm
 .venv/bin/python -I -m pytest -q tests                # no model needed
 ```

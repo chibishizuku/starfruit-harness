@@ -735,10 +735,10 @@ def main() -> None:
     cmd("features", "anahtarlı özelliklerin durumu (config/features.toml + features.local.toml)",
         cmd_features)
     cmd("web", "uzaktan arayüz: sayfa + token'lı API (anahtarlı; uzaktan sadece WireGuard üzerinden)", cmd_web)
-    s = cmd("llm-server", "Strata sunucusu: start / stop / status (context 64k|96k|128k)", cmd_llm_server)
+    s = cmd("llm-server", "Strata sunucusu: start / stop / status (varsayılan 96k; RE için 128k)", cmd_llm_server)
     s.add_argument("action", choices=["start", "stop", "status"])
-    s.add_argument("--context", choices=["64k", "96k", "128k"], default="128k",
-                   help="start için Strata context'i (varsayılan 128k)")
+    s.add_argument("--context", choices=["64k", "96k", "128k"], default="96k",
+                   help="start için Strata context'i (varsayılan 96k; RE için 128k)")
     a = p.parse_args()
     sys.exit(a.fn(a))
 

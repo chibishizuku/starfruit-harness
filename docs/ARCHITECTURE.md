@@ -105,10 +105,10 @@ flowchart TD
 | Command | `~/.zshrc` → `mirai()` | Loads `env.sh`, runs `.venv/bin/mirai`; context is chosen per mode |
 | Command | [pyproject.toml](/data/llm/repo/pyproject.toml) | `mirai = mirai.cli:main` |
 | CLI | [orchestrator/mirai/cli.py](/data/llm/repo/orchestrator/mirai/cli.py) | `mirai ask/chat/mem/fb/scan/...`; `--image`, `--screenshot` |
-| Main engine | [tools/serve.sh](/data/llm/repo/tools/serve.sh) | `strata serve --profile $STRATA_PROFILE` (default 128K); vision on |
+| Main engine | [tools/serve.sh](/data/llm/repo/tools/serve.sh) | `strata serve --profile $STRATA_PROFILE` (default 96K); vision on |
 | Fallback engine | [tools/serve-llama.sh](/data/llm/repo/tools/serve-llama.sh) | Old llama.cpp server; run with matching `LLM_CTX` |
 | Strata environment | `/data/llm/strata/env.sh` | Strata binary, data dir, port; profile controls context |
-| Strata profile | `/data/llm/strata/state/strata/launch/ud-q4_k_xl-128k.json` | Model paths, `--max-context 131072`, vision, port |
+| Strata profiles | `/data/llm/strata/state/strata/launch/ud-q4_k_xl-{64k,96k,128k}.json` | Model paths, `--max-context`, vision, port |
 | Model | `/data/llm/models/qwen4-35b-a3b/UD-Q4_K_XL/` | Two Unsloth GGUF shards + `mmproj-BF16.gguf` symlink |
 | Model | `/data/llm/models/qwen4-35b-a3b/engram/` | Q8_0 n-gram table for the llama.cpp fallback |
 | Model | `/data/llm/models/qwen4-35b-a3b/prepared/` | Strata's `trunk40.gguf` + expert profile (rebuildable, ~23 GB) |
@@ -135,7 +135,7 @@ flowchart TD
 
 ## Notes
 
-- **Main engine is Strata at 128K by default.** The llama.cpp code is kept as
+- **Main engine is Strata at 96K by default; 128K for lock-in/RE.** The llama.cpp code is kept as
   `tools/serve-llama.sh`. The active Strata profile sets the server ceiling; `Agent` caps its
   working context to that ceiling.
 - **Per-mode working context:** lock-in uses 128K; companion uses 96K (override with

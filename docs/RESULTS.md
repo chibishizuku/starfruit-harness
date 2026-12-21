@@ -47,7 +47,7 @@ The detailed eval rules and sets are in [../eval/README.md](/data/llm/repo/eval/
 | storage | NVMe SSD (the n-gram table is read on demand) |
 | OS | Arch Linux |
 | model | Qwen4-35B-A3B (MoE, 3B active), Unsloth UD-Q4_K_XL |
-| main engine | Strata 0.2.36 / `strata-q4-lite` 0.1.84, 128K context, vision on CPU |
+| main engine | Strata 0.2.36 / `strata-q4-lite` 0.1.84, 96K default / 128K RE profiles, vision on CPU |
 
 ### Context profile memory (2026-12-21, one loaded instance)
 
@@ -67,7 +67,7 @@ What changes with better hardware:
 | | now (laptop, 8 GB VRAM) | later (server / Mac Studio) |
 |---|---|---|
 | LoRA training | data collected; 35B does not fit for training | train locally; dev-set gate and rollback |
-| model | Qwen4-35B-A3B, experts in RAM, 128K context | larger model, chosen by the same sets |
+| model | Qwen4-35B-A3B, experts in RAM, 96K/128K profiles | larger model, chosen by the same sets |
 | Windows headers | mingw-w64 rewrite | real Windows SDK headers |
 | "tested on real Windows" tier | none | Windows VM with snapshots |
 | the model's own machine | sandboxed home on the same laptop | microVM or separate PC on its own VLAN |

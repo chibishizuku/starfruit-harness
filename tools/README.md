@@ -11,7 +11,7 @@
 
 `mirai llm-server start|stop|status [--context 64k|96k|128k]` wraps the systemd user unit
 around `serve.sh`. The old `on|off` spelling and the shell function were retired. The default
-starts the 128K profile; use `--context 96k` (or 64k) for a lighter companion session.
+starts the 96K profile; use `--context 128k` for RE or `--context 64k` for the lightest load.
 
 The Strata install lives outside the repo at `/data/llm/strata`; its profile is
 `/data/llm/strata/state/strata/launch/ud-q4_k_xl-128k.json`. The model files are under

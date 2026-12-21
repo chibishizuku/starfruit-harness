@@ -13,6 +13,7 @@ Environment lives in [../env.sh](/data/llm/repo/env.sh) and, locally, `env.local
 `MIRAI_*` variables are primary; `STARFRUIT_*` and `ASISTAN_*` are read as fallbacks so old
 machine setup keeps working.
 
-The main inference settings are `LLM_URL`, `LLM_CTX` (131072 for the current Strata profile),
-`MIRAI_COMPANION_CTX` (98304 by default) and optional `LLM_API_KEY`. `mirai llm-server start`
-starts `tools/serve.sh`; no instance is started by the harness itself.
+The main inference settings are `LLM_URL`, `LLM_CTX` (engine ceiling, 131072),
+`MIRAI_COMPANION_CTX` (98304 by default) and optional `LLM_API_KEY`. The active server profile
+(96K default) is the real ceiling; `Agent` caps to it. `mirai llm-server start` starts
+`tools/serve.sh`; no instance is started by the harness itself.
