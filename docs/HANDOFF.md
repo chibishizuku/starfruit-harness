@@ -5,9 +5,10 @@
 
 > **Güncel (2026-12-21):** komut `mirai`; ana motor **Strata** (varsayılan 96K, RE için
 > `--context 128k`, `tools/serve.sh`); llama.cpp fallback `tools/serve-llama.sh`. Persona adı
-> **Mirai**; çekirdek domain-neutral, RE ilk pack. Bellek çalışma scope'u `lockin` (eski `re`
-> alias), pack guard'ı `Pack.memory_guard`. `mirai chat` inline prompt_toolkit (Ctrl+V görsel,
-> history, completion, status bar; full-screen/browser UI yok). Güncel mimari:
+> **Mirai v1.0.0**; çekirdek domain-neutral, RE ilk pack. Bellek çalışma scope'u `lockin` (eski
+> `re` alias), pack guard'ı `Pack.memory_guard`. `mirai chat` inline prompt_toolkit (Ctrl+V görsel,
+> history, completion, status bar; full-screen/browser UI yok) ve açılışta mascot + kaynak
+> başlığı (`core/banner.py`, `mascot.svg`). Güncel mimari:
 > [ARCHITECTURE.md](ARCHITECTURE.md); araştırma/atıf: [PRIOR-ART.md](PRIOR-ART.md) ve
 > [REFERENCES.md](REFERENCES.md). Şu an 1-2 haftalık **kullanım dönemi**: hata düzeltme ve eval
 > kaydı öncelikli; roadmap kalemleri çoğunlukla askıda. Aşağısı tarihsel.

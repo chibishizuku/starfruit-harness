@@ -376,3 +376,6 @@ Kod, notlar (v2) ve dokümanlar baştan okundu. Bulunanlar ve yapılanlar:
   rename now.
 - **Use period:** for 1-2 weeks, use Mirai on real work; bug fixes and failure collection come
   first. The roadmap/TODO is a holding list, not an immediate feature commitment.
+- **Version 1.0.0:** README status is v1. `mirai chat` has a mascot/resource header (version,
+  model, path, RAM/CPU/GPU/VRAM); `mascot.svg` is the project mascot. Gemini Carbon is a
+  review-only contributor so far; bugs/contact go through GitHub Issues, with no telemetry.

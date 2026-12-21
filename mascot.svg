@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="240" height="192"
+     viewBox="0 0 20 16"
+     shape-rendering="crispEdges">
+
+  <!-- Solungaçlar / Antenler (yukarı taşınmış, canlı pembe-magenta) -->
+  <!-- Sol -->
+  <rect x="4" y="6" width="1" height="1" fill="#FF66B2"/>
+  <rect x="3" y="5" width="1" height="1" fill="#E0247A"/>
+  <rect x="2" y="4" width="1" height="1" fill="#FF85C0"/>
+
+  <rect x="4" y="7" width="1" height="1" fill="#FF66B2"/>
+  <rect x="3" y="7" width="1" height="1" fill="#E0247A"/>
+
+  <rect x="4" y="9" width="1" height="1" fill="#FF66B2"/>
+  <rect x="3" y="9" width="1" height="1" fill="#E0247A"/>
+
+  <!-- Sağ -->
+  <rect x="15" y="6" width="1" height="1" fill="#FF66B2"/>
+  <rect x="16" y="5" width="1" height="1" fill="#E0247A"/>
+  <rect x="17" y="4" width="1" height="1" fill="#FF85C0"/>
+
+  <rect x="15" y="7" width="1" height="1" fill="#FF66B2"/>
+  <rect x="16" y="7" width="1" height="1" fill="#E0247A"/>
+
+  <rect x="15" y="9" width="1" height="1" fill="#FF66B2"/>
+  <rect x="16" y="9" width="1" height="1" fill="#E0247A"/>
+
+  <!-- Gövde (basık, 10x6) -->
+  <!-- Üst highlight -->
+  <rect x="6" y="5" width="8" height="1" fill="#E6EEFF"/>
+  <rect x="6" y="6" width="3" height="1" fill="#E6EEFF"/>
+
+  <!-- Ana lila-mavi gövde -->
+  <rect x="5" y="6" width="9" height="1" fill="#C2D4FF"/>
+  <rect x="5" y="7" width="10" height="1" fill="#C2D4FF"/>
+  <rect x="5" y="8" width="8" height="1" fill="#C2D4FF"/>
+  <rect x="5" y="9" width="6" height="1" fill="#C2D4FF"/>
+
+  <!-- Orta gölge -->
+  <rect x="14" y="7" width="1" height="1" fill="#9BB8FF"/>
+  <rect x="13" y="8" width="2" height="1" fill="#9BB8FF"/>
+  <rect x="11" y="9" width="2" height="1" fill="#9BB8FF"/>
+  <rect x="6" y="10" width="5" height="1" fill="#9BB8FF"/>
+
+  <!-- Koyu gölge -->
+  <rect x="13" y="9" width="2" height="1" fill="#7E9DF2"/>
+  <rect x="11" y="10" width="3" height="1" fill="#7E9DF2"/>
+
+  <!-- Gözler (koyu mor) -->
+  <rect x="6" y="7" width="1" height="2" fill="#2D144D"/>
+  <rect x="13" y="7" width="1" height="2" fill="#2D144D"/>
+
+  <!-- Ağız -->
+  <rect x="9" y="9" width="2" height="1" fill="#FF5CA8"/>
+
+  <!-- Ayaklar (yana açılan, uçları 1px pembe) -->
+  <!-- Sol dış -->
+  <rect x="6" y="11" width="1" height="1" fill="#8CA8F5"/>
+  <rect x="5" y="12" width="1" height="1" fill="#7391E6"/>
+  <rect x="4" y="13" width="1" height="1" fill="#FF5CA8"/>
+
+  <!-- Sol iç -->
+  <rect x="8" y="11" width="1" height="1" fill="#8CA8F5"/>
+  <rect x="7" y="12" width="1" height="1" fill="#7391E6"/>
+  <rect x="7" y="13" width="1" height="1" fill="#FF5CA8"/>
+
+  <!-- Sağ iç -->
+  <rect x="11" y="11" width="1" height="1" fill="#8CA8F5"/>
+  <rect x="12" y="12" width="1" height="1" fill="#7391E6"/>
+  <rect x="12" y="13" width="1" height="1" fill="#FF5CA8"/>
+
+  <!-- Sağ dış -->
+  <rect x="13" y="11" width="1" height="1" fill="#8CA8F5"/>
+  <rect x="14" y="12" width="1" height="1" fill="#7391E6"/>
+  <rect x="15" y="13" width="1" height="1" fill="#FF5CA8"/>
+
+</svg>

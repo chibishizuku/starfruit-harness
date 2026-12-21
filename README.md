@@ -3,26 +3,20 @@
 **A personal, local-first LLM harness for correctness-critical work — reverse engineering is its first
 domain pack — and a companion built on the same rules.**
 
-Mirai sits between me and a local model. In the reverse-engineering pack I paste assembly,
-decompiler output or a binary; it answers. Anything the CPU can compute is computed, anything a
-local reference can settle is looked up, and whatever is left is labelled as a guess. The core
-does not know what a PE file is: tools, checks, prompts and evals belong to domain packs.
-
-It is not an app: no GUI, no TUI, no framework. It is an experiment kept small enough that all
-of it can be read, and a place to test a simple claim: a harness that makes answers harder to
-get wrong also makes a better companion.
+It is an experiment kept small enough that all of it can be read, and a place to test a simple
+claim: a harness that makes answers harder to get wrong also makes a better companion.
 
 ## Why
 
-- **Learning reverse engineering is risky when the teacher is confidently wrong.** A model that
-  miscomputes `cwde` or invents a Windows constant is worse than no model. The answer should be
-  checked against something outside the model whenever possible.
-- **Architecture before features.** Many assistant and companion projects stack behaviour on a
-  prompt and a model: nothing enforced in code, nothing measured, everything tied to one model.
-  I wanted to see whether the opposite makes a companion that can be trusted when something
-  serious comes up.
-- **To understand the system.** Building the harness myself, instead of using a framework, is
-  part of the goal.
+- **A wrong answer is expensive.** Reverse engineering is a bad place for a confident guess. A
+  model that is confidently wrong is worse than no model, so answers get checked against
+  something outside the model.
+- **Long conversations drift.** Models forget, hallucinate and repeat themselves. The harness
+  keeps the thread and checks the claims.
+- **Architecture before features.** Many assistant projects are a prompt around a model: nothing
+  enforced, nothing measured. I wanted the opposite.
+- **To understand the system.** Building the harness myself instead of using a framework is part
+  of the goal.
 
 ## Principles
 
@@ -72,17 +66,18 @@ arXiv/public-repo scan against Mirai.
 
 ## Status
 
-**v0 — a proof of concept running on one laptop.**
+**v1 — a proof of concept running on one laptop.**
 
 | | |
 |---|---|
 | works | lock-in / companion, RE pack (emulation, PE/.NET triage, capa, FLOSS, Ghidra, radare2, local references), claim labels, web search, memory, skills, context compaction, image and screenshot input |
 | built, off by default | autonomy loop, feedback/STaR/LoRA learning pipeline, KV snapshots (llama.cpp only; off with Strata), T2/T3 shell tiers, remote API |
-| private | persona ([config/persona.md](/data/llm/repo/config/persona.md)); the template is public |
+| template | [config/persona.example.md](/data/llm/repo/config/persona.example.md) is public |
 | not yet | voice, a second pack, training on the target hardware |
 
 Results, hardware and known limits: [docs/RESULTS.md](/data/llm/repo/docs/RESULTS.md).
 Context profiles change the working window and RAM/swap pressure, not the model's ~7.3 GB VRAM.
+The mascot in `mirai chat` is [mascot.svg](/data/llm/repo/mascot.svg).
 
 ### To-do
 
@@ -162,9 +157,10 @@ and `ASISTAN_*` are still read as old-name fallbacks.
 
 Mirai was built with AI assistance. Claude wrote most of the code, tests and documentation
 under my direction. DeepSeek (through DeepSeek Harness) helped with architecture review,
-debugging, documentation and the Strata migration. The goals, architecture, decisions and final
-review are mine. Changes were checked with the test suite and, where they affect model answers,
-with the evaluation sets.
+debugging, documentation and the Strata migration. Gemini Carbon also reviews the architecture,
+code and documentation; it has not written project code so far. The goals, architecture,
+decisions and final review are mine. Changes were checked with the test suite and, where they
+affect model answers, with the evaluation sets.
 
 The long-form development log and most code comments are still in Turkish. English entry points
 are this README, [docs/ARCHITECTURE.md](/data/llm/repo/docs/ARCHITECTURE.md),
@@ -174,6 +170,11 @@ are this README, [docs/ARCHITECTURE.md](/data/llm/repo/docs/ARCHITECTURE.md),
 ## License
 
 [AGPL-3.0](/data/llm/repo/LICENSE).
+
+## Reporting bugs
+
+Open a [GitHub issue](https://github.com/chibishizuku/starfruit-harness/issues). GitHub Issues is
+the only contact; there is no email, Discord, telemetry or data collection.
 
 ## References
 

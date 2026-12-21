@@ -11,7 +11,7 @@ the CLI name and the context size have changed since.
 flowchart TD
   subgraph IF["Interfaces"]
     ZSH["~/.zshrc · mirai()"]
-    CLI["mirai CLI<br/>ask / chat / llm-server<br/>✦ prompt · /image · /clip · /status"]
+    CLI["mirai CLI<br/>ask / chat / llm-server<br/>✦ prompt · /image · /clip · /status<br/>chat banner: v1 + resources + mascot"]
     CLIP["tools/ask-clip.sh"]
     WEB["web_api.py<br/>minimal token API<br/>127.0.0.1:8765"]
     AUTO["autonomy.py<br/>mirai life tick / journal"]
@@ -114,6 +114,7 @@ Rendered: [architecture.png](/data/llm/repo/docs/architecture.png) ·
 | Command | `~/.zshrc` → `mirai()` | Loads `env.sh`, runs `.venv/bin/mirai`; context is chosen per mode |
 | Command | [pyproject.toml](/data/llm/repo/pyproject.toml) | `mirai = mirai.cli:main` |
 | CLI | [orchestrator/mirai/cli.py](/data/llm/repo/orchestrator/mirai/cli.py) | `mirai ask/chat/mem/fb/scan/...`; `--image`, `--screenshot` |
+| UI | [banner.py](/data/llm/repo/orchestrator/mirai/banner.py) | `mirai chat` opening header: version, model/path, RAM/CPU/GPU/VRAM and `mascot.svg` |
 | Main engine | [tools/serve.sh](/data/llm/repo/tools/serve.sh) | `strata serve --profile $STRATA_PROFILE` (default 96K); vision on |
 | Fallback engine | [tools/serve-llama.sh](/data/llm/repo/tools/serve-llama.sh) | Old llama.cpp server; run with matching `LLM_CTX` |
 | Strata environment | `/data/llm/strata/env.sh` | Strata binary, data dir, port; profile controls context |

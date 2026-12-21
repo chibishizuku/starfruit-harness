@@ -30,7 +30,7 @@ CURRENT_SECTIONS = [
 
 CURRENT_NODES = [
     # interfaces
-    ("cli", "if", OK, "**`mirai` CLI**\n`ask` / `chat`\n`llm-server start/stop/status`\n✦ prompt · `/image` · `/clip` · `/status`"),
+    ("cli", "if", OK, "**`mirai` CLI**\n`ask` / `chat`\n`llm-server start/stop/status`\n✦ prompt · `/image` · `/clip` · `/status`\nchat banner · mascot"),
     ("web", "if", PARTIAL, "**Web API** `mirai web`\nminimal token API; 127.0.0.1:8765\nbrowser UI dropped"),
     ("clip", "if", OK, "**`tools/ask-clip.sh`**\nWayland clipboard -> ask"),
     ("auto", "if", PARTIAL, "**`autonomy.py`**\n`mirai life tick` / journal\noff by default"),

@@ -86,7 +86,7 @@
    "type": "group",
    "label": "Inference and context",
    "x": 0,
-   "y": 812,
+   "y": 836,
    "width": 400,
    "height": 872
   },
@@ -97,23 +97,23 @@
    "x": 0,
    "y": 120,
    "width": 400,
-   "height": 608
+   "height": 632
   },
   {
    "id": "now-cli",
    "type": "text",
-   "text": "**`mirai` CLI**\n`ask` / `chat`\n`llm-server start/stop/status`\n✦ prompt · `/image` · `/clip` · `/status`",
+   "text": "**`mirai` CLI**\n`ask` / `chat`\n`llm-server start/stop/status`\n✦ prompt · `/image` · `/clip` · `/status`\nchat banner · mascot",
    "x": 30,
    "y": 170,
    "width": 340,
-   "height": 156
+   "height": 180
   },
   {
    "id": "now-web",
    "type": "text",
    "text": "**Web API** `mirai web`\nminimal token API; 127.0.0.1:8765\nbrowser UI dropped",
    "x": 30,
-   "y": 350,
+   "y": 374,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -123,7 +123,7 @@
    "type": "text",
    "text": "**`tools/ask-clip.sh`**\nWayland clipboard -> ask",
    "x": 30,
-   "y": 482,
+   "y": 506,
    "width": 340,
    "height": 84
   },
@@ -132,7 +132,7 @@
    "type": "text",
    "text": "**`autonomy.py`**\n`mirai life tick` / journal\noff by default",
    "x": 30,
-   "y": 590,
+   "y": 614,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -142,7 +142,7 @@
    "type": "text",
    "text": "**`mirai llm-server`**\nstart / stop / status\n`--context` 64k / 96k / 128k\n**default 96k**",
    "x": 30,
-   "y": 862,
+   "y": 886,
    "width": 340,
    "height": 132
   },
@@ -151,7 +151,7 @@
    "type": "text",
    "text": "**`tools/serve.sh`**\n`strata serve --profile`\nvision on CPU",
    "x": 30,
-   "y": 1018,
+   "y": 1042,
    "width": 340,
    "height": 108
   },
@@ -160,7 +160,7 @@
    "type": "text",
    "text": "**Strata profiles**\n`ud-q4_k_xl-{64k,96k,128k}.json`\nAgent caps to server context",
    "x": 30,
-   "y": 1150,
+   "y": 1174,
    "width": 340,
    "height": 108
   },
@@ -169,7 +169,7 @@
    "type": "text",
    "text": "**Strata · Qwen4-35B-A3B**\n96K default · 128K RE\n~7.27 GB VRAM loaded",
    "x": 30,
-   "y": 1282,
+   "y": 1306,
    "width": 340,
    "height": 108
   },
@@ -178,7 +178,7 @@
    "type": "text",
    "text": "**llama.cpp fallback**\n`tools/serve-llama.sh`\nnot the default engine",
    "x": 30,
-   "y": 1414,
+   "y": 1438,
    "width": 340,
    "height": 108,
    "color": "2"
@@ -188,7 +188,7 @@
    "type": "text",
    "text": "**KV snapshot**\nllama.cpp `/slots` only\noff with Strata; text resume works",
    "x": 30,
-   "y": 1546,
+   "y": 1570,
    "width": 340,
    "height": 108,
    "color": "2"

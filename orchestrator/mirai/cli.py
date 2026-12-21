@@ -46,6 +46,7 @@ from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
 
 from . import config
+from .banner import print_chat_header
 from .core.agent import Agent
 from .core.llm import ContextBudgetError
 from .core import memory as _memory
@@ -277,6 +278,7 @@ def cmd_chat(a) -> int:
         return Agent(mode=mode, packs=a.pack, comp=comp, memory=memory, interactive=True, approve=_approve_tty)
 
     agent = new_agent()
+    print_chat_header(agent)
     epoch = session.forget_epoch()
     sid = session.new_id()
     if a.resume:
