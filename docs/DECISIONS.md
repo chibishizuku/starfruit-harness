@@ -347,3 +347,32 @@ Kod, notlar (v2) ve dokümanlar baştan okundu. Bulunanlar ve yapılanlar:
   denince model İngilizce cevabı harfi harfine tekrarlıyordu (enjeksiyonla 2/2), ve bu sessizce geçiyordu. Şimdi bağlamsız
   ayrı bir çeviri isteği (`Agent._rewrite_japanese`), enjeksiyonla 3/3; başarısızsa not düşülür. Test: 161.
 - İkisi birlikte lang ×3: 12/12. Japonca yeniden yazma 4 kez devreye girdi, 4'ü de Japonca döndü (eskiden 0).
+
+## 2026-12-21: domain-neutral harness, references, and the use period
+
+- **RE is the first pack, not the core.** Mirai is a local, verification-first agent harness for
+  correctness-critical work. `packs/re/` owns RE tools, checks, verifier and eval; a future domain
+  adds a pack, not a branch in `core/`.
+- **Memory scope is `lockin`** (legacy `re` rows are migrated; `re`/`work`/`lock-in` are read
+  aliases). Domain-specific note filtering moved to `Pack.memory_guard`; the RE pack rejects
+  IOC/code. The core no longer knows what an IOC is.
+- **Context:** default server is 96K; RE uses `mirai llm-server start --context 128k`; companion
+  works at 96K. `Agent` caps to the server's declared context. Measured VRAM is ~7.27 GB for
+  64K/96K/128K (the model itself); context profiles mainly change RAM/swap.
+- **Verification:** deterministic checks stay primary. The claim verifier is still the same model
+  for check code/judgement and keeps `?` labels. We will measure verifier false accept/reject and
+  add evidence IDs / independent review only if the eval supports it; a second same-model pass is
+  not assumed independent.
+- **Research:** arXiv/public prior art scan is [PRIOR-ART.md](PRIOR-ART.md). Ideas are credited;
+  no code is copied. REA is a possible tool source (TODO). BUSTA/small-model training is deferred.
+  VIGIL's autonomous self-modification is not adopted; source remains read-only and proposals are
+  human-reviewed.
+- **Memory systems:** SQLite + FTS5 + provenance/forget remains. Keep raw episodes and stronger
+  evidence links; MemWeaver/MemMachine graph ideas are delayed until a measured need.
+- **UI:** `mirai chat` uses an inline `prompt_toolkit` input with history, slash completion,
+  Ctrl+V clipboard image, `/image` `/clip` `/status` and a bottom status bar. No full-screen UI,
+  no browser UI.
+- **Name:** the character is Mirai; the harness may be renamed Starfruit Harness later. No code
+  rename now.
+- **Use period:** for 1-2 weeks, use Mirai on real work; bug fixes and failure collection come
+  first. The roadmap/TODO is a holding list, not an immediate feature commitment.

@@ -40,6 +40,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import httpx
+from prompt_toolkit import PromptSession
+from prompt_toolkit.completion import WordCompleter
+from prompt_toolkit.history import FileHistory
+from prompt_toolkit.key_binding import KeyBindings
 
 from . import config
 from .core.agent import Agent
@@ -253,7 +257,8 @@ def cmd_ask(a) -> int:
             print(f"  · bellekten getirildi: {turn.recalled}", file=sys.stderr)
         print("  · " + memory.record_turn(agent.llm, mode, question, turn.answer, used_web, tid,
                                           keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
-                                          sensitive_topics=turn.sensitive_topics), file=sys.stderr)
+                                          sensitive_topics=turn.sensitive_topics,
+                                          guard=agent.memory_guard), file=sys.stderr)
     tps = [t.get("predicted_per_second") for t in turn.timings if t.get("predicted_per_second")]
     print(f"\n[id {tid} · {turn.steps} adım · {time.time() - t0:.0f}s"
           + (f" · ~{sum(tps)/len(tps):.0f} tok/s" if tps else "") + "]", file=sys.stderr)
@@ -281,11 +286,35 @@ def cmd_chat(a) -> int:
         print(f"oturum {sid} devam ediyor ({len(saved['messages'])} mesaj); {session.restore(sid)}", file=sys.stderr)
     print(f"[{mode} · oturum {sid} · /exit ile çık]", file=sys.stderr)
     pending_images: list[str] = []
+    commands = WordCompleter(["/exit", "/notes", "/paste", "/image", "/clip", "/status"], ignore_case=True)
+    if sys.stdin.isatty():
+        kb = KeyBindings()
+
+        @kb.add("c-v")
+        def _paste_image(event):
+            img = _clipboard_image_data_url()
+            if img:
+                pending_images.append(img)
+                event.app.current_buffer.insert_text("[image]")
+
+        def toolbar():
+            return (f" {mode} · {sid} · ~{agent._estimate_tokens()}/{agent.ctx_tokens} token"
+                    f" · img {len(pending_images)} ")
+
+        prompt_session = PromptSession(history=FileHistory(str(_state() / "chat-history")),
+                                       completer=commands, complete_while_typing=True,
+                                       key_bindings=kb, bottom_toolbar=toolbar)
+        prompt = lambda: prompt_session.prompt("✦ > ")
+    else:
+        prompt = lambda: input("✦ > ")
+
     while True:
         try:
-            line = input("✦ > ").strip()
+            line = prompt().strip()
         except (EOFError, KeyboardInterrupt):
             line = "/exit"
+        if pending_images:
+            line = line.replace("[image]", "").strip()
         if not line:
             continue
         if line == "/exit":
@@ -338,7 +367,8 @@ def cmd_chat(a) -> int:
             used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
             print("  · " + memory.record_turn(agent.llm, mode, line, turn.answer, used_web, tid,
                                               keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
-                                              sensitive_topics=turn.sensitive_topics), file=sys.stderr)
+                                              sensitive_topics=turn.sensitive_topics,
+                                              guard=agent.memory_guard), file=sys.stderr)
     if session.forget_epoch() != epoch:
         print("unut komutu bu konuşma sürerken çalıştı: oturum kaydedilmedi", file=sys.stderr)
         return 0

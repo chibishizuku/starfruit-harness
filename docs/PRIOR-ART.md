@@ -38,6 +38,49 @@ This page updates it for the current Mirai state and the latest arXiv/harness re
 | [MemMachine (2026)](https://arxiv.org/abs/2604.04853) | Ground-truth-preserving memory that stores episodes and uses adaptive retrieval; reports strong LoCoMo/LongMemEval trade-offs with fewer input tokens. | The right direction if Mirai's memory grows beyond a personal assistant. Current Mirai is cheaper/smaller and keeps a single-user scope design. |
 | [MIRA / MIRA-Harness (2026)](https://arxiv.org/abs/2610.25926) | Multimodal illustrated deep-research agent and harness; Qwen3.6-35B-A3B; contracts, evidence collection, revision, reports. | Not an RE system, but another name collision: **MIRA-Harness**. |
 
+## Critical and negative results
+
+Not every plausible result survived scrutiny in this scan:
+
+- **Huang et al. (2024)** already showed that LLMs cannot reliably self-correct reasoning without an
+  external signal. Mirai's deterministic checks are stronger than a same-model critique.
+- **Vestrum's own negative result:** late auditors that re-examined every finished answer broke more
+  correct answers than they fixed in its development data. Do not add a second review pass blindly.
+- **[A Second Model Is Not a Second Opinion](https://zenodo.org/records/23022346)** (Zenodo preprint,
+  2026; not peer-reviewed): a second model is not necessarily an independent signal. Common-mode and
+  correlated errors remain; independence is a variable that must be measured. Different model family,
+  different evidence channel, non-neural verifier and **blind commit-reveal** can help, but are not
+  guaranteed. This is a synthesis, not a new benchmark.
+- **[Who Verifies the Verifiers?](https://arxiv.org/abs/2610.33587)** (arXiv 2026): assessors from the
+  same model family can fail together, and majority voting over outputs is not sound. Astral pins
+  assessors to one evidence snapshot and requires a 2f+1 quorum with challenges; its cost is coverage.
+  This argues for **pinned evidence + abstention**, not for adding more voters.
+- **Rethinking Verification** is a large study, but 2026 work; completion gates are costly and
+  independent review's benefit depends on the critic and context. **VeriHarness** uses frontier-scale
+  budgets (26k rollouts, ~$100k) that a laptop harness cannot copy directly.
+- **BUSTA** and **From Binary to Source Code** evaluate different models and benchmarks; their
+  numbers are not Mirai's numbers. **MemWeaver/MemMachine** evaluate conversational memory, not
+  single-user RE notes.
+
+No independent replication of these 2026 results was found in this scan. Treat them as strong
+directions and design evidence, not as proven universal laws.
+
+## What Mirai adopts now, later, or not
+
+| Source idea | Decision in Mirai |
+|---|---|
+| Vestrum: failure classes, per-component fixes | Use as the model for human-reviewed self-modification; do not automate harness rewrites yet. |
+| Rethinking Verification: independent review / completion gate | Plan an independent reviewer and measure cost/benefit; do not label a second same-model pass "independent" without a verifier eval. |
+| VeriHarness: evidence-backed verification, disagreement checks | Add evidence IDs / pinned evidence later; start with the claim verifier eval. |
+| VIGIL: self-healing, self-rewriting runtime | **Not adopted** as autonomous self-edit. Source stays read-only; model proposes a copy/diff; human applies. |
+| BUSTA: small-model binary-execution training | Deferred; current model is 35B, small-model training is a later branch. |
+| From Binary to Source Code: obfuscated-binary benchmark | Add a local benign benchmark adapter; compare raw model vs harness; do not claim replication. |
+| QRS readability metrics | Add a separate readability layer after correctness; TODO. |
+| Attacking RE agents: prompt injection through strings | Add adversarial eval; existing untrusted framing/T0–T3 are not enough without a test. |
+| OpenJarvis: spec search | Keep manual compensation profiles + ablation for now; borrow the measure-every-change discipline. |
+| MemWeaver/MemMachine: graph/evidence memory | Keep SQLite+FTS5 + provenance/forget; preserve raw episodes and evidence links; graph memory later if measured need. |
+| REA: MCP reverse-engineering tool source | Add TODO for a possible MCP bridge; not a core dependency. |
+
 ## What is still distinctive
 
 The space is crowded for **generic agent harnesses**, **local-first personal AI** and **RE tool
@@ -48,7 +91,7 @@ that is not covered by one system is:
 2. **domain-specific deterministic checks** (emulator output, exact decompile, `#define`,
    missing symbol, pseudocode compilation) with claim labels and a repair turn;
 3. **hand-written compensation profiles** measured by ablation on dev/held-out sets;
-4. explicit **scoped memory** (`re`, `general`, `personal`, `sensitive`, `about`, `self`) with
+4. explicit **scoped memory** (`lockin`, `general`, `personal`, `sensitive`, `about`, `self`) with
    provenance, forget semantics and IOC removal;
 5. T0–T3 sandbox with local model, with no cloud requirement; and
 6. a companion mode sharing the same persona and memory.

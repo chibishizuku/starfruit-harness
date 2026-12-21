@@ -1,6 +1,7 @@
 # Mirai — architecture (2026-12-21)
 
-This is the architecture of the running installation. `ARCHITECTURE-HISTORY.md` and
+This is the architecture of the running installation. **The core is domain-neutral; reverse
+engineering is the first domain pack** (`packs/re/`). `ARCHITECTURE-HISTORY.md` and
 `HANDOFF.md` are historical Turkish notes from the llama.cpp/Qwen3.5-9B period; the engine,
 the CLI name and the context size have changed since.
 
@@ -27,7 +28,7 @@ flowchart TD
   subgraph CORE["Core harness (Python · orchestrator/mirai)"]
     AGENT["core/agent.py<br/>agent loop · modes · tools<br/>content checks · compaction"]
     LLM["core/llm.py<br/>OpenAI-compatible client<br/>/v1/models capability check"]
-    MEM["core/memory.py<br/>SQLite + FTS5<br/>about / self / sensitive / re / general"]
+    MEM["core/memory.py<br/>SQLite + FTS5<br/>about / self / sensitive / lockin / general"]
     SESSION["core/session.py<br/>chat sessions · resume<br/>KV snapshot off with Strata"]
     TOOLS["core/tools.py<br/>run_python · web · shell<br/>pre/post execute hooks"]
     SKILLS["core/skills.py<br/>skill library"]
@@ -122,7 +123,7 @@ Rendered: [architecture.png](/data/llm/repo/docs/architecture.png) ·
 | Model | `/data/llm/models/qwen4-35b-a3b/prepared/` | Strata's `trunk40.gguf` + expert profile (rebuildable, ~23 GB) |
 | Core | [core/agent.py](/data/llm/repo/orchestrator/mirai/core/agent.py) | Turn loop, tools, hard checks, compaction, image/budget guards |
 | LLM | [core/llm.py](/data/llm/repo/orchestrator/mirai/core/llm.py) | `LLM_URL`, `LLM_MODEL`, `LLM_API_KEY`; OpenAI-compatible calls |
-| Memory | [core/memory.py](/data/llm/repo/orchestrator/mirai/core/memory.py) | `state/memory.sqlite`; FTS5, scopes, `self`/`about`/`sensitive` |
+| Memory | [core/memory.py](/data/llm/repo/orchestrator/mirai/core/memory.py) | `state/memory.sqlite`; FTS5; scopes `lockin`/`general`/`personal`/`sensitive` + `about`/`self`; pack-owned note guards |
 | Sessions | [core/session.py](/data/llm/repo/orchestrator/mirai/core/session.py) | `state/sessions/`, `state/slots/` (llama.cpp only), `--resume` |
 | Pack | [packs/re/](/data/llm/repo/orchestrator/mirai/packs/re/__init__.py) | RE tools, triage, verification, refpack |
 | Sandbox | [core/sandbox.py](/data/llm/repo/orchestrator/mirai/core/sandbox.py) | bwrap + cgroup + seccomp; T0–T3 |
@@ -131,7 +132,7 @@ Rendered: [architecture.png](/data/llm/repo/docs/architecture.png) ·
 | Config | `config/persona.md`, `config/profiles.toml`, `config/features*.toml`, `config/autonomy.toml` | Character, compensation profile, switches, autonomy |
 | Service | `mirai llm-server start|stop|status [--context ...]` → systemd → `tools/serve.sh` | Main engine lifecycle |
 
-## One question, end to end
+## One question, end to end (RE pack example)
 
 1. `mirai ask "..."` → `mirai.cli:main` → `Agent`.
 2. `Agent` builds the system prompt: persona (`Mirai`) + mode + pack + skill index. The prefix is stable.
@@ -153,6 +154,9 @@ Rendered: [architecture.png](/data/llm/repo/docs/architecture.png) ·
   llama.cpp-specific (`/slots`); it is disabled for the Strata profile.
 - **Vision:** Strata runs the vision encoder on CPU (`vision.gpu: false`); llama.cpp loads `mmproj`
   automatically and can disable it with `LLM_MMPROJ=none`.
+- **Domain packs, not RE in the core:** `packs/re/` owns RE tools, hard checks and the claim
+  verifier. The memory scope is `lockin` (legacy `re` rows are migrated); each pack may provide
+  `memory_guard` (RE rejects IOC/code). A future domain adds a pack, not a branch in `core/`.
 - **Command is `mirai`.** The old `starfruit` shell function is gone; the Python package is now also
   `mirai`. `MIRAI_*` environment variables are primary; `STARFRUIT_*` and `ASISTAN_*` remain as
   read fallbacks for old machine-local scripts.

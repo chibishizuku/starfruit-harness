@@ -128,7 +128,7 @@ def test_turkish_suffix_finds_stem_note(tmp_path):
     m = Memory(tmp_path / "m.sqlite")
     i = m.add("alerji ve uyku ilişkisi hakkında konuştuk", "personal")
     assert [e.id for e in m.recall("companion", "alerjilerim")] == [i]
-    j = m.add("InterlockedCompareExchange ile CAS kalıbı", "re")
+    j = m.add("InterlockedCompareExchange ile CAS kalıbı", "lockin")
     assert m.recall("lockin", "InterlockedCompareExchange")[0].id == j  # tanımlayıcı aynen
 
 

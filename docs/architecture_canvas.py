@@ -61,11 +61,11 @@ CURRENT_NODES = [
     ("refpack", "re", PARTIAL, "**T1 refpack**\nSQLite FTS5 local references\nno real Windows SDK yet"),
     ("pseudo", "re", OK, "**Pseudocode check**\ncompile pasted code with gcc + `defs.h`"),
     # memory / eval
-    ("memory", "mem", PARTIAL, "**`core/memory.py`**\nSQLite + FTS5\nabout / self / sensitive / re / general\nprovenance + forget"),
-    ("scope", "mem", OK, "**Scopes**\nlock-in: re+general\ncompanion: general+personal\nsensitive never automatic"),
+    ("memory", "mem", PARTIAL, "**`core/memory.py`**\nSQLite + FTS5\nabout / self / sensitive / lockin / general\nprovenance + forget"),
+    ("scope", "mem", OK, "**Scopes**\nlock-in: lockin+general\ncompanion: general+personal\nsensitive never automatic"),
     ("retr", "mem", PARTIAL, "**Retrieval**\nFTS5 + recency + importance\nno embeddings yet"),
     ("eval", "mem", PARTIAL, "**`eval/`**\ndev 73 · held-out 43 · hard 14\nconceptual 10 still rough"),
-    ("tests", "mem", OK, "**`tests/`**\n200 model-free tests"),
+    ("tests", "mem", OK, "**`tests/`**\n201 model-free tests"),
     ("vision", "mem", PARTIAL, "**Image input**\n`ask --image` / `--screenshot`\nchat `/image` · `/clip`\ncapability check + unverified warning"),
     # learning / ops
     ("learning", "learn", PARTIAL, "**`learning/`**\nfeedback · STaR · DPO data\nLoRA not trained on Nyx"),
@@ -78,6 +78,7 @@ CURRENT_NODES = [
     # notes
     ("limits", "notes", OK, "**Measured limits**\n96K/128K: ~7.27 GB VRAM (8 GB card)\ncontext profile changes RAM/swap only\n32 GB RAM; swap is tight"),
     ("sources", "notes", OK, "**Sources of truth**\n`docs/ARCHITECTURE.md`\n`docs/RESULTS.md`\n`docs/PRIOR-ART.md` · `tests/`"),
+    ("packs", "notes", OK, "**Domain packs**\ncore is domain-neutral\nRE is the first pack\nnext domain = a new pack"),
 ]
 
 CURRENT_EDGES = [

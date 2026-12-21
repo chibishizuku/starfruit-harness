@@ -119,7 +119,7 @@ def test_autonomy_decision_prompt_has_no_personal_memory(tmp_path, monkeypatch):
     m = Memory()
     m.add("Soru: GIZLI_KISISEL_KONU nasıl?\nCevap: ...", "personal", "L1")
     m.add("GIZLI_IMPORT_NOTU", "general", "L3", source="import:yuzuru.md")
-    m.add("lock-free CAS kalıbı bakıldı [cmpxchg]", "re", "L2")
+    m.add("lock-free CAS kalıbı bakıldı [cmpxchg]", "lockin", "L2")
     m.add("Araştırıldı: CRC-32 bit tersleme", "general", "L2", untrusted=True, source="autonomy")
     st = autonomy.load_state()
     st["enabled"], st["consolidated"] = True, "2026-12-03"

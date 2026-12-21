@@ -100,7 +100,9 @@ platformdirs==4.14.9
 pluggy==1.7.0
     # via pytest
 prompt-toolkit==3.0.53
-    # via questionary
+    # via
+    #   mirai
+    #   questionary
 protobuf==7.36.2
     # via flare-capa
 pyasn1==0.6.5

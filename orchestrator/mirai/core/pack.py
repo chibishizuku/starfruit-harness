@@ -75,6 +75,11 @@ class Pack:
         bilinen terimleri: örneğe özgü adlar (IOC) buradan belleğe sızmamalı."""
         return []
 
+    def memory_guard(self, text: str) -> str | None:
+        """Return a short reason if this memory note must not be stored; None means allow.
+        Default: no domain filter. The RE pack rejects indicators/code; other packs can add their own."""
+        return None
+
     def note_prompt(self) -> str | None:
         """Lock-in sonrası tek satırlık bellek notunun talimatı (`{question}`, `{answer}`). None: çekirdeğin genel hâli."""
         return None

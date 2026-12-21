@@ -25,7 +25,7 @@
    "x": 1260,
    "y": 1276,
    "width": 400,
-   "height": 368
+   "height": 524
   },
   {
    "id": "now-g-ops",
@@ -342,7 +342,7 @@
   {
    "id": "now-memory",
    "type": "text",
-   "text": "**`core/memory.py`**\nSQLite + FTS5\nabout / self / sensitive / re / general\nprovenance + forget",
+   "text": "**`core/memory.py`**\nSQLite + FTS5\nabout / self / sensitive / lockin / general\nprovenance + forget",
    "x": 870,
    "y": 1102,
    "width": 340,
@@ -352,7 +352,7 @@
   {
    "id": "now-scope",
    "type": "text",
-   "text": "**Scopes**\nlock-in: re+general\ncompanion: general+personal\nsensitive never automatic",
+   "text": "**Scopes**\nlock-in: lockin+general\ncompanion: general+personal\nsensitive never automatic",
    "x": 870,
    "y": 1282,
    "width": 340,
@@ -381,7 +381,7 @@
   {
    "id": "now-tests",
    "type": "text",
-   "text": "**`tests/`**\n200 model-free tests",
+   "text": "**`tests/`**\n201 model-free tests",
    "x": 870,
    "y": 1702,
    "width": 340,
@@ -476,6 +476,15 @@
    "text": "**Sources of truth**\n`docs/ARCHITECTURE.md`\n`docs/RESULTS.md`\n`docs/PRIOR-ART.md` · `tests/`",
    "x": 1290,
    "y": 1482,
+   "width": 340,
+   "height": 132
+  },
+  {
+   "id": "now-packs",
+   "type": "text",
+   "text": "**Domain packs**\ncore is domain-neutral\nRE is the first pack\nnext domain = a new pack",
+   "x": 1290,
+   "y": 1638,
    "width": 340,
    "height": 132
   },

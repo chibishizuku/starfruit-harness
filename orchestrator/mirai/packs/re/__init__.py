@@ -20,6 +20,7 @@ from ...core.pack import Pack, Repair
 from ...core.tools import Tool, ToolContext
 from . import claims, detect
 from .box import HELPERS
+from .memory import memory_guard
 from .tools import RUN_PYTHON_DOC, TOOLS
 
 RULES = """Reverse-engineering rules:
@@ -205,6 +206,9 @@ class REPack(Pack):
                 "and what would decide them. Drop raw tool output; it can be regenerated.")
 
     # ------------------------------------------------------------ bellek ve biçim
+
+    def memory_guard(self, text: str) -> str | None:
+        return memory_guard(text)
 
     def note_prompt(self) -> str:
         return NOTE_PROMPT

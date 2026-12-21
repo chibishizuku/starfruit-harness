@@ -44,6 +44,28 @@ The side-by-side comparison is in [PRIOR-ART.md](PRIOR-ART.md). New sources chec
   [MemMachine](https://arxiv.org/abs/2604.04853), [MIRA](https://arxiv.org/abs/2610.25926).
 - Public repos: [REA](https://github.com/morluto/rea), [Mira Harness](https://github.com/MiraWorkspace/Mira-Harness).
 
+## 2026-12 ideas considered (not copied)
+
+- **Vestrum** — per-component harness improvement from failure classes; planned as the model for
+  human-reviewed self-modification proposals.
+- **Rethinking Verification in Agent Harnesses** — verification layers and independent review;
+  evaluation of a completion gate/reviewer is TODO, not an assumed win.
+- **VeriHarness** — evidence-backed verification and disagreement checks; evidence IDs/pinned
+  evidence are TODO.
+- **VIGIL** — self-healing runtime; **not adopted** as autonomous self-modification. Human review
+  of a diff is the safer policy.
+- **BUSTA** — small-model inverse basic-block tasks; deferred until a small-model branch.
+- **From Binary to Source Code** — obfuscated-binary benchmark; local benchmark adapter is TODO.
+- **LLM Agent-Assisted RE with Quantitative Readability Metrics** — readability as a separate
+  layer; TODO, after correctness.
+- **Automatically Attacking Software RE AI Agents** — adversarial prompt-injection eval; TODO.
+- **OpenJarvis** — local-first spec search and evaluation discipline; manual compensation profiles
+  remain for now.
+- **MemWeaver / MemMachine** — episode/evidence memory; preserve raw episodes/provenance now,
+  graph memory only if measured need.
+- **A Second Model Is Not a Second Opinion** and **Who Verifies the Verifiers?** — independence
+  and correlated-error warnings; the verifier must be evaluated, not assumed independent.
+
 ## Built on
 
 [llama.cpp](https://github.com/ggml-org/llama.cpp) · [Strata](https://github.com/Niko1221/Strata) ·

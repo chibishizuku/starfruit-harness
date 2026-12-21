@@ -1,7 +1,7 @@
 # Vision input and cross-checking
 
 Status: 2026-12-21. Qwen4 has a vision encoder; `mirai ask --image` and `--screenshot`
-work, and `mirai chat` can queue images with `/image PATH` or `/clip` (Wayland clipboard).
+work, and `mirai chat` can queue images with `/image PATH`, `/clip` or Ctrl+V (Wayland clipboard).
 The CLI checks `/v1/models` and refuses images when the server declares image input
 unsupported.
 

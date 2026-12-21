@@ -111,7 +111,7 @@ class Mode:
     think: Sampling             # thinking açıkken
     no_think: Sampling          # !q (thinking kapalı)
     verify: bool                # cevaptan sonra iddia doğrulayıcı (paket destekliyorsa)
-    scope: str                  # trajectory/bellek kapsam etiketi (notlar: re, personal, general, ...)
+    scope: str                  # trajectory/domain scope label (RE pack: re); memory uses its own scopes
 
 
 # Sampling modele özel; model değişince model kartından kontrol edilir. Qwen4-35B-A3B kartı (2026-12-05):

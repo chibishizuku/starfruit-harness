@@ -147,6 +147,13 @@ class Agent:
         self._raw_tool_call = re.compile(
             rf"<tool(?:_call)?>|<function=|<parameter[ =>]|^\s*\{{\s*\"name\"\s*:\s*\"(?:{tool_names})\"", re.M)
 
+    def memory_guard(self, text: str) -> str | None:
+        """Ask each loaded pack whether this memory note must be rejected."""
+        for p in self.packs:
+            if problem := p.memory_guard(text):
+                return problem
+        return None
+
     # ------------------------------------------------------------ mesaj
 
     def build_user_message(self, question: str, paste: str | None, ctx: ToolContext,

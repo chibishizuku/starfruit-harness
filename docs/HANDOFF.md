@@ -3,9 +3,14 @@
 > Development handoff; mostly written in Turkish, with a current-status note at the top. English entry points:
 > [../README.md](../README.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
-> **Güncel (2026-12-21):** komut `mirai`; ana motor **Strata** (128K, `tools/serve.sh`);
-> llama.cpp fallback `tools/serve-llama.sh`. Persona adı **Mirai**. Güncel mimari:
-> [ARCHITECTURE.md](ARCHITECTURE.md). Aşağısı tarihsel.
+> **Güncel (2026-12-21):** komut `mirai`; ana motor **Strata** (varsayılan 96K, RE için
+> `--context 128k`, `tools/serve.sh`); llama.cpp fallback `tools/serve-llama.sh`. Persona adı
+> **Mirai**; çekirdek domain-neutral, RE ilk pack. Bellek çalışma scope'u `lockin` (eski `re`
+> alias), pack guard'ı `Pack.memory_guard`. `mirai chat` inline prompt_toolkit (Ctrl+V görsel,
+> history, completion, status bar; full-screen/browser UI yok). Güncel mimari:
+> [ARCHITECTURE.md](ARCHITECTURE.md); araştırma/atıf: [PRIOR-ART.md](PRIOR-ART.md) ve
+> [REFERENCES.md](REFERENCES.md). Şu an 1-2 haftalık **kullanım dönemi**: hata düzeltme ve eval
+> kaydı öncelikli; roadmap kalemleri çoğunlukla askıda. Aşağısı tarihsel.
 >
 > Eski not (2026-12-06): model Qwen4-35B-A3B, profil `qwen4` (varsayılan), 9B silindi. Sunucu: `tools/serve.sh`.
 > Yayın için README.md / README.tr.md; açık kaynak karşılaştırması `docs/OPEN-SOURCE.md`. Son karar özeti:

@@ -91,7 +91,8 @@ class App:
                 used_web = any(t["tool"] in ("web_search", "web_fetch") for t in turn.tool_log)
                 self.memory.record_turn(agent.llm, agent.mode.name, question, turn.answer, used_web, tid,
                                         keywords=agent.last_keywords, note_prompt=agent.note_prompt(),
-                                        sensitive_topics=turn.sensitive_topics)
+                                        sensitive_topics=turn.sensitive_topics,
+                                        guard=agent.memory_guard)
         return {"answer": turn.answer, "session": sid, "id": tid, "steps": turn.steps, "notes": turn.notes}
 
 

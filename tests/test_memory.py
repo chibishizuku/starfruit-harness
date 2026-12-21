@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from mirai import config  # noqa: E402
 from mirai.core.agent import Agent  # noqa: E402
-from mirai.core.memory import IOC, Memory  # noqa: E402
+from mirai.core.memory import Memory  # noqa: E402
+from mirai.packs.re.memory import IOC  # noqa: E402
 from test_core import FakeLLM  # noqa: E402
 
 LARGE = config.load_profile("large")
@@ -23,16 +24,19 @@ def test_lockin_writes_only_a_concept_note(tmp_path):
     status = mem.record_turn(llm, "lockin", "bu lock cmpxchg ne yapıyor? mov eax, [ebp+8]", "uzun cevap ...", False, "t1")
     assert status.startswith("bellek #")
     [e] = mem.list()
-    assert e.scope == "re" and e.layer == "L2" and "mov eax" not in e.text  # ham soru girmedi
+    assert e.scope == "lockin" and e.layer == "L2" and "mov eax" not in e.text  # ham soru girmedi
 
 
 def test_lockin_note_with_ioc_is_dropped(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
+    from mirai.packs.re import REPack
+    guard = REPack(LARGE).memory_guard
     for bad in ["C2 evil-panel.xyz ile konuşuyor", "0x401000 adresindeki CAS döngüsü",
                 "d41d8cd98f00b204e9800998ecf8427e hash'li örnek", "HKLM Run anahtarına kalıcılık",
                 r"C:\Users\a\t.bin siliniyor", "192.168.1.5 adresine bağlanıyor"]:
         assert IOC.search(bad), bad
-        st = mem.record_turn(FakeLLM(json.dumps({"note": bad, "importance": 3})), "lockin", "q", "a", False, "t")
+        st = mem.record_turn(FakeLLM(json.dumps({"note": bad, "importance": 3})), "lockin", "q", "a", False, "t",
+                             guard=guard)
         assert "kaydedilmedi" in st
     assert mem.list() == []
     assert not IOC.search("CWDE ile işaret genişletme: emülatör doğruladı")
@@ -40,20 +44,20 @@ def test_lockin_note_with_ioc_is_dropped(tmp_path):
 
 def test_scopes_and_expiry(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
-    mem.add("InterlockedCompareExchange CAS kalıbı", "re")
+    mem.add("InterlockedCompareExchange CAS kalıbı", "lockin")
     mem.add("Soru: InterlockedCompareExchange nedir, gece konuştuk", "personal", "L1", ttl_days=14)
     mem.add("InterlockedCompareExchange sensitive kayıt", "sensitive")
     mem.add("InterlockedCompareExchange süresi dolmuş", "personal", "L1", ttl_days=-1)
     lock = mem.recall("lockin", "InterlockedCompareExchange ne yapar?")
     comp = mem.recall("companion", "InterlockedCompareExchange ne yapar?")
-    assert [e.scope for e in lock] == ["re"]                      # lock-in kişisel kaydı görmez
+    assert [e.scope for e in lock] == ["lockin"]                      # lock-in kişisel kaydı görmez
     assert [e.scope for e in comp] == ["personal"]                # companion re notunu görmez
     assert all("sensitive" not in e.text and "dolmuş" not in e.text for e in lock + comp)
 
 
 def test_recall_goes_into_message_and_turn(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
-    i = mem.add("InterlockedCompareExchange / lock-free CAS kalıbı bakıldı", "re", importance=4)
+    i = mem.add("InterlockedCompareExchange / lock-free CAS kalıbı bakıldı", "lockin", importance=4)
     a = Agent("lockin", comp=LARGE, llm=FakeLLM("tamam"), memory=mem)
     turn = a.ask("Geçen sefer InterlockedCompareExchange ile ilgili ne bakmıştık?")
     msg = a.last_user_message
@@ -69,7 +73,7 @@ def test_forget_removes_entry_and_trajectory(tmp_path):
     clean = tmp_path / "trajectories-clean"
     clean.mkdir()
     (clean / "2026-12.jsonl").write_text(json.dumps({"id": "gone"}) + "\n")
-    i = mem.add("CAS kalıbı", "re", source="gone")
+    i = mem.add("CAS kalıbı", "lockin", source="gone")
     out = mem.forget([i], traj_dir=traj)
     assert (clean / "2026-12.jsonl").read_text().strip() == ""  # temiz kopyadan da silindi
     assert "silindi" in out[0] and mem.list() == [] and mem.recall("lockin", "CAS kalıbı") == []
@@ -82,6 +86,14 @@ def test_keywords_make_note_findable(tmp_path):
                               "keywords": ["cmpxchg", "CAS", "spinlock"], "importance": 4}))
     mem.record_turn(llm, "lockin", "q", "a", False, "t")
     assert [e.text for e in mem.recall("lockin", "geçen sefer cmpxchg ile ilgili neye bakmıştık?")]
+
+
+def test_legacy_re_scope_and_alias(tmp_path):
+    mem = Memory(tmp_path / "m.sqlite")
+    i = mem.add("CAS kalıbı", "re")  # old name: stored as lockin
+    assert mem.list()[0].scope == "lockin"
+    assert mem.list(scope="re")[0].id == i
+    assert mem.list(scope="lockin")[0].id == i
 
 
 def test_recall_question_without_match_says_so(tmp_path):
@@ -177,16 +189,16 @@ def test_without_model_raw_waits_then_drops(tmp_path):
 
 def test_merge_decay_and_recall_tracking(tmp_path):
     mem = Memory(tmp_path / "m.sqlite")
-    old = mem.add("InterlockedCompareExchange lock-free CAS döngüsü bakıldı [cmpxchg]", "re", importance=2)
-    new = mem.add("InterlockedCompareExchange lock-free CAS döngüsü yine bakıldı [CAS]", "re", importance=4)
-    other = mem.add("TLS callback'ler entry point'ten önce çalışır", "re", importance=3)
+    old = mem.add("InterlockedCompareExchange lock-free CAS döngüsü bakıldı [cmpxchg]", "lockin", importance=2)
+    new = mem.add("InterlockedCompareExchange lock-free CAS döngüsü yine bakıldı [CAS]", "lockin", importance=4)
+    other = mem.add("TLS callback'ler entry point'ten önce çalışır", "lockin", importance=3)
     rep = mem.consolidate(None)
     ids = {e.id: e for e in mem.list()}
     assert rep["merged"] == 1 and old not in ids and ids[new].importance == 4 and other in ids
     _age(mem, other, 90)
-    assert mem.consolidate(None)["decayed"] == 1 and mem.list(scope="re")[-1].importance in (2, 4)
+    assert mem.consolidate(None)["decayed"] == 1 and mem.list(scope="lockin")[-1].importance in (2, 4)
     assert mem.consolidate(None)["decayed"] == 0  # 60 günde bir
-    recalled = mem.add("PEB BeingDebugged kontrolü", "re", importance=3)
+    recalled = mem.add("PEB BeingDebugged kontrolü", "lockin", importance=3)
     _age(mem, recalled, 90)
     mem.recall("lockin", "BeingDebugged nedir")
     assert mem.consolidate(None)["decayed"] == 0  # yakın zamanda getirildi: düşmez

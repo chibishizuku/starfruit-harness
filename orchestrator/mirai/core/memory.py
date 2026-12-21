@@ -2,10 +2,11 @@
 
 Var olanlar:
   - Katmanlar: L1 ham kayıt (süreli), L2 özet/not. (L3 kalıcı bilgi, L4 hedefler: tablo hazır, yazan yok.)
-  - Kapsam: re, general, personal, sensitive (+ untrusted işareti: web'den türeyen). Getirme önce kapsama göre
-    filtreler. sensitive hiçbir modda kendiliğinden getirilmez.
-  - lock-in (re): ham kayıt belleğe HİÇ girmez. Soru bitince tek satırlık kavramsal not kalır ("InterlockedCompare
-    Exchange / lock-free CAS kalıbı bakıldı"). Not IOC taramasından geçer; tutarsa kaydedilmez.
+  - Kapsam: lockin, general, personal, sensitive (+ untrusted işareti: web'den türeyen). Getirme önce kapsama
+    göre filtreler. sensitive hiçbir modda kendiliğinden getirilmez. Eski `re` kayıtları açılışta `lockin`e
+    taşınır; pack kendi not filtresini `Pack.memory_guard` ile koyar (RE: IOC/kod filtresi).
+  - lock-in (lockin): ham kayıt belleğe HİÇ girmez. Soru bitince tek satırlık kavramsal not kalır ("InterlockedCompare
+    Exchange / lock-free CAS kalıbı bakıldı"). Not pack'in guard'ından geçer; tutarsa kaydedilmez.
   - companion: soru + cevap L1 ham kayıt olarak `L1_DAYS` gün tutulur, scope=personal (temkinli varsayılan:
     lock-in görmez).
   - Getirme: FTS5 benzerlik + yakınlık + önem. Blok kullanıcı mesajının sonuna konur (prefix cache bozulmasın)
@@ -34,6 +35,7 @@ import os
 import re
 import sqlite3
 from dataclasses import dataclass
+from typing import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -54,24 +56,15 @@ DAY_SUMMARY_SCHEMA = {"type": "object", "properties": {
 DAY_SUMMARY_PROMPT = """Below are raw notes of the user's conversations with you on {day}. Write 1-3 short sentences that keep the MAIN IDEAS (what she asked about, what she decided or felt, what is still open), so that months later you can say "you asked about X then" without the details. Do not keep code, exact numbers or long quotes. Write it in the language she used. importance: 1 (small talk) to 5 (something she will likely come back to).
 
 {log}"""
-READ_SCOPES = {"lockin": ("re", "general"), "companion": ("general", "personal")}
+LOCKIN_SCOPE = "lockin"
+SCOPE_ALIASES = {"re": LOCKIN_SCOPE, "work": LOCKIN_SCOPE, "lock-in": LOCKIN_SCOPE}
+READ_SCOPES = {"lockin": (LOCKIN_SCOPE, "general"), "companion": ("general", "personal")}
 SELF_SCOPE = "self"   # kimlik belleği: hiçbir modun FTS getirmesine girmez, ayrı blokla verilir
 SELF_MAX = 20
 ABOUT_SCOPE = "about"  # Yuzuru hakkında temel bilgiler (içe aktarılan [core]): iki modda her soruda verilir
 ABOUT_MAX = 20
 SENSITIVE_MAX = 3      # sensitive: sadece Yuzuru'nun MESAJI kaydın konu kelimelerinden birini içerirse (companion)
-WRITE_SCOPE = {"lockin": "re", "companion": "personal"}
-
-# re notlarına giremeyecekler (notlar: "re özetleri IOC, hash, C2 ve kod içermez"). Kaba ve bilinçli olarak
-# fazla temkinli: tutarsa not hiç kaydedilmez (yanlış pozitif = bir not kaybı, yanlış negatif = sızıntı).
-IOC = re.compile(
-    r"\b[0-9a-f]{32}\b|\b[0-9a-f]{40}\b|\b[0-9a-f]{64}\b"           # md5 / sha1 / sha256
-    r"|\b\d{1,3}(?:\.\d{1,3}){3}\b"                                  # IPv4
-    r"|https?://|\b[\w-]+\.(?:com|net|org|io|ru|cn|xyz|top|info|biz|onion)\b"  # URL / domain
-    r"|\b0x[0-9a-f]{5,}\b|\b[0-9a-f]{8,}h\b"                         # adres / büyük sabit
-    r"|\b[A-Za-z]:\\|\\\\|\bHK(?:LM|CU|EY_)\w*"                      # Windows yolu / UNC / registry
-    r"|[{};]\s*$|\bmov\s+\w+,|\breturn\b.*;",                       # kod satırı
-    re.I | re.M)
+WRITE_SCOPE = {"lockin": LOCKIN_SCOPE, "companion": "personal"}
 
 NOTE_SCHEMA = {"type": "object", "properties": {
     "note": {"type": "string"},
@@ -84,8 +77,8 @@ NOTE_SCHEMA = {"type": "object", "properties": {
 RECALL_ASK = re.compile(r"geçen (?:sefer|gün|hafta)|daha önce|hatırla|hatırlıyor|sormuştum|bakmıştık|konuşmuştuk|"
                         r"last time|earlier|remember|did we|前回|この前|覚えて", re.I)
 
-# Lock-in sorusundan sonra kalan tek satırlık notun talimatı. Paket kendi alanına göre değiştirir (Pack.note_prompt;
-# RE: örnekten IOC girmesin). IOC taraması (yukarıda) her durumda uygulanır.
+# Lock-in sorusundan sonra kalan tek satırlık notun talimatı. Paket kendi alanına göre değiştirir (Pack.note_prompt);
+# pack kendi memory_guard filtresini ayrıca uygular.
 NOTE_PROMPT = """Write ONE short line (max 15 words) that will remind the user, months later, what CONCEPT this question was about.
 Rules: only the concept, technique or topic. NO values, strings, file paths, addresses or code copied from the input. Write it in the user's language.
 keywords: 3-6 searchable terms she might use later to ask about it. Same rules.
@@ -137,12 +130,15 @@ class Memory:
         for col in ("last_recalled", "decayed_at"):  # bellek v0.1 (birleştirme): eski veritabanına eklenir
             if col not in cols:
                 self.db.execute(f"ALTER TABLE entries ADD COLUMN {col} TEXT")
+        self.db.execute(
+            "UPDATE entries SET scope = ? WHERE scope IN ('re', 'work', 'lock-in')", (LOCKIN_SCOPE,))
         self.db.commit()
 
     # ------------------------------------------------------------ yazma
 
     def add(self, text: str, scope: str, layer: str = "L2", importance: int = 2, untrusted: bool = False,
             source: str = "", ttl_days: int | None = None) -> int:
+        scope = SCOPE_ALIASES.get(scope, scope)
         now = datetime.now()
         exp = (now + timedelta(days=ttl_days)).isoformat(timespec="seconds") if ttl_days else None
         cur = self.db.execute(
@@ -154,7 +150,8 @@ class Memory:
 
     def record_turn(self, llm, mode: str, question: str, answer: str, used_web: bool, source: str,
                     keywords: list[str] | None = None, note_prompt: str | None = None,
-                    sensitive_topics: list[str] | None = None) -> str:
+                    sensitive_topics: list[str] | None = None,
+                    guard: Callable[[str], str | None] | None = None) -> str:
         """Bir soru bittiğinde ne kalacağı. Kullanıcıya gösterilecek kısa bir durum metni döner.
         `keywords`: paketin deterministik anahtar terimleri (modelinkilere eklenir).
         `sensitive_topics`: bu konuşmada context'e girmiş hassas kayıtların konu kelimeleri (Turn.sensitive_topics).
@@ -181,9 +178,9 @@ class Memory:
                                                           for k in out.get("keywords", []) if str(k).strip())]))[:10]
             if kws:  # anahtar terimler aranabilir olsun diye metne girer (embedding yok, FTS var)
                 note += " [" + ", ".join(kws) + "]"
-            if (m := IOC.search(note)):  # anahtar terimler dahil
-                return f"bellek: not IOC/kod taramasına takıldı ({m.group(0)!r}), kaydedilmedi"
-            i = self.add(note, "re", "L2", int(out.get("importance", 2)), used_web, source)
+            if guard is not None and (problem := guard(note)):  # anahtar terimler dahil
+                return f"bellek: not {problem}, kaydedilmedi"
+            i = self.add(note, WRITE_SCOPE[mode], "L2", int(out.get("importance", 2)), used_web, source)
             return f"bellek #{i}: {note}"
         raw = f"Soru: {question[:1500]}\nCevap: {answer[:3000]}"
         if sensitive_topics:
@@ -400,6 +397,7 @@ class Memory:
         q = "SELECT id, created, layer, scope, text, importance, untrusted, source FROM entries WHERE 1=1"
         args: tuple = ()
         if scope:
+            scope = SCOPE_ALIASES.get(scope, scope)
             q, args = q + " AND scope = ?", (scope,)
         if alive_at:
             q, args = q + " AND (expires IS NULL OR expires > ?)", (*args, alive_at)

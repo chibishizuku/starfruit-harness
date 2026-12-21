@@ -7,7 +7,7 @@ reference pack and SQLite are real.
 .venv/bin/python -I -m pytest -q tests
 ```
 
-At the time of writing: **200 passed**. Requirements: bubblewrap, the refpack, and the sandbox
+At the time of writing: **201 passed**. Requirements: bubblewrap, the refpack, and the sandbox
 libraries from `uv sync` (`sandbox` group). No GPU or running model server is needed.
 
 Coverage includes hard checks, claim labels, memory and forget, session/KV behaviour, sandbox

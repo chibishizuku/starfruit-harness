@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import config
 from .core import memory as _memory
-from .core.memory import Memory
+from .core.memory import LOCKIN_SCOPE, Memory
 from . import envvars
 
 CFG_FILE = config.REPO / "config" / "autonomy.toml"
@@ -193,9 +193,9 @@ def _autonomy_may_see(e) -> bool:
     """Karar adımının görebileceği bellek kayıtları. Bu adım araştırma KONUSUNU seçiyor ve konu aynen web aramasına
     (SearXNG -> dış arama motorları) gidiyor: kişisel bilgi görürse sorguya taşıyabilir. 2026-12-07: araştırma ajanı
     belleksizdi ama karar prompt'u companion ham kayıtlarını (personal) ve Yuzuru hakkındaki içe aktarılmış [recall]
-    notlarını (general, kaynak import:...) görüyordu. Sadece kavram notları (re: IOC taramasından geçmiş tek satırlar)
-    ve otonominin kendi araştırma kayıtları kalır."""
-    return e.scope == "re" or (e.scope == "general" and e.source == "autonomy")
+    notlarını (general, kaynak import:...) görüyordu. Sadece kavram notları (lockin: pack guard'ından geçmiş tek
+    satırlar) ve otonominin kendi araştırma kayıtları kalır."""
+    return e.scope == LOCKIN_SCOPE or (e.scope == "general" and e.source == "autonomy")
 
 
 def tick(now: datetime | None = None, llm=None, *, server=server_ok, gpu=gpu_ok, send=notify,
